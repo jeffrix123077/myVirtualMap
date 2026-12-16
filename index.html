@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#121826" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <title>myTesla Virtual Map 3D — Waze-Style Multi-Stop Nav</title>
+    <title>VoltNav 3D — Multi-Stop EV Virtual Map</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="lib/maplibre-gl.css" />
@@ -22,24 +22,24 @@
     <!-- Subtle top/bottom atmospheric vignette -->
     <div class="hud-vignette" aria-hidden="true"></div>
 
-    <!-- TOP HUD: Waze Turn Banner + Quick Search Bar + Status -->
+    <!-- TOP HUD: Turn Banner + Quick Search Bar + Status -->
     <header class="hud-top">
-        <!-- Waze-Style Turn-by-Turn Banner -->
-        <section id="nav-card" class="waze-nav-card hidden" aria-live="polite">
-            <div class="waze-nav-main">
+        <!-- Neon-Style Turn-by-Turn Banner -->
+        <section id="nav-card" class="volt-nav-card hidden" aria-live="polite">
+            <div class="volt-nav-main">
                 <div class="nav-maneuver-icon" id="nav-icon" aria-hidden="true"></div>
                 <div class="nav-maneuver-body">
                     <div class="nav-distance-row">
                         <span id="nav-distance" class="nav-distance">0.4 mi</span>
-                        <span id="nav-stop-pill" class="nav-lane-pill">3D WAZE</span>
+                        <span id="nav-stop-pill" class="nav-lane-pill">3D NAV</span>
                     </div>
                     <div id="nav-instruction" class="nav-instruction">Continue on Market St</div>
                 </div>
             </div>
-            <div id="nav-next-step" class="waze-nav-then">Then: Turn left onto The Embarcadero</div>
+            <div id="nav-next-step" class="volt-nav-then">Then: Turn left onto The Embarcadero</div>
         </section>
 
-        <!-- Waze-Style Search & Multi-Stop Trigger Bar -->
+        <!-- Neon-Style Search & Multi-Stop Trigger Bar -->
         <section id="search-shell" class="search-shell">
             <div class="glass-card search-bar">
                 <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
@@ -69,11 +69,11 @@
                 </button>
             </div>
 
-            <!-- Waze Quick Chips -->
+            <!-- Quick Chips -->
             <div id="quick-chips" class="quick-chips">
                 <button id="chip-planner-quick" class="poi-chip poi-chip-purple">🧭 Route Planner</button>
                 <button id="chip-history-quick" class="poi-chip poi-chip-cyan">🕒 History</button>
-                <button class="poi-chip poi-chip-ev" data-poi="supercharger">⚡ Superchargers</button>
+                <button class="poi-chip poi-chip-ev" data-poi="fastcharger">⚡ Fast Chargers</button>
                 <button class="poi-chip" data-poi="coffee">☕ Coffee</button>
                 <button class="poi-chip" data-poi="parking">🅿️ Parking</button>
             </div>
@@ -82,7 +82,7 @@
             <div id="search-results" class="glass-card search-results hidden"></div>
         </section>
 
-        <!-- Status & Clock (Wide Tesla Display) -->
+        <!-- Status & Clock (Wide EV Display) -->
         <aside class="status-cluster">
             <div id="parked-pill" class="glass-pill parked-pill" title="Auto-saved Parked Start Location">
                 <span class="parked-badge-p">P</span>
@@ -96,7 +96,7 @@
         </aside>
     </header>
 
-    <!-- RIGHT FLOATING WAZE-STYLE ACTION DOCK -->
+    <!-- RIGHT FLOATING NEON-STYLE ACTION DOCK -->
     <nav class="hud-dock" aria-label="Map Controls">
         <button id="btn-planner" class="dock-btn dock-btn-purple" title="Multi-Stop Route Planner (Start / Stops / End)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -130,10 +130,10 @@
                 <polyline points="2 12 12 17 22 12" />
                 <polyline points="2 17 12 22 22 17" />
             </svg>
-            <span id="style-short-label">Waze</span>
+            <span id="style-short-label">Neon</span>
         </button>
 
-        <button id="btn-ev" class="dock-btn" title="Toggle Tesla Superchargers & EV Stations">
+        <button id="btn-ev" class="dock-btn" title="Toggle EV Fast Chargers & Stations">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                 <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
             </svg>
@@ -175,14 +175,14 @@
     <div id="style-popover" class="glass-card style-popover hidden" role="dialog" aria-label="Choose 3D Map Style">
         <div class="popover-title">3D Map Theme</div>
         <div class="style-grid">
-            <button class="style-option active" data-style="tesla-dark">
+            <button class="style-option active" data-style="volt-dark">
                 <span class="style-swatch swatch-dark"></span>
-                <span class="style-name">Waze 3D Night</span>
+                <span class="style-name">Neon 3D Night</span>
                 <span class="style-tag">Free • 60fps</span>
             </button>
-            <button class="style-option" data-style="tesla-day">
+            <button class="style-option" data-style="volt-day">
                 <span class="style-swatch swatch-day"></span>
-                <span class="style-name">Waze 3D Day</span>
+                <span class="style-name">Pulse 3D Day</span>
                 <span class="style-tag">Free • Crisp</span>
             </button>
             <button class="style-option" data-style="satellite-3d">
@@ -198,16 +198,16 @@
         </div>
     </div>
 
-    <!-- BOTTOM HUD: Waze Circular Speedometer + Waze ETA Trip Pill -->
+    <!-- BOTTOM HUD: Circular Speedometer + VoltNav ETA Trip Pill -->
     <footer class="hud-bottom">
-        <!-- Waze-Style Circular Speedometer + Speed Limit Ring -->
-        <section class="waze-speed-wrap" aria-label="Vehicle Telemetry">
-            <div class="waze-speed-ring">
+        <!-- Neon-Style Circular Speedometer + Speed Limit Ring -->
+        <section class="volt-speed-wrap" aria-label="Vehicle Telemetry">
+            <div class="volt-speed-ring">
                 <div class="speed-value" id="speed-value">0</div>
                 <div class="speed-unit" id="speed-unit">MPH</div>
             </div>
-            <div class="waze-speed-side">
-                <div class="waze-limit-circle" title="Speed limit">
+            <div class="volt-speed-side">
+                <div class="volt-limit-circle" title="Speed limit">
                     <span id="speed-limit">35</span>
                 </div>
                 <div class="glass-pill gear-compass-pill">
@@ -222,7 +222,7 @@
             </div>
         </section>
 
-        <!-- Waze-Style Rounded Bottom ETA Trip Bar -->
+        <!-- Neon-Style Rounded Bottom ETA Trip Bar -->
         <section id="trip-bar" class="glass-card trip-bar hidden" aria-label="Active Trip">
             <div class="trip-dest-row">
                 <div class="trip-dest-info">
@@ -257,7 +257,7 @@
         <div class="glass-card planner-card">
             <div class="drawer-header">
                 <div class="planner-title-group">
-                    <span class="waze-badge-dot"></span>
+                    <span class="volt-badge-dot"></span>
                     <div>
                         <h3>Multi-Stop Route Planner</h3>
                         <p class="planner-subtitle">Drag ⋮⋮ handles to reorder • Tap ✎ to edit • Auto-starts where parked</p>
@@ -293,7 +293,7 @@
 
             <!-- Route Summary & GO Action -->
             <div class="planner-footer">
-                <button id="btn-planner-go" class="waze-go-btn">GO — Start Multi-Stop Nav</button>
+                <button id="btn-planner-go" class="volt-go-btn">GO — Start Multi-Stop Nav</button>
                 <button id="btn-planner-demo" class="secondary-btn btn-compact">3D Demo</button>
             </div>
         </div>
@@ -304,7 +304,7 @@
         <div class="glass-card planner-card history-card">
             <div class="drawer-header">
                 <div class="planner-title-group">
-                    <span class="waze-badge-dot cyan"></span>
+                    <span class="volt-badge-dot cyan"></span>
                     <div>
                         <h3>Navigation History</h3>
                         <p class="planner-subtitle">Saved trips with dates, times &amp; multi-stop addresses</p>
@@ -333,7 +333,7 @@
         <ol id="steps-list" class="steps-list"></ol>
     </div>
 
-    <!-- DESTINATION / SUPERCHARGER PREVIEW CARD -->
+    <!-- DESTINATION / FAST CHARGER PREVIEW CARD -->
     <div id="place-card" class="glass-card place-card hidden" role="dialog" aria-label="Selected Location">
         <div class="place-header">
             <div>
@@ -344,17 +344,17 @@
             <button id="btn-close-place" class="icon-mini" aria-label="Close">✕</button>
         </div>
         <div class="place-actions">
-            <button id="btn-route-place" class="waze-go-btn btn-place-go">GO Now</button>
+            <button id="btn-route-place" class="volt-go-btn btn-place-go">GO Now</button>
             <button id="btn-add-place-stop" class="secondary-btn">+ Add Stop</button>
             <button id="btn-demo-place" class="secondary-btn btn-compact">Demo</button>
         </div>
     </div>
 
-    <!-- SETTINGS, LARGE TEXT MODE, GOOGLE EARTH 3D API KEY & TESLA FULLSCREEN MODAL -->
+    <!-- SETTINGS, LARGE TEXT MODE, GOOGLE EARTH 3D API KEY & EV FULLSCREEN MODAL -->
     <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Settings">
         <div class="glass-card modal-card">
             <div class="drawer-header">
-                <h3>myTesla Virtual Map 3D</h3>
+                <h3>VoltNav 3D</h3>
                 <button id="btn-close-settings" class="icon-mini" aria-label="Close">✕</button>
             </div>
 
@@ -362,7 +362,7 @@
                 <div class="setting-row">
                     <div>
                         <div class="setting-label">Navigation Text-Only Mode (Large HUD)</div>
-                        <div class="setting-desc">Hide map &amp; show extra-large turn-by-turn directions for Tesla display legibility</div>
+                        <div class="setting-desc">Hide map &amp; show extra-large turn-by-turn directions for in-car display legibility</div>
                     </div>
                     <label class="switch">
                         <input id="toggle-text-only-mode" type="checkbox" />
@@ -392,7 +392,7 @@
                 <div class="setting-row">
                     <div>
                         <div class="setting-label">3D Extruded Buildings</div>
-                        <div class="setting-desc">Disable for max FPS on older Intel Atom Teslas</div>
+                        <div class="setting-desc">Disable for max FPS on older in-car browsers</div>
                     </div>
                     <label class="switch">
                         <input id="toggle-3d-buildings" type="checkbox" checked />
@@ -411,13 +411,13 @@
                     </div>
                 </div>
 
-                <div class="setting-block tesla-box">
-                    <div class="setting-label">Tesla Browser Fullscreen Mode (Parked)</div>
+                <div class="setting-block car-box">
+                    <div class="setting-label">In-Car Browser Fullscreen Mode (Parked)</div>
                     <div class="setting-desc">
-                        Tap below inside your Tesla browser to open this map fullscreen via Tesla Theater (hides the browser bar while parked).
+                        Tap below inside your in-car browser to open this map fullscreen via Car Theater (hides the browser bar while parked).
                     </div>
-                    <div class="tesla-btn-row">
-                        <button id="btn-tesla-theater" class="secondary-btn">Launch Tesla Theater Fullscreen</button>
+                    <div class="car-btn-row">
+                        <button id="btn-car-theater" class="secondary-btn">Launch Car Theater Fullscreen</button>
                         <button id="btn-browser-fs" class="secondary-btn">Browser Fullscreen</button>
                     </div>
                 </div>
@@ -425,7 +425,7 @@
         </div>
     </div>
 
-    <!-- EXTRA-LARGE NAVIGATION TEXT-ONLY HUD (FOR TESLA DISPLAY LEGIBILITY) -->
+    <!-- EXTRA-LARGE NAVIGATION TEXT-ONLY HUD (FOR EV DISPLAY LEGIBILITY) -->
     <section id="text-only-hud" class="text-only-hud hidden" aria-live="polite" aria-label="Large Text Navigation Display">
         <div class="text-hud-topbar">
             <div class="text-hud-badge">
@@ -452,7 +452,7 @@
             <div class="text-hud-idle-title">Ready for Navigation</div>
             <div class="text-hud-idle-sub">Start a multi-stop route from Planner, History, or Search</div>
             <div class="text-hud-idle-actions">
-                <button id="btn-text-hud-demo" class="waze-go-btn">Start 3D Demo Route</button>
+                <button id="btn-text-hud-demo" class="volt-go-btn">Start 3D Demo Route</button>
                 <button id="btn-text-hud-map" class="secondary-btn">Open Map &amp; Planner</button>
             </div>
         </div>

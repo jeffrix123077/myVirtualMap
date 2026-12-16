@@ -1,7 +1,7 @@
 /* ============================================================================
- * myTesla Virtual Map 3D — Waze-Style Multi-Stop 3D Navigation Engine
+ * VoltNav 3D — Neon-Style Multi-Stop 3D Navigation Engine
  * Features:
- *  - Waze-inspired 3D Night/Day vector maps, Satellite 3D & Google Earth 3D
+ *  - Neon-inspired 3D Night/Day vector maps, Satellite 3D & Google Earth 3D
  *  - Full Multi-Stop Route Planner: Start, multiple in-between Stops, End
  *  - Touch + Mouse Drag-to-Reorder, Inline Edit & Remove for every stop
  *  - Automatic Parked Location detection & persistence as default Start
@@ -23,7 +23,7 @@
     };
 
     const DEMO_MID_STOP = {
-        name: 'Tesla Supercharger — Embarcadero Center',
+        name: 'DC Fast Charger — Embarcadero Center',
         subtitle: '250 kW V3 • 4 Embarcadero Ctr, San Francisco, CA',
         lat: 37.7946,
         lng: -122.3995
@@ -41,23 +41,23 @@
         { name: 'Ferry Building Marketplace', subtitle: '1 Ferry Building, San Francisco, CA', lat: 37.7955, lng: -122.3937 },
         { name: 'Salesforce Tower', subtitle: '415 Mission St, San Francisco, CA', lat: 37.7897, lng: -122.3969 },
         { name: 'Transamerica Pyramid', subtitle: '600 Montgomery St, San Francisco, CA', lat: 37.7952, lng: -122.4027 },
-        { name: 'Tesla Supercharger — Embarcadero Center', subtitle: '250 kW V3 • 12 stalls • San Francisco, CA', lat: 37.7946, lng: -122.3995 },
-        { name: 'Tesla Supercharger — Market St', subtitle: '250 kW V3 • 16 stalls • San Francisco, CA', lat: 37.7866, lng: -122.4052 },
-        { name: 'Tesla Supercharger — SOMA Harrison St', subtitle: '325 kW V4 • 24 stalls • San Francisco, CA', lat: 37.7798, lng: -122.3976 },
+        { name: 'DC Fast Charger — Embarcadero Center', subtitle: '250 kW V3 • 12 stalls • San Francisco, CA', lat: 37.7946, lng: -122.3995 },
+        { name: 'DC Fast Charger — Market St', subtitle: '250 kW V3 • 16 stalls • San Francisco, CA', lat: 37.7866, lng: -122.4052 },
+        { name: 'DC Fast Charger — SOMA Harrison St', subtitle: '325 kW V4 • 24 stalls • San Francisco, CA', lat: 37.7798, lng: -122.3976 },
         { name: 'Golden Gate Bridge Vista', subtitle: 'Golden Gate Bridge, San Francisco, CA', lat: 37.8199, lng: -122.4783 },
         { name: 'Union Square', subtitle: '333 Post St, San Francisco, CA', lat: 37.7880, lng: -122.4075 },
         { name: 'Fisherman\'s Wharf', subtitle: 'Jefferson St, San Francisco, CA', lat: 37.8080, lng: -122.4177 },
         { name: 'Chase Center — Mission Bay', subtitle: '1 Warriors Way, San Francisco, CA', lat: 37.7680, lng: -122.3877 }
     ];
 
-    const CURATED_SUPERCHARGERS = [
-        { name: 'Tesla Supercharger — San Francisco Market St', lat: 37.7866, lng: -122.4052, power: '250 kW V3', stalls: '16 stalls', tesla: true },
-        { name: 'Tesla Supercharger — Embarcadero Center', lat: 37.7946, lng: -122.3995, power: '250 kW V3', stalls: '12 stalls', tesla: true },
-        { name: 'Tesla Supercharger — Fisherman\'s Wharf', lat: 37.8065, lng: -122.4163, power: '250 kW V3', stalls: '20 stalls', tesla: true },
-        { name: 'Tesla Supercharger — SOMA Harrison St', lat: 37.7798, lng: -122.3976, power: '325 kW V4', stalls: '24 stalls', tesla: true },
-        { name: 'Tesla Supercharger — Mission Bay', lat: 37.7702, lng: -122.3915, power: '250 kW V3', stalls: '18 stalls', tesla: true },
-        { name: 'Tesla Supercharger — Daly City', lat: 37.6879, lng: -122.4702, power: '250 kW V3', stalls: '20 stalls', tesla: true },
-        { name: 'Tesla Supercharger — Palo Alto Town & Country', lat: 37.4383, lng: -122.1591, power: '250 kW V3', stalls: '16 stalls', tesla: true }
+    const CURATED_EV_CHARGERS = [
+        { name: 'DC Fast Charger — San Francisco Market St', lat: 37.7866, lng: -122.4052, power: '250 kW V3', stalls: '16 stalls', voltnav: true },
+        { name: 'DC Fast Charger — Embarcadero Center', lat: 37.7946, lng: -122.3995, power: '250 kW V3', stalls: '12 stalls', voltnav: true },
+        { name: 'DC Fast Charger — Fisherman\'s Wharf', lat: 37.8065, lng: -122.4163, power: '250 kW V3', stalls: '20 stalls', voltnav: true },
+        { name: 'DC Fast Charger — SOMA Harrison St', lat: 37.7798, lng: -122.3976, power: '325 kW V4', stalls: '24 stalls', voltnav: true },
+        { name: 'DC Fast Charger — Mission Bay', lat: 37.7702, lng: -122.3915, power: '250 kW V3', stalls: '18 stalls', voltnav: true },
+        { name: 'DC Fast Charger — Daly City', lat: 37.6879, lng: -122.4702, power: '250 kW V3', stalls: '20 stalls', voltnav: true },
+        { name: 'DC Fast Charger — Palo Alto Town & Country', lat: 37.4383, lng: -122.1591, power: '250 kW V3', stalls: '16 stalls', voltnav: true }
     ];
 
     function loadJsonStorage(key, fallback) {
@@ -95,7 +95,7 @@
                 duration: 320,
                 stops: [
                     { name: 'Parked • Market St & 2nd St', subtitle: '525 Market St, San Francisco, CA', lat: 37.7895, lng: -122.4018 },
-                    { name: 'Tesla Supercharger — Embarcadero Center', subtitle: '250 kW V3 • San Francisco, CA', lat: 37.7946, lng: -122.3995 },
+                    { name: 'DC Fast Charger — Embarcadero Center', subtitle: '250 kW V3 • San Francisco, CA', lat: 37.7946, lng: -122.3995 },
                     { name: 'Ferry Building Marketplace', subtitle: '1 Ferry Building, San Francisco, CA', lat: 37.7955, lng: -122.3937 }
                 ]
             },
@@ -116,7 +116,7 @@
 
     // Application State
     const state = {
-        styleId: localStorage.getItem('mtvm_style') || 'tesla-dark',
+        styleId: localStorage.getItem('mtvm_style') || 'volt-dark',
         units: localStorage.getItem('mtvm_units') || 'imperial',
         pitch: Number(localStorage.getItem('mtvm_pitch') || 64),
         buildings3d: localStorage.getItem('mtvm_3d_buildings') !== 'false',
@@ -302,13 +302,13 @@
         btnTextHudMap: document.getElementById('btn-text-hud-map'),
         googleApiKeyInput: document.getElementById('google-api-key'),
         btnSaveGkey: document.getElementById('btn-save-gkey'),
-        btnTeslaTheater: document.getElementById('btn-tesla-theater'),
+        btnCarTheater: document.getElementById('btn-car-theater'),
         btnBrowserFs: document.getElementById('btn-browser-fs'),
         toast: document.getElementById('toast')
     };
 
     /* ========================================================================
-     * 1. BUILT-IN HIGH-DETAIL 3D CITY + WAZE NIGHT/DAY PALETTE + GLOBAL TILES
+     * 1. BUILT-IN HIGH-DETAIL 3D CITY + VOLTNAV NIGHT/DAY PALETTE + GLOBAL TILES
      * ======================================================================== */
     let livePlanetAvailable = null;
 
@@ -425,9 +425,9 @@
 
     const LOCAL_3D_CITY = buildLocal3DCityData();
 
-    // Waze Night & Day Color Palettes
+    // Neon Night & Day Color Palettes
     function getThemePalette(mode) {
-        const isDark = mode !== 'tesla-day';
+        const isDark = mode !== 'volt-day';
         return isDark
             ? {
                 bg: '#131926',
@@ -472,7 +472,7 @@
     }
 
     function buildVectorStyle(mode) {
-        const isDark = mode === 'tesla-dark';
+        const isDark = mode === 'volt-dark';
         const isSat = mode === 'satellite-3d';
         const palette = getThemePalette(mode);
 
@@ -545,7 +545,7 @@
 
         return {
             version: 8,
-            name: `myTesla-Waze-${mode}`,
+            name: `VoltNav-3D-${mode}`,
             glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
             light: { anchor: 'viewport', color: isDark ? '#bae6fd' : '#ffffff', intensity: isDark ? 0.5 : 0.36, position: [1.3, 210, 35] },
             sky: {
@@ -631,10 +631,10 @@
     }
 
     /* ========================================================================
-     * 2. INITIALIZE MAPLIBRE 3D ENGINE & WAZE PURPLE ROUTE RIBBON
+     * 2. INITIALIZE MAPLIBRE 3D ENGINE & NEON PURPLE ROUTE RIBBON
      * ======================================================================== */
     function initMap() {
-        const initialStyle = state.styleId === 'google-earth' ? 'tesla-dark' : state.styleId;
+        const initialStyle = state.styleId === 'google-earth' ? 'volt-dark' : state.styleId;
         updateBodyTheme(initialStyle);
 
         state.map = new maplibregl.Map({
@@ -691,7 +691,7 @@
         });
     }
 
-    // Waze Iconic Electric Purple Route with Luminous White Casing!
+    // VoltNav Electric Purple Route with Luminous White Casing!
     function ensureRouteLayers() {
         const m = state.map;
         if (!m) return;
@@ -744,7 +744,7 @@
     function ensureCarMarker() {
         if (state.carMarker || !state.map) return;
         const container = document.createElement('div');
-        container.className = 'tesla-car-marker';
+        container.className = 'ev-car-marker';
         container.innerHTML = `
             <div class="car-headlight-cone"></div>
             <div class="car-aura"></div>
@@ -889,7 +889,7 @@
                     <div class="stop-body">
                         <div class="stop-role-label">${roleLabel}</div>
                         ${isEditing
-                            ? `<input class="stop-edit-input" data-stop-id="${stop.id}" type="text" value="${escapeHtml(stop.name === 'New Stop' ? '' : stop.name)}" placeholder="Type address, street, or Supercharger..." autocomplete="off" />`
+                            ? `<input class="stop-edit-input" data-stop-id="${stop.id}" type="text" value="${escapeHtml(stop.name === 'New Stop' ? '' : stop.name)}" placeholder="Type address, street, or Fast Charger..." autocomplete="off" />`
                             : `<div class="stop-address-text">${escapeHtml(stop.name)}</div>
                                <div class="stop-sub-text">${escapeHtml(stop.subtitle || '')}</div>`
                         }
@@ -940,7 +940,7 @@
                 dragSrcIndex = null;
             });
 
-            // Pointer/Touch Drag-to-Reorder on the ⋮⋮ handle (Tesla & Android Touchscreen)
+            // Pointer/Touch Drag-to-Reorder on the ⋮⋮ handle (In-Car & Android Touchscreen)
             const handle = row.querySelector('.drag-handle');
             if (handle) {
                 handle.addEventListener('pointerdown', (e) => {
@@ -1519,7 +1519,7 @@
         const totalVia = Math.max(0, (r.stops?.length || 2) - 2);
 
         el.navDistance.textContent = formatDistance(distToManeuver);
-        el.navStopPill.textContent = totalVia > 0 ? `STOP ${curStep.stopIndex || 1}/${r.stops.length - 1}` : '3D WAZE';
+        el.navStopPill.textContent = totalVia > 0 ? `STOP ${curStep.stopIndex || 1}/${r.stops.length - 1}` : '3D NAV';
         el.navInstruction.textContent = curStep.instruction;
         el.navNextStep.textContent = nextStep ? `Then → ${nextStep.instruction}` : `Destination → ${r.destName}`;
         el.navIcon.innerHTML = getManeuverSvg(curStep.maneuver?.type, curStep.maneuver?.modifier);
@@ -1678,7 +1678,7 @@
         el.btnRecenter.classList.add('active');
         setGear('D');
         updateSourceBadge();
-        showToast('Waze 3D Demo Drive Active');
+        showToast('VoltNav 3D Demo Drive Active');
 
         const stepFrame = (now) => {
             if (!state.demoRunning || !state.route) return;
@@ -1755,18 +1755,18 @@
     function updateSourceBadge() {
         el.sourceDot.className = 'status-dot';
         if (state.sourceMode === 'COMPANION') { el.sourceDot.classList.add('companion'); el.sourceLabel.textContent = 'COMPANION GPS'; }
-        else if (state.sourceMode === 'DEMO') { el.sourceDot.classList.add('demo'); el.sourceLabel.textContent = 'WAZE 3D DEMO'; }
+        else if (state.sourceMode === 'DEMO') { el.sourceDot.classList.add('demo'); el.sourceLabel.textContent = 'VOLTNAV 3D DEMO'; }
         else if (state.sourceMode === 'GPS') { el.sourceDot.classList.add('companion'); el.sourceLabel.textContent = 'LIVE GPS'; }
         else { el.sourceLabel.textContent = '3D READY'; }
     }
 
     function updateBodyTheme(styleId) {
-        document.body.classList.toggle('theme-light', styleId === 'tesla-day');
-        document.body.classList.toggle('theme-dark', styleId !== 'tesla-day');
+        document.body.classList.toggle('theme-light', styleId === 'volt-day');
+        document.body.classList.toggle('theme-dark', styleId !== 'volt-day');
     }
 
     async function setMapStyle(styleId) {
-        const labels = { 'tesla-dark': 'Waze', 'tesla-day': 'Day', 'satellite-3d': 'Sat3D', 'google-earth': 'Earth' };
+        const labels = { 'volt-dark': 'Neon', 'volt-day': 'Day', 'satellite-3d': 'Sat3D', 'google-earth': 'Earth' };
         if (styleId === 'google-earth') {
             state.styleId = 'google-earth';
             const ok = await activateGoogleEarth3D();
@@ -1779,7 +1779,7 @@
             if (state.map) state.map.setStyle(buildVectorStyle(styleId));
         }
         localStorage.setItem('mtvm_style', state.styleId);
-        el.styleShortLabel.textContent = labels[state.styleId] || 'Waze';
+        el.styleShortLabel.textContent = labels[state.styleId] || 'Neon';
         document.querySelectorAll('.style-option').forEach((btn) => btn.classList.toggle('active', btn.dataset.style === state.styleId));
         el.stylePopover.classList.add('hidden');
     }
@@ -1795,7 +1795,7 @@
     }
 
     /* ========================================================================
-     * 9. GEOCODING (PHOTON + NOMINATIM) & EV SUPERCHARGER OVERLAY
+     * 9. GEOCODING (PHOTON + NOMINATIM) & EV FAST CHARGER OVERLAY
      * ======================================================================== */
     async function geocodeAddress(query) {
         const c = state.map ? state.map.getCenter() : { lat: state.pos.lat, lng: state.pos.lng };
@@ -1854,7 +1854,7 @@
                     el.searchResults.classList.add('hidden');
                     el.searchInput.value = picked.name;
                     el.searchClear.classList.remove('hidden');
-                    selectPlace({ ...picked, isEv: /charger|tesla/i.test(picked.name) });
+                    selectPlace({ ...picked, isEv: /charger|voltnav/i.test(picked.name) });
                     if (state.map) {
                         state.cameraLocked = false;
                         state.map.flyTo({ center: [picked.lng, picked.lat], zoom: 16.2, pitch: 60, duration: 850 });
@@ -1885,7 +1885,7 @@
 
     function selectPlace(place) {
         state.selectedPlace = place;
-        el.placeBadge.textContent = place.isEv ? '⚡ EV SUPERCHARGER' : 'WAZE 3D DESTINATION';
+        el.placeBadge.textContent = place.isEv ? '⚡ EV FAST CHARGER' : '3D NAV DESTINATION';
         el.placeBadge.classList.toggle('ev', Boolean(place.isEv));
         el.placeTitle.textContent = place.name;
         el.placeSubtitle.textContent = place.subtitle || '';
@@ -1895,10 +1895,10 @@
     async function toggleEvLayer(forceState = null) {
         state.evVisible = forceState !== null ? forceState : !state.evVisible;
         el.btnEv.classList.toggle('active', state.evVisible);
-        document.querySelector('[data-poi="supercharger"]')?.classList.toggle('active', state.evVisible);
+        document.querySelector('[data-poi="fastcharger"]')?.classList.toggle('active', state.evVisible);
         if (!state.evVisible) { clearEvMarkers(); return; }
-        renderEvMarkers(CURATED_SUPERCHARGERS);
-        showToast('Showing Tesla Superchargers & EV Stations');
+        renderEvMarkers(CURATED_EV_CHARGERS);
+        showToast('Showing EV Fast Chargers & Stations');
         try {
             const c = state.map ? state.map.getCenter() : { lat: state.pos.lat, lng: state.pos.lng };
             const query = `[out:json][timeout:6];node["amenity"="charging_station"](around:8000,${c.lat},${c.lng});out body 25;`;
@@ -1907,22 +1907,22 @@
                 const data = await res.json();
                 const live = (data.elements || []).map((n) => {
                     const name = n.tags?.name || n.tags?.operator || 'EV Charging Station';
-                    const isTesla = /tesla|supercharger/i.test(`${name} ${n.tags?.network || ''} ${n.tags?.brand || ''}`);
-                    return { name: isTesla ? `Tesla Supercharger — ${name.replace(/tesla/ig, '').trim() || 'Station'}` : name, lat: n.lat, lng: n.lon, power: isTesla ? '250 kW V3' : '150 kW DC', stalls: n.tags?.capacity ? `${n.tags.capacity} stalls` : 'Fast Charger', tesla: isTesla };
+                    const isEV = /voltnav|fastcharger/i.test(`${name} ${n.tags?.network || ''} ${n.tags?.brand || ''}`);
+                    return { name: isEV ? `DC Fast Charger — ${name.replace(/voltnav/ig, '').trim() || 'Station'}` : name, lat: n.lat, lng: n.lon, power: isEV ? '250 kW V3' : '150 kW DC', stalls: n.tags?.capacity ? `${n.tags.capacity} stalls` : 'Fast Charger', voltnav: isEV };
                 });
-                if (live.length > 0 && state.evVisible) renderEvMarkers([...CURATED_SUPERCHARGERS, ...live]);
+                if (live.length > 0 && state.evVisible) renderEvMarkers([...CURATED_EV_CHARGERS, ...live]);
             }
         } catch (_) {}
     }
 
     function clearEvMarkers() { state.evMarkers.forEach((m) => m.remove()); state.evMarkers = []; }
 
-    function renderEvMarkers(stations = CURATED_SUPERCHARGERS) {
+    function renderEvMarkers(stations = CURATED_EV_CHARGERS) {
         clearEvMarkers();
         if (!state.map) return;
         stations.forEach((st) => {
             const node = document.createElement('div');
-            node.className = `ev-marker ${st.tesla ? '' : 'non-tesla'}`;
+            node.className = `ev-marker ${st.voltnav ? '' : 'standard-ev'}`;
             node.textContent = '⚡';
             node.addEventListener('click', (ev) => {
                 ev.stopPropagation();
@@ -2053,7 +2053,7 @@
         if (typeof cfg.textOnlyMode === 'boolean' && cfg.textOnlyMode !== state.textOnlyMode) setTextOnlyMode(cfg.textOnlyMode, false);
     }
 
-    window.TeslaVirtualMap = {
+    window.VoltNavMap = {
         setMapStyle,
         setTextOnlyMode: (enabled) => setTextOnlyMode(Boolean(enabled), false),
         openPlanner: openPlannerModal,
@@ -2100,7 +2100,7 @@
         document.querySelectorAll('.poi-chip[data-poi]').forEach((chip) => {
             chip.addEventListener('click', () => {
                 const poi = chip.dataset.poi;
-                if (poi === 'supercharger') toggleEvLayer();
+                if (poi === 'fastcharger') toggleEvLayer();
                 else {
                     el.searchInput.value = poi;
                     el.searchClear.classList.remove('hidden');
@@ -2208,12 +2208,12 @@
             const key = el.googleApiKeyInput.value.trim();
             state.googleApiKey = key;
             localStorage.setItem('mtvm_google_key', key);
-            window.TeslaAndroidBridge?.saveGoogleApiKey?.(key);
+            window.VoltNavAndroidBridge?.saveGoogleApiKey?.(key);
             el.settingsModal.classList.add('hidden');
             if (key.length >= 10) setMapStyle('google-earth');
             else showToast('Google Maps 3D API key cleared');
         });
-        el.btnTeslaTheater.addEventListener('click', () => {
+        el.btnCarTheater.addEventListener('click', () => {
             window.location.href = `https://www.youtube.com/redirect?q=${encodeURIComponent(window.location.href)}`;
         });
         el.btnBrowserFs.addEventListener('click', () => {
@@ -2249,7 +2249,7 @@
             showToast('3D Virtual Map View Restored');
             if (state.map) state.map.resize();
         }
-        if (notifyBridge) window.TeslaAndroidBridge?.saveTextOnlyMode?.(state.textOnlyMode);
+        if (notifyBridge) window.VoltNavAndroidBridge?.saveTextOnlyMode?.(state.textOnlyMode);
     }
 
     function syncTextOnlyHud(info) {

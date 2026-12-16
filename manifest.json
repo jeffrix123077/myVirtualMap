@@ -1,7 +1,7 @@
 {
-  "name": "myTesla Virtual Map 3D",
-  "short_name": "TeslaMap 3D",
-  "description": "Tesla v15-inspired 3D Virtual Navigation Map with 3D Buildings, Satellite 3D, Google Earth Photorealistic 3D Tiles, Turn-by-Turn Routing & Supercharger Finder.",
+  "name": "VoltNav 3D",
+  "short_name": "VoltNav 3D",
+  "description": "Next-Gen 3D EV 3D Virtual Navigation Map with 3D Buildings, Satellite 3D, Google Earth Photorealistic 3D Tiles, Turn-by-Turn Routing & Fast Charger Finder.",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "any",
