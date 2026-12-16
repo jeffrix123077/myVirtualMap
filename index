@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#080c14" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>myTesla Virtual Map 3D</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="stylesheet" href="lib/maplibre-gl.css" />
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-dark">
+    <!-- Primary 3D MapLibre GL Canvas -->
+    <div id="map" class="map-stage" aria-label="3D Virtual Map"></div>
+
+    <!-- Google Earth Photorealistic 3D Container (Activated in Google Earth 3D Mode) -->
+    <div id="google3d-container" class="map-stage hidden" aria-label="Google Earth Photorealistic 3D Map"></div>
+
+    <!-- Subtle top/bottom Tesla atmospheric vignette -->
+    <div class="hud-vignette" aria-hidden="true"></div>
+
+    <!-- TOP BAR: Turn-by-Turn Card + Search + Status Telemetry -->
+    <header class="hud-top">
+        <!-- Turn-by-Turn Navigation Banner -->
+        <section id="nav-card" class="glass-card nav-card hidden" aria-live="polite">
+            <div class="nav-maneuver-icon" id="nav-icon" aria-hidden="true"></div>
+            <div class="nav-maneuver-body">
+                <div class="nav-distance-row">
+                    <span id="nav-distance" class="nav-distance">0.4 mi</span>
+                    <span id="nav-lane-pill" class="nav-lane-pill">3D FSD</span>
+                </div>
+                <div id="nav-instruction" class="nav-instruction">Continue on Market St</div>
+                <div id="nav-next-step" class="nav-next-step">Then turn right onto The Embarcadero</div>
+            </div>
+        </section>
+
+        <!-- Search Bar & Quick POIs -->
+        <section id="search-shell" class="search-shell">
+            <div class="glass-card search-bar">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="11" cy="11" r="7.5" />
+                    <path d="M20 20l-3.8-3.8" stroke-linecap="round" />
+                </svg>
+                <input
+                    id="search-input"
+                    type="search"
+                    aria-label="Search destination"
+                    placeholder="Navigate to address, landmark, or Supercharger..."
+                    autocomplete="off"
+                    spellcheck="false"
+                />
+                <button id="search-clear" class="icon-mini hidden" title="Clear search" aria-label="Clear search">✕</button>
+                <button id="btn-demo-quick" class="chip-demo" title="Start or Stop Autopilot 3D Demo Drive">
+                    <span class="pulse-dot"></span>
+                    <span id="demo-quick-label">Demo</span>
+                </button>
+            </div>
+
+            <!-- Quick POI Chips -->
+            <div id="quick-chips" class="quick-chips">
+                <button class="poi-chip poi-chip-ev" data-poi="supercharger">⚡ Superchargers</button>
+                <button class="poi-chip" data-poi="coffee">☕ Coffee</button>
+                <button class="poi-chip" data-poi="restaurant">🍽️ Dining</button>
+                <button class="poi-chip" data-poi="parking">🅿️ Parking</button>
+            </div>
+
+            <!-- Autocomplete Dropdown -->
+            <div id="search-results" class="glass-card search-results hidden"></div>
+        </section>
+
+        <!-- Status & Mode Badge -->
+        <aside class="status-cluster">
+            <div id="source-pill" class="glass-pill source-pill">
+                <span class="status-dot" id="source-dot"></span>
+                <span id="source-label">3D READY</span>
+            </div>
+            <div id="clock-pill" class="glass-pill clock-pill">--:--</div>
+        </aside>
+    </header>
+
+    <!-- RIGHT FLOATING TESLA CONTROL DOCK -->
+    <nav class="hud-dock" aria-label="Map Controls">
+        <button id="btn-camera-mode" class="dock-btn active" title="Camera Mode (3D Chase / Orbit / 2D)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+                <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+            </svg>
+            <span id="camera-mode-label">3D</span>
+        </button>
+
+        <button id="btn-layers" class="dock-btn" title="Map Style & Google Earth 3D">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                <polyline points="2 12 12 17 22 12" />
+                <polyline points="2 17 12 22 22 17" />
+            </svg>
+            <span id="style-short-label">Dark</span>
+        </button>
+
+        <button id="btn-ev" class="dock-btn" title="Toggle Tesla Superchargers & EV Stations">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
+            </svg>
+            <span>EV</span>
+        </button>
+
+        <button id="btn-voice" class="dock-btn active" title="Toggle Voice Guidance">
+            <svg id="voice-icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                <path d="M18.8 5.5a9 9 0 0 1 0 13" />
+            </svg>
+            <svg id="voice-icon-off" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <line x1="22" y1="9" x2="16" y2="15" />
+                <line x1="16" y1="9" x2="22" y2="15" />
+            </svg>
+            <span>Voice</span>
+        </button>
+
+        <button id="btn-recenter" class="dock-btn" title="Recenter on Vehicle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                <circle cx="12" cy="12" r="8" stroke-dasharray="2 2" />
+            </svg>
+            <span>Lock</span>
+        </button>
+
+        <button id="btn-settings" class="dock-btn" title="Settings, Google Earth 3D Key & Tesla Fullscreen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span>Setup</span>
+        </button>
+    </nav>
+
+    <!-- MAP STYLE SWITCHER POPOVER -->
+    <div id="style-popover" class="glass-card style-popover hidden" role="dialog" aria-label="Choose 3D Map Style">
+        <div class="popover-title">3D Map Engine</div>
+        <div class="style-grid">
+            <button class="style-option active" data-style="tesla-dark">
+                <span class="style-swatch swatch-dark"></span>
+                <span class="style-name">Tesla 3D Dark</span>
+                <span class="style-tag">Free • 60fps</span>
+            </button>
+            <button class="style-option" data-style="tesla-day">
+                <span class="style-swatch swatch-day"></span>
+                <span class="style-name">Tesla 3D Day</span>
+                <span class="style-tag">Free • Vector</span>
+            </button>
+            <button class="style-option" data-style="satellite-3d">
+                <span class="style-swatch swatch-sat"></span>
+                <span class="style-name">Satellite 3D</span>
+                <span class="style-tag">Free • Hybrid</span>
+            </button>
+            <button class="style-option" data-style="google-earth">
+                <span class="style-swatch swatch-earth"></span>
+                <span class="style-name">Google Earth 3D</span>
+                <span class="style-tag">Photorealistic</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- BOTTOM HUD: Instrument Cluster + Active Trip Bar -->
+    <footer class="hud-bottom">
+        <!-- Digital Speedometer & Gear Cluster -->
+        <section class="glass-card speed-cluster" aria-label="Vehicle Telemetry">
+            <div class="gear-strip" id="gear-strip">
+                <span data-gear="P">P</span>
+                <span data-gear="R">R</span>
+                <span data-gear="N">N</span>
+                <span data-gear="D" class="active">D</span>
+            </div>
+            <div class="speed-main">
+                <div class="speed-value" id="speed-value">0</div>
+                <div class="speed-unit" id="speed-unit">MPH</div>
+            </div>
+            <div class="telemetry-meta">
+                <div class="speed-limit-sign" title="Estimated speed limit">
+                    <span class="limit-label">MAX</span>
+                    <span id="speed-limit">35</span>
+                </div>
+                <div class="compass-pill" title="Vehicle Heading">
+                    <span id="compass-dir">NE</span>
+                    <span id="compass-deg">45°</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Active Trip Summary Bar -->
+        <section id="trip-bar" class="glass-card trip-bar hidden" aria-label="Active Trip">
+            <div class="trip-dest-row">
+                <div class="trip-dest-info">
+                    <div id="trip-dest-name" class="trip-dest-name">Ferry Building Marketplace</div>
+                    <div class="trip-metrics">
+                        <span id="trip-eta" class="metric-strong">12 min</span>
+                        <span class="dot-sep">•</span>
+                        <span id="trip-distance">3.2 mi</span>
+                        <span class="dot-sep">•</span>
+                        <span id="trip-arrival">ETA 9:34 PM</span>
+                        <span class="dot-sep">•</span>
+                        <span id="trip-battery" class="metric-ev">⚡ 76%</span>
+                    </div>
+                </div>
+                <div class="trip-actions">
+                    <button id="btn-steps" class="pill-btn" title="View Turn List">Steps</button>
+                    <button id="btn-end-trip" class="pill-btn pill-btn-danger" title="End Navigation">End</button>
+                </div>
+            </div>
+            <div class="trip-progress-track">
+                <div id="trip-progress-fill" class="trip-progress-fill" style="width: 14%"></div>
+            </div>
+        </section>
+    </footer>
+
+    <!-- TURN-BY-TURN STEPS DRAWER -->
+    <div id="steps-drawer" class="glass-card steps-drawer hidden" role="dialog" aria-label="Turn-by-Turn Steps">
+        <div class="drawer-header">
+            <h3>Turn-by-Turn Directions</h3>
+            <button id="btn-close-steps" class="icon-mini" aria-label="Close">✕</button>
+        </div>
+        <ol id="steps-list" class="steps-list"></ol>
+    </div>
+
+    <!-- DESTINATION / SUPERCHARGER PREVIEW CARD -->
+    <div id="place-card" class="glass-card place-card hidden" role="dialog" aria-label="Selected Location">
+        <div class="place-header">
+            <div>
+                <div id="place-badge" class="place-badge">DESTINATION</div>
+                <h3 id="place-title">Selected Location</h3>
+                <p id="place-subtitle">San Francisco, CA</p>
+            </div>
+            <button id="btn-close-place" class="icon-mini" aria-label="Close">✕</button>
+        </div>
+        <div class="place-actions">
+            <button id="btn-route-place" class="primary-btn">Navigate 3D</button>
+            <button id="btn-demo-place" class="secondary-btn">Simulate Drive</button>
+        </div>
+    </div>
+
+    <!-- SETTINGS, GOOGLE EARTH 3D API KEY & TESLA FULLSCREEN MODAL -->
+    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Settings">
+        <div class="glass-card modal-card">
+            <div class="drawer-header">
+                <h3>myTesla Virtual Map 3D</h3>
+                <button id="btn-close-settings" class="icon-mini" aria-label="Close">✕</button>
+            </div>
+
+            <div class="settings-body">
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-label">Speed &amp; Distance Units</div>
+                        <div class="setting-desc">Switch between Imperial (MPH) and Metric (KM/H)</div>
+                    </div>
+                    <div class="segmented" id="unit-toggle">
+                        <button data-unit="imperial" class="active">MPH</button>
+                        <button data-unit="metric">KM/H</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-label">3D Camera Pitch</div>
+                        <div class="setting-desc">Horizon tilt angle (<span id="pitch-val">62°</span>)</div>
+                    </div>
+                    <input id="pitch-slider" type="range" min="35" max="72" value="62" />
+                </div>
+
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-label">3D Extruded Buildings</div>
+                        <div class="setting-desc">Disable for max FPS on older Intel Atom Teslas</div>
+                    </div>
+                    <label class="switch">
+                        <input id="toggle-3d-buildings" type="checkbox" checked />
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-label">Navigation Text-Only Mode (Large HUD)</div>
+                        <div class="setting-desc">Hide map &amp; show extra-large turn-by-turn directions for Tesla display legibility</div>
+                    </div>
+                    <label class="switch">
+                        <input id="toggle-text-only-mode" type="checkbox" />
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="setting-block">
+                    <div class="setting-label">Google Earth Photorealistic 3D Tiles API Key</div>
+                    <div class="setting-desc">
+                        Optional: Enter a Google Cloud Maps JavaScript API key (with Map Tiles / Maps 3D enabled) to unlock true Google Earth 3D photorealistic buildings &amp; terrain.
+                    </div>
+                    <div class="input-row">
+                        <input id="google-api-key" type="password" placeholder="AIzaSy..." autocomplete="off" />
+                        <button id="btn-save-gkey" class="primary-btn btn-compact">Save &amp; Launch</button>
+                    </div>
+                </div>
+
+                <div class="setting-block tesla-box">
+                    <div class="setting-label">Tesla Browser Fullscreen Mode (Parked)</div>
+                    <div class="setting-desc">
+                        Tap below inside your Tesla browser to open this map fullscreen via Tesla Theater (hides the browser bar while parked). Bookmark this URL for 1-tap access while driving.
+                    </div>
+                    <div class="tesla-btn-row">
+                        <button id="btn-tesla-theater" class="secondary-btn">Launch Tesla Theater Fullscreen</button>
+                        <button id="btn-browser-fs" class="secondary-btn">Browser Fullscreen</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- EXTRA-LARGE NAVIGATION TEXT-ONLY HUD (FOR TESLA DISPLAY LEGIBILITY) -->
+    <section id="text-only-hud" class="text-only-hud hidden" aria-live="polite" aria-label="Large Text Navigation Display">
+        <div class="text-hud-topbar">
+            <div class="text-hud-badge">
+                <span class="pulse-dot"></span>
+                <span id="text-hud-dest">ACTIVE NAVIGATION</span>
+            </div>
+            <div class="text-hud-controls">
+                <button id="btn-text-hud-settings" class="text-hud-btn">Settings</button>
+                <button id="btn-exit-text-hud" class="text-hud-btn text-hud-btn-primary">Show 3D Map</button>
+            </div>
+        </div>
+
+        <div class="text-hud-hero">
+            <div id="text-hud-icon" class="text-hud-icon" aria-hidden="true"></div>
+            <div class="text-hud-primary">
+                <div id="text-hud-distance" class="text-hud-distance">0.4 mi</div>
+                <div id="text-hud-instruction" class="text-hud-instruction">Head northeast on Market St</div>
+                <div id="text-hud-next" class="text-hud-next">Then: Turn left onto The Embarcadero</div>
+            </div>
+        </div>
+
+        <div id="text-hud-idle" class="text-hud-idle hidden">
+            <div class="text-hud-idle-title">Ready for Navigation</div>
+            <div class="text-hud-idle-sub">Start a route from Search or your Android Companion app</div>
+            <div class="text-hud-idle-actions">
+                <button id="btn-text-hud-demo" class="primary-btn">Start 3D Demo Route</button>
+                <button id="btn-text-hud-map" class="secondary-btn">Open Map &amp; Search</button>
+            </div>
+        </div>
+
+        <div class="text-hud-footer">
+            <div class="text-hud-stat">
+                <span class="text-hud-stat-label">SPEED</span>
+                <span class="text-hud-stat-val"><span id="text-hud-speed">0</span> <small id="text-hud-speed-unit">MPH</small></span>
+            </div>
+            <div class="text-hud-stat">
+                <span class="text-hud-stat-label">REMAINING</span>
+                <span id="text-hud-eta" class="text-hud-stat-val accent-green">4 min</span>
+            </div>
+            <div class="text-hud-stat">
+                <span class="text-hud-stat-label">DISTANCE</span>
+                <span id="text-hud-rem-dist" class="text-hud-stat-val">1.0 mi</span>
+            </div>
+            <div class="text-hud-stat">
+                <span class="text-hud-stat-label">ARRIVAL</span>
+                <span id="text-hud-arrival" class="text-hud-stat-val accent-cyan">--:--</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <script src="lib/maplibre-gl.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
