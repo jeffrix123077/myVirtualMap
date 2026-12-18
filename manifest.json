@@ -1,7 +1,7 @@
 {
   "name": "VoltNav 3D",
   "short_name": "VoltNav 3D",
-  "description": "Next-Gen 3D EV 3D Virtual Navigation Map with 3D Buildings, Satellite 3D, Google Earth Photorealistic 3D Tiles, Turn-by-Turn Routing & Fast Charger Finder.",
+  "description": "AI-Powered 3D EV Virtual Navigation Map with Auto-Scrolling Text-Only HUD, Wrong-Turn Quake Auto-Reroute, Grok AI Voice Co-Pilot Bridge, Dynamic Lane Guidance & EV Battery Guard.",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "any",

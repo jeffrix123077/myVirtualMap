@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — VoltNav 3D</title>
+    <style>
+        :root { color-scheme: dark; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            background: radial-gradient(circle at top right, #171f3b 0%, #090d19 60%, #050811 100%);
+            color: #e2e8f0;
+            line-height: 1.65;
+            padding: 36px 18px 68px;
+        }
+        main {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 22px;
+            padding: 36px 32px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+        }
+        h1 { margin-top: 0; color: #ffffff; font-size: 30px; letter-spacing: -0.02em; }
+        h2 { color: #38bdf8; font-size: 18px; margin-top: 28px; }
+        p, li { color: #cbd5e1; font-size: 15px; }
+        ul { padding-left: 20px; }
+        li { margin-bottom: 6px; }
+        .meta {
+            color: #94a3b8;
+            font-size: 13.5px;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        code { background: rgba(148, 163, 184, 0.16); padding: 2px 7px; border-radius: 6px; color: #f8fafc; font-size: 13.5px; }
+        .badge {
+            display: inline-block;
+            background: rgba(56, 189, 248, 0.15);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: #7dd3fc;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+            letter-spacing: 0.04em;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <div class="badge">VERSION 1.1.0 &bull; PRIVACY FIRST</div>
+    <h1>Privacy Policy — VoltNav 3D</h1>
+    <p class="meta">
+        <strong>Effective Date:</strong> December 18, 2026 &nbsp;|&nbsp;
+        <strong>App Name:</strong> VoltNav 3D: EV Virtual Map &nbsp;|&nbsp;
+        <strong>Package ID:</strong> <code>com.jgytec.voltnav3d</code> &nbsp;|&nbsp;
+        <strong>Developer:</strong> JGYTec
+    </p>
+
+    <p>
+        JGYTec built <strong>VoltNav 3D</strong> ("the App") as an AI-assisted 3D virtual navigation map and in-car browser companion app.
+        This Privacy Policy explains how VoltNav 3D accesses, uses, stores, and protects your information.
+    </p>
+
+    <h2>1. No Account Required &amp; No Developer Data Collection</h2>
+    <p>
+        VoltNav 3D does <strong>not</strong> require user registration, login, or an account. JGYTec does <strong>not</strong>
+        operate external analytics, advertising SDKs, or cloud tracking servers, and does <strong>not</strong> collect,
+        sell, or share your personal data with third parties for marketing or advertising.
+    </p>
+
+    <h2>2. Data Stored Locally on Your Device</h2>
+    <p>The following preferences and navigation records are stored <strong>exclusively on your own device</strong> (via Android local storage and WebView browser storage):</p>
+    <ul>
+        <li><strong>Parked Location:</strong> Your saved parked vehicle coordinates, street label, and timestamp so trips can automatically start from where you parked.</li>
+        <li><strong>Multi-Stop Routes &amp; Navigation History:</strong> Dates, times, stop addresses, route distances, and durations you choose to navigate.</li>
+        <li><strong>App Settings &amp; Optional User API Keys:</strong> Speed/distance units (MPH or KM/H), EV starting battery percentage estimate, selected 3D map style, Auto-Scrolling Text-Only HUD preference, and any optional user-supplied Google Cloud Maps 3D API key or xAI Grok API key you enter.</li>
+    </ul>
+
+    <h2>3. Location Data &amp; Foreground Service Usage</h2>
+    <p>If you grant location permission (<code>ACCESS_FINE_LOCATION</code> / <code>ACCESS_COARSE_LOCATION</code>), VoltNav 3D accesses your device GPS strictly to:</p>
+    <ul>
+        <li>Display your live vehicle position, heading, lane guidance, and speed on the 3D navigation map.</li>
+        <li>Calculate turn-by-turn directions, wrong-turn off-route detection with automatic rerouting, EV arrival range estimates, and automatic parked-location updates.</li>
+        <li>Stream live GPS telemetry over your own local Wi-Fi / mobile hotspot network to your vehicle's web browser when you actively enable the <strong>Car Connect</strong> companion server.</li>
+    </ul>
+    <p>
+        When Car Connect is running, a persistent Android foreground notification is displayed so you are always aware that
+        location streaming is active, and you can stop it at any time with one tap. Location data is never uploaded to JGYTec servers.
+    </p>
+
+    <h2>4. Optional Microphone &amp; Voice Recognition Usage</h2>
+    <p>
+        Microphone permission (<code>RECORD_AUDIO</code>) is <strong>strictly optional</strong> and is only activated when you explicitly tap
+        the <strong>Voice Command Copilot</strong> or <strong>Grok AI Voice Co-Pilot Bridge</strong> buttons:
+    </p>
+    <ul>
+        <li><strong>Hands-Free Navigation Commands:</strong> Transcribes your spoken destination or control command (for example, "navigate to..." or "find charger") using Android's system SpeechRecognizer.</li>
+        <li><strong>In-Car Grok Voice Bridge:</strong> Speaks your food/place prompt aloud via Android Text-to-Speech and temporarily listens for the spoken recommendation to extract a street address or venue name so you can redirect your route hands-free.</li>
+        <li><strong>Zero Audio Recording Storage:</strong> VoltNav 3D does <strong>not</strong> record, save, or upload raw audio files to any JGYTec server. Speech recognition is handled locally or by your device's configured Android speech recognition provider.</li>
+    </ul>
+
+    <h2>5. Third-Party Mapping, Routing &amp; Optional AI Services</h2>
+    <p>
+        To render live maps, search street addresses, compute routes, and show nearby EV charging stations, the App sends
+        direct HTTPS requests from your device to third-party services solely to fulfill your user-initiated requests:
+    </p>
+    <ul>
+        <li><strong>OpenFreeMap / OpenStreetMap / Overpass API</strong> — 3D vector map tiles, road speed limits, and public EV charging station locations.</li>
+        <li><strong>Photon (Komoot) &amp; Nominatim (OpenStreetMap)</strong> — Street address search and reverse geocoding.</li>
+        <li><strong>OSRM (Open Source Routing Machine)</strong> — Multi-stop turn-by-turn driving routes and dynamic lane maneuvers.</li>
+        <li><strong>Esri World Imagery</strong> — Optional Satellite 3D aerial imagery layer.</li>
+        <li><strong>Google Maps Platform</strong> — Used only if you optionally provide your own Google Cloud Maps 3D API key in Settings.</li>
+        <li><strong>xAI Grok API (<code>api.x.ai</code>)</strong> — Used only if you explicitly choose Direct xAI API mode and supply your own xAI API key in Settings; your prompt and approximate coordinates are sent directly from your device to xAI to fetch place recommendations.</li>
+    </ul>
+    <p>These services process requests under their own respective privacy policies. No user account or advertising ID is sent by VoltNav 3D.</p>
+
+    <h2>6. Data Retention &amp; Deletion</h2>
+    <p>Because all navigation history, parked locations, settings, and optional API keys live locally on your device, you have full control over deletion at any time:</p>
+    <ul>
+        <li>Delete individual trips or clear all history inside the App via <strong>History &rarr; Delete / Clear</strong>.</li>
+        <li>Remove optional API keys anytime inside <strong>Settings</strong>.</li>
+        <li>Remove all local app data via <strong>Android Settings &rarr; Apps &rarr; VoltNav 3D &rarr; Storage &rarr; Clear Data</strong>, or by uninstalling the App.</li>
+    </ul>
+
+    <h2>7. Children's Privacy</h2>
+    <p>
+        VoltNav 3D is a vehicle navigation application designed for licensed drivers and is not directed to children under 13
+        years of age. We do not knowingly collect personal information from children.
+    </p>
+
+    <h2>8. Changes to This Privacy Policy</h2>
+    <p>
+        We may update this Privacy Policy from time to time to reflect app updates or legal requirements. Any updates will be
+        posted on this page with an updated Effective Date.
+    </p>
+
+    <h2>9. Contact Us</h2>
+    <p>
+        If you have any questions or privacy requests regarding VoltNav 3D, please contact us at:<br />
+        <strong>Developer:</strong> JGYTec<br />
+        <strong>Email:</strong> <code>support@jgytec.com</code> <em>(replace with your active Play Console support email before publishing)</em>
+    </p>
+</main>
+</body>
+</html>

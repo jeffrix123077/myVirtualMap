@@ -123,6 +123,9 @@
         textOnlyMode: localStorage.getItem('mtvm_text_only_mode') === 'true',
         voiceEnabled: localStorage.getItem('mtvm_voice') !== 'false',
         googleApiKey: localStorage.getItem('mtvm_google_key') || '',
+        grokApiKey: localStorage.getItem('mtvm_grok_key') || '',
+        startingBatteryPct: Math.min(100, Math.max(10, Number(localStorage.getItem('mtvm_battery_pct') || 82))),
+        grokMode: localStorage.getItem('mtvm_grok_mode') || 'car-bridge',
         cameraMode: 'chase',
         cameraLocked: true,
         evVisible: false,
@@ -135,10 +138,12 @@
             speedMps: 0
         },
         parkedLocation: initialParked,
+        currentAreaLabel: 'Market St, San Francisco',
         wasDriving: false,
         stationarySinceMs: 0,
         sourceMode: 'READY',
         gear: 'P',
+        currentSpeedLimitMph: 35,
 
         // Multi-Stop Planner State (Always starts with user's Parked Location!)
         stops: [
@@ -168,11 +173,21 @@
         editingStopId: null,
         history: loadInitialHistory(),
 
-        // Active Route State
-        route: null, // { coords, cumDist, polylineLen, totalDist, totalDur, steps, stops, destName }
+        // Active Route & Timeline State
+        route: null, // { id, coords, cumDist, polylineLen, totalDist, totalDur, steps, stops, destName }
         activeStepIdx: 0,
         lastSpokenStep: -1,
+        lastTimelineRenderKey: '',
         selectedPlace: null,
+        isRerouting: false,
+
+        // Grok AI Voice Bridge & Voice Command State
+        grokPendingPlace: null,
+        grokCountdownSec: 0,
+        grokCountdownTimer: null,
+        activeListenMode: null, // 'grok_reply' | 'grok_question' | 'driver_cmd'
+        nativeVoiceAvailable: Boolean(window.VoltNavAndroidBridge?.hasNativeVoice?.()),
+        companionConnected: false,
 
         // Demo Simulation State
         demoRunning: false,
@@ -196,16 +211,26 @@
     const el = {
         map: document.getElementById('map'),
         google3d: document.getElementById('google3d-container'),
+        quakeFlashOverlay: document.getElementById('quake-flash-overlay'),
+        missedRouteBanner: document.getElementById('missed-route-banner'),
+        missedRouteTitle: document.getElementById('missed-route-title'),
+        missedRouteDetail: document.getElementById('missed-route-detail'),
+        missedRouteBar: document.getElementById('missed-route-bar'),
+        btnDismissMissed: document.getElementById('btn-dismiss-missed'),
         navCard: document.getElementById('nav-card'),
         navIcon: document.getElementById('nav-icon'),
         navDistance: document.getElementById('nav-distance'),
         navStopPill: document.getElementById('nav-stop-pill'),
         navInstruction: document.getElementById('nav-instruction'),
+        navLaneStrip: document.getElementById('nav-lane-strip'),
         navNextStep: document.getElementById('nav-next-step'),
         searchInput: document.getElementById('search-input'),
         searchClear: document.getElementById('search-clear'),
         searchResults: document.getElementById('search-results'),
+        btnVoiceCmd: document.getElementById('btn-voice-cmd'),
         btnOpenPlannerTop: document.getElementById('btn-open-planner-top'),
+        chipGrokQuick: document.getElementById('chip-grok-quick'),
+        chipWrongTurn: document.getElementById('chip-wrong-turn'),
         chipPlannerQuick: document.getElementById('chip-planner-quick'),
         chipHistoryQuick: document.getElementById('chip-history-quick'),
         btnDemoQuick: document.getElementById('btn-demo-quick'),
@@ -214,6 +239,8 @@
         sourceDot: document.getElementById('source-dot'),
         sourceLabel: document.getElementById('source-label'),
         clockPill: document.getElementById('clock-pill'),
+        btnGrok: document.getElementById('btn-grok'),
+        btnTextHudQuick: document.getElementById('btn-text-hud-quick'),
         btnPlanner: document.getElementById('btn-planner'),
         btnHistory: document.getElementById('btn-history'),
         btnCameraMode: document.getElementById('btn-camera-mode'),
@@ -228,12 +255,17 @@
         btnRecenter: document.getElementById('btn-recenter'),
         btnSettings: document.getElementById('btn-settings'),
         gearStrip: document.getElementById('gear-strip'),
+        speedRing: document.getElementById('speed-ring'),
+        speedLimitCircle: document.getElementById('speed-limit-circle'),
         speedValue: document.getElementById('speed-value'),
         speedUnit: document.getElementById('speed-unit'),
         speedLimit: document.getElementById('speed-limit'),
         compassDir: document.getElementById('compass-dir'),
         compassDeg: document.getElementById('compass-deg'),
         tripBar: document.getElementById('trip-bar'),
+        lowBatteryBanner: document.getElementById('low-battery-banner'),
+        lowBatteryText: document.getElementById('low-battery-text'),
+        btnInsertCharger: document.getElementById('btn-insert-charger'),
         tripDestName: document.getElementById('trip-dest-name'),
         tripStopsBadge: document.getElementById('trip-stops-badge'),
         tripEta: document.getElementById('trip-eta'),
@@ -244,6 +276,30 @@
         btnTripEdit: document.getElementById('btn-trip-edit'),
         btnSteps: document.getElementById('btn-steps'),
         btnEndTrip: document.getElementById('btn-end-trip'),
+        // Grok AI Voice Co-Pilot Modal
+        grokModal: document.getElementById('grok-modal'),
+        btnCloseGrok: document.getElementById('btn-close-grok'),
+        grokModeToggle: document.getElementById('grok-mode-toggle'),
+        grokBridgeStatus: document.getElementById('grok-bridge-status'),
+        grokQuestionInput: document.getElementById('grok-question-input'),
+        btnGrokDictateQ: document.getElementById('btn-grok-dictate-q'),
+        btnSpeakToGrok: document.getElementById('btn-speak-to-grok'),
+        btnListenGrok: document.getElementById('btn-listen-grok'),
+        grokWaveLabel: document.getElementById('grok-wave-label'),
+        grokWaveBars: document.getElementById('grok-wave-bars'),
+        btnDemoGrokReply: document.getElementById('btn-demo-grok-reply'),
+        grokSpokenPrompt: document.getElementById('grok-spoken-prompt'),
+        grokTranscriptInput: document.getElementById('grok-transcript-input'),
+        btnParseGrok: document.getElementById('btn-parse-grok'),
+        btnStopGrokVoice: document.getElementById('btn-stop-grok-voice'),
+        grokResultCard: document.getElementById('grok-result-card'),
+        grokCountdownPill: document.getElementById('grok-countdown-pill'),
+        grokMatchName: document.getElementById('grok-match-name'),
+        grokMatchAddr: document.getElementById('grok-match-addr'),
+        grokMatchMeta: document.getElementById('grok-match-meta'),
+        btnGrokGoNow: document.getElementById('btn-grok-go-now'),
+        btnGrokAddStop: document.getElementById('btn-grok-add-stop'),
+        btnGrokCancelRedirect: document.getElementById('btn-grok-cancel-redirect'),
         // Planner Modal
         plannerDrawer: document.getElementById('planner-drawer'),
         btnClosePlanner: document.getElementById('btn-close-planner'),
@@ -274,32 +330,36 @@
         btnRoutePlace: document.getElementById('btn-route-place'),
         btnAddPlaceStop: document.getElementById('btn-add-place-stop'),
         btnDemoPlace: document.getElementById('btn-demo-place'),
-        // Settings & Text-Only HUD
+        // Settings & Text-Only Auto-Scrolling Timeline HUD
         settingsModal: document.getElementById('settings-modal'),
         btnCloseSettings: document.getElementById('btn-close-settings'),
         unitToggle: document.getElementById('unit-toggle'),
+        batterySlider: document.getElementById('battery-slider'),
+        batteryVal: document.getElementById('battery-val'),
         pitchSlider: document.getElementById('pitch-slider'),
         pitchVal: document.getElementById('pitch-val'),
         toggle3dBuildings: document.getElementById('toggle-3d-buildings'),
         toggleTextOnlyMode: document.getElementById('toggle-text-only-mode'),
         textOnlyHud: document.getElementById('text-only-hud'),
-        textHudHero: document.querySelector('.text-hud-hero'),
+        textHudTimelineWrap: document.getElementById('text-hud-timeline-wrap'),
+        textHudTimeline: document.getElementById('text-hud-timeline'),
         textHudIdle: document.getElementById('text-hud-idle'),
         textHudDest: document.getElementById('text-hud-dest'),
-        textHudIcon: document.getElementById('text-hud-icon'),
-        textHudDistance: document.getElementById('text-hud-distance'),
-        textHudInstruction: document.getElementById('text-hud-instruction'),
-        textHudNext: document.getElementById('text-hud-next'),
         textHudSpeed: document.getElementById('text-hud-speed'),
         textHudSpeedUnit: document.getElementById('text-hud-speed-unit'),
         textHudEta: document.getElementById('text-hud-eta'),
         textHudRemDist: document.getElementById('text-hud-rem-dist'),
         textHudArrival: document.getElementById('text-hud-arrival'),
+        btnTextHudGrok: document.getElementById('btn-text-hud-grok'),
+        btnTextHudWrongTurn: document.getElementById('btn-text-hud-wrong-turn'),
         btnTextHudPlanner: document.getElementById('btn-text-hud-planner'),
         btnTextHudSettings: document.getElementById('btn-text-hud-settings'),
         btnExitTextHud: document.getElementById('btn-exit-text-hud'),
         btnTextHudDemo: document.getElementById('btn-text-hud-demo'),
+        btnTextHudIdleGrok: document.getElementById('btn-text-hud-idle-grok'),
         btnTextHudMap: document.getElementById('btn-text-hud-map'),
+        grokApiKeyInput: document.getElementById('grok-api-key'),
+        btnSaveGrokKey: document.getElementById('btn-save-grok-key'),
         googleApiKeyInput: document.getElementById('google-api-key'),
         btnSaveGkey: document.getElementById('btn-save-gkey'),
         btnCarTheater: document.getElementById('btn-car-theater'),
@@ -1321,11 +1381,13 @@
             const [lng2, lat2] = routeData.coords[i];
             routeData.cumDist.push(routeData.cumDist[i - 1] + haversineMeters(lat1, lng1, lat2, lng2));
         }
+        routeData.id = `route_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         routeData.polylineLen = routeData.cumDist[routeData.cumDist.length - 1] || 1;
 
         state.route = routeData;
         state.activeStepIdx = 0;
         state.lastSpokenStep = -1;
+        state.lastTimelineRenderKey = '';
         state.demoProgressMeters = 0;
 
         // Place car at start when starting a fresh planned route in demo/ready mode
@@ -1359,7 +1421,9 @@
             }
             const midCount = Math.max(0, validStops.length - 2);
             const viaMsg = midCount > 0 ? ` with ${midCount} stop${midCount > 1 ? 's' : ''}` : '';
-            speak(`Route to ${routeData.destName}${viaMsg} ready. ${formatDistance(routeData.totalDist)}.`);
+            if (!state.isRerouting) {
+                speak(`Route to ${routeData.destName}${viaMsg} ready. ${formatDistance(routeData.totalDist)}.`);
+            }
         }
     }
 
@@ -1418,13 +1482,13 @@
 
     // Convenience single-destination route starting from current/parked position
     async function loadRouteTo(destLat, destLng, destName, autoStartDemo = false) {
-        const start = state.stops[0] || {
+        const start = {
             id: genStopId(),
-            name: state.parkedLocation.name,
-            subtitle: state.parkedLocation.subtitle,
+            name: state.sourceMode === 'READY' ? state.parkedLocation.name : 'Current Location',
+            subtitle: state.sourceMode === 'READY' ? state.parkedLocation.subtitle : state.currentAreaLabel,
             lat: state.pos.lat,
             lng: state.pos.lng,
-            isParkedStart: true
+            isParkedStart: state.sourceMode === 'READY'
         };
         state.stops = [
             start,
@@ -1445,6 +1509,59 @@
         if (type === 'fork') return `Keep ${mod}${road}`;
         if (type === 'end of road') return `Turn ${mod}${road}`;
         return `Continue${road}`;
+    }
+
+    function renderLaneGuidanceHtml(maneuver) {
+        const mod = (maneuver?.modifier || 'straight').toLowerCase();
+        const type = (maneuver?.type || 'continue').toLowerCase();
+        const isLeft = /left/.test(mod);
+        const isRight = /right/.test(mod);
+        const isUturn = /uturn/.test(mod);
+
+        const lanes = isUturn
+            ? [
+                { dir: 'uturn', active: true },
+                { dir: 'left', active: false },
+                { dir: 'straight', active: false },
+                { dir: 'right', active: false }
+            ]
+            : isLeft
+                ? [
+                    { dir: 'left', active: true },
+                    { dir: 'straight', active: /slight/.test(mod) },
+                    { dir: 'straight', active: false },
+                    { dir: 'right', active: false }
+                ]
+                : isRight
+                    ? [
+                        { dir: 'left', active: false },
+                        { dir: 'straight', active: false },
+                        { dir: 'straight', active: /slight/.test(mod) },
+                        { dir: 'right', active: true }
+                    ]
+                    : [
+                        { dir: 'left', active: false },
+                        { dir: 'straight', active: true },
+                        { dir: 'straight', active: type !== 'arrive' },
+                        { dir: 'right', active: type === 'arrive' }
+                    ];
+
+        const svgFor = (dir) => {
+            if (dir === 'left') {
+                return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-8a3 3 0 0 0-3-3H6"/><polyline points="10 5 6 9 10 13"/></svg>`;
+            }
+            if (dir === 'right') {
+                return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20v-8a3 3 0 0 1 3-3h7"/><polyline points="14 5 18 9 14 13"/></svg>`;
+            }
+            if (dir === 'uturn') {
+                return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 20V10a5 5 0 0 0-10 0v6"/><polyline points="3 12 7 16 11 12"/></svg>`;
+            }
+            return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="5"/><polyline points="7 10 12 5 17 10"/></svg>`;
+        };
+
+        return lanes
+            .map((l) => `<span class="lane-arrow ${l.active ? 'active' : ''}">${svgFor(l.dir)}</span>`)
+            .join('');
     }
 
     function renderRouteOnMap() {
@@ -1475,8 +1592,10 @@
     function clearRoute() {
         stopDemoDrive();
         state.route = null;
+        state.lastTimelineRenderKey = '';
         el.navCard.classList.add('hidden');
         el.tripBar.classList.add('hidden');
+        el.lowBatteryBanner?.classList.add('hidden');
         el.stepsDrawer.classList.add('hidden');
         state.stopMarkers.forEach((m) => m.remove());
         state.stopMarkers = [];
@@ -1490,6 +1609,60 @@
         setGear('P');
         syncTextOnlyHud({ hasRoute: false });
         showToast('Navigation ended');
+    }
+
+    function estimateArrivalBatteryPct(remainingMeters) {
+        const miles = remainingMeters / 1609.34;
+        const speedMph = state.pos.speedMps * 2.23694;
+        // Realistic Model 3 consumption (~0.33%/mi city, up to ~0.42%/mi highway)
+        const pctPerMile = speedMph > 55 ? 0.41 : 0.34;
+        return Math.max(2, Math.round(state.startingBatteryPct - miles * pctPerMile));
+    }
+
+    async function insertNearestChargerStop() {
+        if (!state.route) return;
+        const refLat = state.pos.lat;
+        const refLng = state.pos.lng;
+        let best = null;
+        let bestDist = Infinity;
+        CURATED_EV_CHARGERS.forEach((c) => {
+            const d = haversineMeters(refLat, refLng, c.lat, c.lng);
+            if (d < bestDist) { bestDist = d; best = c; }
+        });
+        // Also try live Overpass if far from SF
+        if (bestDist > 25000) {
+            try {
+                const query = `[out:json][timeout:5];node["amenity"="charging_station"](around:20000,${refLat},${refLng});out body 5;`;
+                const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(query)}` });
+                if (res.ok) {
+                    const data = await res.json();
+                    const first = data.elements?.[0];
+                    if (first) {
+                        best = {
+                            name: first.tags?.name || first.tags?.operator || 'DC Fast Charger',
+                            lat: first.lat,
+                            lng: first.lon,
+                            power: '250 kW DC',
+                            stalls: 'Fast Charge'
+                        };
+                    }
+                }
+            } catch (_) {}
+        }
+        if (!best) { showToast('No nearby EV charger found'); return; }
+        const stopObj = {
+            id: genStopId(),
+            name: best.name,
+            subtitle: `${best.power} • ${best.stalls}`,
+            lat: best.lat,
+            lng: best.lng
+        };
+        const insertAt = Math.max(1, state.stops.length - 1);
+        state.stops.splice(insertAt, 0, stopObj);
+        el.lowBatteryBanner?.classList.add('hidden');
+        showToast(`⚡ Added Fast Charger: ${best.name}`);
+        speak(`Adding fast charger stop at ${best.name}`);
+        computeMultiStopRoute(state.stops, state.demoRunning, true);
     }
 
     function updateNavHud(traveledMeters) {
@@ -1518,11 +1691,20 @@
         const nextStep = r.steps[stepIdx + 1];
         const totalVia = Math.max(0, (r.stops?.length || 2) - 2);
 
+        // Dynamic Speed Limit hint from road name
+        const roadTxt = `${curStep.name || ''} ${curStep.instruction || ''}`;
+        state.currentSpeedLimitMph = /\b(I-\d+|US-\d+|Hwy|Highway|Freeway|Expressway)\b/i.test(roadTxt)
+            ? 65
+            : /\b(Blvd|Embarcadero|Ave|Pkwy)\b/i.test(roadTxt) ? 35 : 25;
+
         el.navDistance.textContent = formatDistance(distToManeuver);
         el.navStopPill.textContent = totalVia > 0 ? `STOP ${curStep.stopIndex || 1}/${r.stops.length - 1}` : '3D NAV';
         el.navInstruction.textContent = curStep.instruction;
         el.navNextStep.textContent = nextStep ? `Then → ${nextStep.instruction}` : `Destination → ${r.destName}`;
         el.navIcon.innerHTML = getManeuverSvg(curStep.maneuver?.type, curStep.maneuver?.modifier);
+        if (el.navLaneStrip) {
+            el.navLaneStrip.innerHTML = renderLaneGuidanceHtml(curStep.maneuver);
+        }
 
         el.tripDestName.textContent = r.destName;
         if (totalVia > 0) {
@@ -1535,24 +1717,34 @@
         const mins = Math.max(1, Math.ceil(remainingSec / 60));
         const arrivalDate = new Date(Date.now() + remainingSec * 1000);
         const arrivalStr = arrivalDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-        const estBattery = Math.max(12, Math.round(82 - (remainingMeters / 1609.34) * 0.45));
+        const arrivalPct = estimateArrivalBatteryPct(remainingMeters);
 
         el.tripEta.textContent = remainingMeters < 25 ? 'Arrived' : `${mins} min`;
         el.tripArrival.textContent = arrivalStr;
         el.tripDistance.textContent = formatDistance(remainingMeters);
-        el.tripBattery.textContent = `⚡ ${estBattery}%`;
+        el.tripBattery.textContent = `⚡ ${state.startingBatteryPct}% → ${arrivalPct}%`;
+        el.tripBattery.style.color = arrivalPct < 15 ? '#ff4d6d' : (arrivalPct < 30 ? '#ffb800' : '#4ade80');
         el.tripProgressFill.style.width = `${progressPct.toFixed(1)}%`;
+
+        // Low-Battery Auto-Charger Guard
+        if (el.lowBatteryBanner) {
+            const lowRisk = arrivalPct < 15 && remainingMeters > 1000;
+            el.lowBatteryBanner.classList.toggle('hidden', !lowRisk);
+            if (lowRisk && el.lowBatteryText) {
+                el.lowBatteryText.textContent = `⚡ Arrival SOC ${arrivalPct}% — Insert nearest DC Fast Charger?`;
+            }
+        }
 
         syncTextOnlyHud({
             hasRoute: true,
+            routeId: r.id,
+            stepIdx,
+            steps: r.steps,
             destName: totalVia > 0 ? `STOP ${curStep.stopIndex || 1}/${r.stops.length - 1} • ${r.destName}` : r.destName,
-            iconHtml: getManeuverSvg(curStep.maneuver?.type, curStep.maneuver?.modifier),
             maneuverDist: formatDistance(distToManeuver),
-            instruction: curStep.instruction,
-            nextStepText: nextStep ? `Then → ${nextStep.instruction}` : `Destination → ${r.destName}`,
             etaText: remainingMeters < 25 ? 'Arrived' : `${mins} min`,
             remDistText: formatDistance(remainingMeters),
-            arrivalText: arrivalStr
+            arrivalText: `${arrivalStr} • ${arrivalPct}%`
         });
 
         el.stepsList.querySelectorAll('.step-item').forEach((node, idx) => {
@@ -1561,7 +1753,9 @@
 
         if ((state.demoRunning || state.sourceMode === 'GPS' || state.sourceMode === 'COMPANION') && stepIdx !== state.lastSpokenStep) {
             state.lastSpokenStep = stepIdx;
-            speak(`In ${formatDistance(distToManeuver)}, ${curStep.instruction}`);
+            if (!state.isRerouting) {
+                speak(`In ${formatDistance(distToManeuver)}, ${curStep.instruction}`);
+            }
         }
     }
 
@@ -1734,9 +1928,16 @@
     function updateTelemetryHud() {
         const isMetric = state.units === 'metric';
         const speedVal = isMetric ? Math.round(state.pos.speedMps * 3.6) : Math.round(state.pos.speedMps * 2.23694);
+        const limitVal = isMetric ? Math.round((state.currentSpeedLimitMph || 35) * 1.60934) : (state.currentSpeedLimitMph || 35);
+        const overspeedMargin = isMetric ? 8 : 5;
+        const isOverspeed = speedVal > limitVal + overspeedMargin;
+
         el.speedValue.textContent = String(speedVal);
         el.speedUnit.textContent = isMetric ? 'KM/H' : 'MPH';
-        el.speedLimit.textContent = isMetric ? '55' : '35';
+        el.speedLimit.textContent = String(limitVal);
+        el.speedRing?.classList.toggle('overspeed', isOverspeed);
+        el.speedLimitCircle?.classList.toggle('overspeed', isOverspeed);
+
         if (el.textHudSpeed) el.textHudSpeed.textContent = String(speedVal);
         if (el.textHudSpeedUnit) el.textHudSpeedUnit.textContent = isMetric ? 'KM/H' : 'MPH';
 
@@ -1797,8 +1998,10 @@
     /* ========================================================================
      * 9. GEOCODING (PHOTON + NOMINATIM) & EV FAST CHARGER OVERLAY
      * ======================================================================== */
-    async function geocodeAddress(query) {
-        const c = state.map ? state.map.getCenter() : { lat: state.pos.lat, lng: state.pos.lng };
+    async function geocodeAddress(query, biasLat = null, biasLng = null) {
+        const c = (biasLat !== null && biasLng !== null)
+            ? { lat: biasLat, lng: biasLng }
+            : (state.map ? state.map.getCenter() : { lat: state.pos.lat, lng: state.pos.lng });
         let items = [];
         try {
             const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=${c.lat}&lon=${c.lng}&limit=6`);
@@ -1830,11 +2033,28 @@
         return items;
     }
 
+    async function refreshCurrentAreaLabel() {
+        try {
+            const res = await fetch(`https://photon.komoot.io/reverse?lat=${state.pos.lat}&lon=${state.pos.lng}`);
+            if (res.ok) {
+                const json = await res.json();
+                const p = json.features?.[0]?.properties;
+                if (p) {
+                    const street = p.street || p.name || '';
+                    const city = p.city || p.locality || p.county || '';
+                    const label = [street, city].filter(Boolean).join(', ');
+                    if (label) state.currentAreaLabel = label;
+                }
+            }
+        } catch (_) {}
+        return state.currentAreaLabel;
+    }
+
     let searchTimer = null;
     async function performTopSearch(query) {
         const trimmed = query.trim();
         if (trimmed.length < 2) { el.searchResults.classList.add('hidden'); return; }
-        let items = await geocodeAddress(trimmed);
+        let items = await geocodeAddress(trimmed, state.pos.lat, state.pos.lng);
         if (items.length === 0) {
             const lower = trimmed.toLowerCase();
             items = QUICK_PLACES.filter((p) => p.name.toLowerCase().includes(lower) || p.subtitle.toLowerCase().includes(lower));
@@ -1842,12 +2062,14 @@
         if (items.length === 0) {
             el.searchResults.innerHTML = `<div class="search-result-item"><span class="search-result-sub">No matching places found</span></div>`;
         } else {
-            el.searchResults.innerHTML = items.map((it, i) => `
+            el.searchResults.innerHTML = items.map((it, i) => {
+                const d = haversineMeters(state.pos.lat, state.pos.lng, it.lat, it.lng);
+                return `
                 <button class="search-result-item" data-idx="${i}">
-                    <span class="search-result-title">${escapeHtml(it.name)}</span>
+                    <span class="search-result-title">${escapeHtml(it.name)} <small style="color:var(--volt-cyan);font-weight:700;">• ${formatDistance(d)}</small></span>
                     <span class="search-result-sub">${escapeHtml(it.subtitle)}</span>
-                </button>
-            `).join('');
+                </button>`;
+            }).join('');
             el.searchResults.querySelectorAll('.search-result-item').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     const picked = items[Number(btn.dataset.idx)];
@@ -1933,12 +2155,156 @@
     }
 
     /* ========================================================================
-     * 10. LIVE GPS, AUTO-PARK DETECTION & COMPANION SSE STREAM
+     * 10. LIVE GPS, MISSED ROUTE SCREEN QUAKE & AUTOMATIC RE-ROUTE ENGINE
      * ======================================================================== */
+    let missedBannerHideTimer = null;
+
+    function playQuakeAlertSound() {
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            const now = ctx.currentTime;
+            [520, 390, 520].forEach((freq, i) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(freq, now + i * 0.14);
+                gain.gain.setValueAtTime(0.001, now + i * 0.14);
+                gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.14 + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.12);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + i * 0.14);
+                osc.stop(now + i * 0.14 + 0.13);
+            });
+            setTimeout(() => ctx.close?.().catch(() => {}), 700);
+        } catch (_) {}
+    }
+
+    function triggerScreenQuakeEffect() {
+        // Trigger physical vibration on Android phone (both WebView & Companion Server)
+        try {
+            navigator.vibrate?.([90, 35, 130, 35, 150, 40, 90]);
+            if (window.VoltNavAndroidBridge?.triggerHapticQuake) {
+                window.VoltNavAndroidBridge.triggerHapticQuake();
+            } else if (state.companionConnected) {
+                fetch('/api/haptic/quake', { method: 'POST' }).catch(() => {});
+            }
+        } catch (_) {}
+
+        playQuakeAlertSound();
+
+        // Restart CSS screen-quake animation cleanly
+        document.body.classList.remove('screen-quake');
+        void document.body.offsetWidth;
+        document.body.classList.add('screen-quake');
+
+        if (el.quakeFlashOverlay) {
+            el.quakeFlashOverlay.classList.remove('hidden');
+            setTimeout(() => el.quakeFlashOverlay?.classList.add('hidden'), 1400);
+        }
+        setTimeout(() => document.body.classList.remove('screen-quake'), 950);
+    }
+
+    function computeRemainingStopsForReroute(fromLat, fromLng) {
+        const curRoute = state.route;
+        if (!curRoute || !curRoute.stops || curRoute.stops.length < 2) {
+            return state.stops;
+        }
+        const curStep = curRoute.steps?.[state.activeStepIdx];
+        const nextStopIdx = Math.max(1, Math.min(curRoute.stops.length - 1, curStep?.stopIndex || 1));
+        const remaining = curRoute.stops.slice(nextStopIdx);
+        return [
+            {
+                id: genStopId(),
+                name: 'Current Position (Rerouted)',
+                subtitle: state.currentAreaLabel,
+                lat: fromLat,
+                lng: fromLng,
+                isParkedStart: false
+            },
+            ...remaining
+        ];
+    }
+
+    async function triggerMissedRouteAlert(reasonTitle, missedDetail, fromLat, fromLng, resumeDemoAfter = false) {
+        if (state.isRerouting) return;
+        state.isRerouting = true;
+        clearTimeout(missedBannerHideTimer);
+
+        triggerScreenQuakeEffect();
+
+        if (el.missedRouteBanner) {
+            el.missedRouteTitle.textContent = reasonTitle;
+            el.missedRouteDetail.textContent = `${missedDetail} — Automatic re-route in progress...`;
+            el.missedRouteBar.style.width = '30%';
+            el.missedRouteBanner.classList.remove('hidden');
+        }
+
+        speak(`Wrong turn detected! ${missedDetail}. Automatically re-routing now.`);
+
+        // Animate recalculation progress while querying fresh fastest route
+        setTimeout(() => { if (el.missedRouteBar) el.missedRouteBar.style.width = '72%'; }, 250);
+
+        const rerouteStops = computeRemainingStopsForReroute(fromLat, fromLng);
+        state.stops = rerouteStops;
+
+        try {
+            await computeMultiStopRoute(rerouteStops, resumeDemoAfter, false);
+            if (el.missedRouteBar) el.missedRouteBar.style.width = '100%';
+            if (el.missedRouteTitle) el.missedRouteTitle.textContent = '✅ NEW ROUTE LOCKED';
+            if (el.missedRouteDetail && state.route) {
+                const firstStep = state.route.steps?.[0]?.instruction || `Continue toward ${state.route.destName}`;
+                el.missedRouteDetail.textContent = `Auto-rerouted! Next: ${firstStep}`;
+            }
+            speak(`New route ready. ${state.route?.steps?.[0]?.instruction || ''}`);
+        } finally {
+            state.isRerouting = false;
+            missedBannerHideTimer = setTimeout(() => {
+                el.missedRouteBanner?.classList.add('hidden');
+            }, 4600);
+        }
+    }
+
+    async function simulateWrongTurn() {
+        if (!state.route) {
+            await computeMultiStopRoute(state.stops, false, false);
+        }
+        if (!state.route) return;
+
+        const wasDemo = state.demoRunning;
+        if (wasDemo) stopDemoDrive();
+
+        const curStep = state.route.steps?.[state.activeStepIdx] || state.route.steps?.[0];
+        const missedInstruction = curStep?.instruction || 'the upcoming turn';
+
+        // Veer the vehicle ~145 meters off to the side of the planned route to simulate taking a wrong turn
+        const perpRad = ((state.pos.heading + 90) * Math.PI) / 180;
+        const dLat = (Math.cos(perpRad) * 145) / 111320;
+        const dLng = (Math.sin(perpRad) * 145) / (111320 * Math.cos((state.pos.lat * Math.PI) / 180));
+        state.pos.lat += dLat;
+        state.pos.lng += dLng;
+        state.pos.heading = (state.pos.heading + 90) % 360;
+        updateVehicleVisuals();
+
+        await triggerMissedRouteAlert(
+            '⚠️ WRONG TURN — WE MISSED THE ROUTE!',
+            `We missed: "${missedInstruction}"`,
+            state.pos.lat,
+            state.pos.lng,
+            wasDemo
+        );
+    }
+
     function connectCompanionStream() {
         if (!window.EventSource || window.location.protocol === 'file:') return;
         try {
             const es = new EventSource('/api/events');
+            es.addEventListener('open', () => {
+                state.companionConnected = true;
+                state.nativeVoiceAvailable = true;
+            });
             es.addEventListener('telemetry', (ev) => applyIncomingTelemetry(JSON.parse(ev.data), 'COMPANION'));
             es.addEventListener('destination', (ev) => {
                 const d = JSON.parse(ev.data);
@@ -1948,6 +2314,7 @@
                 }
             });
             es.addEventListener('settings', (ev) => applyExternalSettings(JSON.parse(ev.data)));
+            es.addEventListener('voice', (ev) => handleIncomingVoiceEvent(JSON.parse(ev.data)));
         } catch (_) {}
     }
 
@@ -1969,12 +2336,30 @@
     function projectOntoRoute(lat, lng, route) {
         let bestDist = Infinity;
         let bestTraveled = 0;
+        let bestIdx = 0;
         for (let i = 0; i < route.coords.length; i++) {
             const [cLng, cLat] = route.coords[i];
             const d = haversineMeters(lat, lng, cLat, cLng);
-            if (d < bestDist) { bestDist = d; bestTraveled = route.cumDist[i] || 0; }
+            if (d < bestDist) {
+                bestDist = d;
+                bestTraveled = route.cumDist[i] || 0;
+                bestIdx = i;
+            }
         }
-        return { offRouteMeters: bestDist, traveledMeters: bestTraveled };
+        let routeBearing = state.pos.heading;
+        const nextIdx = Math.min(route.coords.length - 1, bestIdx + 1);
+        const prevIdx = Math.max(0, nextIdx - 1);
+        if (nextIdx > prevIdx) {
+            const [lng1, lat1] = route.coords[prevIdx];
+            const [lng2, lat2] = route.coords[nextIdx];
+            routeBearing = computeBearing(lat1, lng1, lat2, lng2);
+        }
+        return { offRouteMeters: bestDist, traveledMeters: bestTraveled, routeBearing };
+    }
+
+    function angleDiffDeg(a, b) {
+        const diff = Math.abs(((a - b + 540) % 360) - 180);
+        return diff;
     }
 
     function applyIncomingTelemetry(data, source) {
@@ -1999,12 +2384,14 @@
         state.pos.speedMps = speed;
         state.pos.heading = lerpAngle(state.pos.heading, nextHeading, 0.45);
 
-        // Automatic Parked Car Detection:
-        // 1) On first live GPS fix while stationary, update Parked Start if moved >40m from stored parked spot
+        if (wasUnfixed) {
+            refreshCurrentAreaLabel();
+        }
+
+        // Automatic Parked Car Detection
         if (wasUnfixed && speed < 0.8 && haversineMeters(data.lat, data.lng, state.parkedLocation.lat, state.parkedLocation.lng) > 40) {
             saveParkedLocation(data.lat, data.lng, true);
         }
-        // 2) Whenever the car transitions from driving (>2.2 m/s) to parked (<0.5 m/s for 4s), save new Parked Location!
         if (speed > 2.2) {
             state.wasDriving = true;
             state.stationarySinceMs = 0;
@@ -2022,23 +2409,564 @@
             if (haversineMeters(data.lat, data.lng, DEMO_DESTINATION.lat, DEMO_DESTINATION.lng) > 50000) clearRoute();
         }
 
-        if (state.route) {
+        if (state.route && !state.isRerouting) {
             const proj = projectOntoRoute(data.lat, data.lng, state.route);
             const distToDest = haversineMeters(data.lat, data.lng, state.route.destLat, state.route.destLng);
+            const headingErr = angleDiffDeg(state.pos.heading, proj.routeBearing);
+            const curStep = state.route.steps?.[state.activeStepIdx];
+            const missedName = curStep?.instruction || 'the planned turn';
+
             if (distToDest < 30) {
                 updateNavHud(state.route.totalDist);
                 speak(`You have arrived at ${state.route.destName}`);
                 showToast(`Arrived at ${state.route.destName}`);
-            } else if (proj.offRouteMeters > 90 && Date.now() - lastRerouteTs > 10000) {
+            } else if (
+                (proj.offRouteMeters > 58 || (speed > 3.5 && proj.offRouteMeters > 24 && headingErr > 115)) &&
+                Date.now() - lastRerouteTs > 9500
+            ) {
                 lastRerouteTs = Date.now();
-                showToast('Recalculating multi-stop route...');
-                const updatedStops = [{ ...state.stops[0], lat: data.lat, lng: data.lng }, ...state.stops.slice(1)];
-                computeMultiStopRoute(updatedStops, false, false);
+                const isWrongDir = headingErr > 115;
+                triggerMissedRouteAlert(
+                    isWrongDir ? '⚠️ WRONG DIRECTION — MISSED ROUTE!' : '⚠️ WRONG TURN — WE MISSED THE TURN!',
+                    isWrongDir ? `Heading away from "${missedName}"` : `We missed: "${missedName}"`,
+                    data.lat,
+                    data.lng,
+                    false
+                );
             } else {
                 updateNavHud(proj.traveledMeters);
             }
         }
         updateVehicleVisuals();
+    }
+
+    /* ========================================================================
+     * 10B. GROK AI VOICE CO-PILOT BRIDGE & HANDS-FREE VOICE COMMANDS
+     *      - Speaks clearly aloud to Tesla's Grok (with current street/city context)
+     *      - Automatically transcribes Grok's spoken response via Android native
+     *        SpeechRecognizer OR Web SpeechRecognition
+     *      - Smartly extracts restaurant/place/address from Grok's transcript,
+     *        verifies coordinates, and auto-redirects navigation!
+     * ======================================================================== */
+    let browserRecognition = null;
+
+    function openGrokModal(prefillQuestion = '') {
+        closePopovers();
+        updateGrokModeUi();
+        if (prefillQuestion) {
+            el.grokQuestionInput.value = prefillQuestion;
+        }
+        el.grokModal.classList.remove('hidden');
+        refreshCurrentAreaLabel();
+    }
+
+    function updateGrokModeUi() {
+        el.grokModeToggle?.querySelectorAll('button').forEach((b) => {
+            b.classList.toggle('active', b.dataset.gmode === state.grokMode);
+        });
+        if (el.btnSpeakToGrok) {
+            el.btnSpeakToGrok.textContent = state.grokMode === 'direct-api'
+                ? '⚡ Ask Grok API & Auto-Route'
+                : '🔊 Speak Clearly to Grok & Listen';
+        }
+    }
+
+    function setGrokStatus(label, cssState = '') {
+        if (!el.grokBridgeStatus) return;
+        el.grokBridgeStatus.textContent = label;
+        el.grokBridgeStatus.className = `grok-status-pill ${cssState}`.trim();
+        const isActiveAudio = cssState === 'listening' || cssState === 'speaking';
+        el.grokWaveBars?.classList.toggle('hidden', !isActiveAudio);
+        if (el.grokWaveLabel) {
+            el.grokWaveLabel.textContent = cssState === 'listening'
+                ? 'LISTENING TO GROK — LIVE TRANSCRIPT'
+                : cssState === 'speaking'
+                    ? 'SPEAKING CLEARLY TO GROK...'
+                    : 'GROK TRANSCRIPT';
+        }
+    }
+
+    function buildClearGrokPrompt(userNeed) {
+        const cleanNeed = (userNeed || 'a great place to eat nearby').trim();
+        const area = state.currentAreaLabel || state.parkedLocation?.subtitle || 'my current location';
+        const destCtx = state.route ? ` on my way to ${state.route.destName}` : '';
+        return `Hey Grok, I am driving near ${area}${destCtx}. Please recommend one great ${cleanNeed} and clearly say its exact name and street address.`;
+    }
+
+    async function speakPromptToGrok(customNeed = null) {
+        cancelGrokRedirectCountdown();
+        el.grokResultCard?.classList.add('hidden');
+        const userNeed = (customNeed || el.grokQuestionInput.value || 'a great place to eat nearby').trim();
+        el.grokQuestionInput.value = userNeed;
+
+        await refreshCurrentAreaLabel();
+        const promptText = buildClearGrokPrompt(userNeed);
+
+        if (el.grokSpokenPrompt) {
+            el.grokSpokenPrompt.textContent = `Spoken to Grok: "${promptText}"`;
+            el.grokSpokenPrompt.classList.remove('hidden');
+        }
+
+        // Direct xAI Grok API mode if user selected it & provided an xAI key
+        if (state.grokMode === 'direct-api') {
+            if (!state.grokApiKey || state.grokApiKey.trim().length < 8) {
+                showToast('Enter your xAI Grok API key in Setup, or use Car Grok Voice Bridge');
+                state.grokMode = 'car-bridge';
+                updateGrokModeUi();
+            } else {
+                await queryDirectGrokApi(promptText);
+                return;
+            }
+        }
+
+        // Acoustic Car-Grok Voice Bridge Mode: Speak clearly aloud, then auto-listen for Grok's reply!
+        setGrokStatus('SPEAKING TO GROK', 'speaking');
+        el.grokTranscriptInput.value = '';
+
+        // 1) Prefer Android native TTS + auto-SpeechRecognizer (works cleanly in Android WebView & Tesla browser via phone companion!)
+        if (window.VoltNavAndroidBridge?.speakAloud) {
+            const ok = window.VoltNavAndroidBridge.speakAloud(promptText, 0.92, true, 'grok_reply');
+            if (ok) return;
+        } else if (state.companionConnected) {
+            try {
+                const res = await fetch('/api/voice/speak', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: promptText, rate: 0.92, autoListenAfter: true, listenMode: 'grok_reply' })
+                });
+                const json = await res.json();
+                if (json.ok) return;
+            } catch (_) {}
+        }
+
+        // 2) Fallback: Browser SpeechSynthesis -> auto-launch Browser SpeechRecognition
+        if ('speechSynthesis' in window) {
+            try {
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(promptText);
+                utter.rate = 0.92;
+                utter.pitch = 1.0;
+                utter.volume = 1.0;
+                utter.onend = () => {
+                    setTimeout(() => startVoiceListening('grok_reply'), 450);
+                };
+                utter.onerror = () => startVoiceListening('grok_reply');
+                window.speechSynthesis.speak(utter);
+                return;
+            } catch (_) {}
+        }
+
+        // 3) If no TTS, go straight to listening
+        startVoiceListening('grok_reply');
+    }
+
+    async function queryDirectGrokApi(promptText) {
+        setGrokStatus('ASKING GROK API...', 'speaking');
+        try {
+            const res = await fetch('https://api.x.ai/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${state.grokApiKey.trim()}`
+                },
+                body: JSON.stringify({
+                    model: 'grok-3-mini',
+                    temperature: 0.4,
+                    messages: [
+                        {
+                            role: 'system',
+                            content: 'You are an in-car EV navigation assistant. Reply in 1-2 short spoken sentences recommending ONE specific real place with its exact name and full street address near the user coordinates.'
+                        },
+                        {
+                            role: 'user',
+                            content: `${promptText} (GPS: ${state.pos.lat.toFixed(5)}, ${state.pos.lng.toFixed(5)})`
+                        }
+                    ]
+                })
+            });
+            if (!res.ok) throw new Error(`Grok API HTTP ${res.status}`);
+            const data = await res.json();
+            const reply = data.choices?.[0]?.message?.content?.trim() || '';
+            if (!reply) throw new Error('Empty Grok reply');
+            el.grokTranscriptInput.value = reply;
+            setGrokStatus('PARSING GROK REPLY', '');
+            speak(reply);
+            await extractAndRouteFromGrokText(reply);
+        } catch (err) {
+            setGrokStatus('API ERROR', '');
+            showToast(`Grok API error: ${err.message}`);
+        }
+    }
+
+    async function startVoiceListening(mode = 'grok_reply') {
+        state.activeListenMode = mode;
+        if (mode === 'driver_cmd') {
+            el.btnVoiceCmd?.classList.add('listening');
+            showToast('🎙️ Listening... Say "Ask Grok...", "Navigate to...", or "Wrong turn"');
+        } else {
+            setGrokStatus(mode === 'grok_question' ? 'SPEAK YOUR QUESTION' : 'LISTENING TO GROK', 'listening');
+        }
+
+        // 1) Try native Android SpeechRecognizer via JS Bridge
+        if (window.VoltNavAndroidBridge?.startListening) {
+            const ok = window.VoltNavAndroidBridge.startListening(mode);
+            if (ok) return;
+        } else if (state.companionConnected) {
+            // 2) Try Android Companion Server voice relay (powers Tesla Model 3 browser via phone mic!)
+            try {
+                const res = await fetch('/api/voice/listen', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode })
+                });
+                const json = await res.json();
+                if (json.ok) return;
+            } catch (_) {}
+        }
+
+        // 3) Browser Web Speech API fallback
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) {
+            if (mode === 'driver_cmd') {
+                el.btnVoiceCmd?.classList.remove('listening');
+                openGrokModal();
+                showToast('Browser mic unavailable — use Android Companion or type/demo Grok reply');
+            } else {
+                setGrokStatus('TYPE / DEMO REPLY', '');
+                showToast('Browser Speech Recognition unavailable — connect Android Companion or tap Demo Reply');
+            }
+            return;
+        }
+
+        try {
+            stopBrowserRecognition();
+            const rec = new SpeechRec();
+            browserRecognition = rec;
+            rec.lang = 'en-US';
+            rec.interimResults = true;
+            rec.continuous = mode === 'grok_reply';
+            let finalText = '';
+            let silenceTimer = null;
+
+            rec.onresult = (event) => {
+                let interim = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const chunk = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) finalText += `${chunk} `;
+                    else interim += chunk;
+                }
+                const combined = `${finalText}${interim}`.trim();
+                handleIncomingVoiceEvent({ type: 'transcript_partial', mode, text: combined });
+
+                // Auto-finalize after 2.6s of silence when capturing Grok's full reply
+                clearTimeout(silenceTimer);
+                silenceTimer = setTimeout(() => {
+                    if (combined.length > 2) {
+                        rec.stop();
+                    }
+                }, mode === 'grok_reply' ? 2800 : 1400);
+            };
+
+            rec.onerror = (ev) => {
+                clearTimeout(silenceTimer);
+                handleIncomingVoiceEvent({ type: 'listen_error', mode, error: `Mic error: ${ev.error}` });
+            };
+
+            rec.onend = () => {
+                clearTimeout(silenceTimer);
+                const finished = (finalText || (mode === 'grok_reply' ? el.grokTranscriptInput.value : '')).trim();
+                if (finished && state.activeListenMode === mode) {
+                    handleIncomingVoiceEvent({ type: 'transcript_final', mode, text: finished });
+                } else {
+                    el.btnVoiceCmd?.classList.remove('listening');
+                    if (mode !== 'driver_cmd') setGrokStatus('READY', '');
+                }
+            };
+
+            rec.start();
+        } catch (err) {
+            handleIncomingVoiceEvent({ type: 'listen_error', mode, error: err.message || 'Mic start failed' });
+        }
+    }
+
+    function stopBrowserRecognition() {
+        if (browserRecognition) {
+            try { browserRecognition.onend = null; browserRecognition.stop(); } catch (_) {}
+            browserRecognition = null;
+        }
+    }
+
+    function stopAllVoiceActivity() {
+        state.activeListenMode = null;
+        stopBrowserRecognition();
+        el.btnVoiceCmd?.classList.remove('listening');
+        try { window.speechSynthesis?.cancel(); } catch (_) {}
+        window.VoltNavAndroidBridge?.stopVoice?.();
+        if (state.companionConnected) fetch('/api/voice/stop', { method: 'POST' }).catch(() => {});
+        setGrokStatus('STOPPED', '');
+    }
+
+    function handleIncomingVoiceEvent(ev) {
+        if (!ev || !ev.type) return;
+        const mode = ev.mode || state.activeListenMode || 'grok_reply';
+
+        if (ev.type === 'speaking_start') {
+            setGrokStatus('SPEAKING TO GROK', 'speaking');
+        } else if (ev.type === 'listening_start' || ev.type === 'speech_detected') {
+            if (mode === 'driver_cmd') el.btnVoiceCmd?.classList.add('listening');
+            else setGrokStatus(mode === 'grok_question' ? 'SPEAK QUESTION' : 'LISTENING TO GROK', 'listening');
+        } else if (ev.type === 'transcript_partial') {
+            if (mode === 'grok_reply') {
+                el.grokTranscriptInput.value = ev.text || '';
+            } else if (mode === 'grok_question') {
+                el.grokQuestionInput.value = ev.text || '';
+            } else if (mode === 'driver_cmd') {
+                el.searchInput.value = ev.text || '';
+            }
+        } else if (ev.type === 'transcript_final') {
+            const text = (ev.text || '').trim();
+            state.activeListenMode = null;
+            el.btnVoiceCmd?.classList.remove('listening');
+            if (!text) return;
+
+            if (mode === 'grok_reply') {
+                el.grokTranscriptInput.value = text;
+                setGrokStatus('ANALYZING REPLY...', '');
+                extractAndRouteFromGrokText(text);
+            } else if (mode === 'grok_question') {
+                el.grokQuestionInput.value = text;
+                setGrokStatus('READY', '');
+                speakPromptToGrok(text);
+            } else if (mode === 'driver_cmd') {
+                handleDriverVoiceCommand(text);
+            }
+        } else if (ev.type === 'listen_error' || ev.type === 'permission_required') {
+            state.activeListenMode = null;
+            el.btnVoiceCmd?.classList.remove('listening');
+            setGrokStatus('MIC READY', '');
+            if (ev.error) showToast(ev.error);
+        }
+    }
+
+    /**
+     * Smart NLP Location Extractor for Grok's spoken replies.
+     * Handles conversational Grok output like:
+     *   "Sure! I recommend trying Hog Island Oyster Co at 1 Ferry Building, San Francisco. Great seafood!"
+     *   "Check out Tartine Bakery on 600 Guerrero Street — amazing pastries."
+     */
+    function extractCandidateQueriesFromTranscript(rawText) {
+        const text = (rawText || '').replace(/\s+/g, ' ').trim();
+        if (!text) return [];
+        const candidates = [];
+        const addCandidate = (str, priority = 0) => {
+            const cleaned = str
+                .replace(/^["'`*\-•\d.)\s]+|["'`*,.:;!?)\s]+$/g, '')
+                .replace(/\b(located|situated|right|just|about|around)\s*$/i, '')
+                .trim();
+            if (cleaned.length >= 3 && cleaned.length <= 110 && !candidates.some((c) => c.q.toLowerCase() === cleaned.toLowerCase())) {
+                candidates.push({ q: cleaned, priority });
+            }
+        };
+
+        // 1) Explicit numbered street addresses (highest accuracy!)
+        const streetAddrRegex = /\b\d{1,5}\s+[A-Za-z0-9'.\-]+(?:\s+[A-Za-z0-9'.\-]+){0,4}\s+(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Ln|Lane|Ct|Court|Pl|Place|Pkwy|Parkway|Terrace|Cir|Circle|Sq|Square|Plaza|Building|Embarcadero)\b(?:,?\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)?/gi;
+        const addrMatches = text.match(streetAddrRegex) || [];
+        addrMatches.forEach((m) => addCandidate(m, 100));
+
+        // 2) Venue + "at / on / located at" + Address/Street
+        const venueAtRegex = /(?:try|recommend|check out|head to|visit|go to|stop by|how about|called|named)\s+(?:the\s+)?([A-Za-z0-9&'.\-\s]{3,48}?)\s+(?:located\s+)?(?:at|on|near|in)\s+([A-Za-z0-9&',.\-\s]{4,60}?)(?:[.!?;]|$|\s+(?:it|they|which|for|and\s+they))/gi;
+        let match;
+        while ((match = venueAtRegex.exec(text)) !== null) {
+            addCandidate(`${match[1].trim()} ${match[2].trim()}`, 95);
+            addCandidate(match[2].trim(), 90);
+            addCandidate(match[1].trim(), 85);
+        }
+
+        // 3) Quoted or **bold** names
+        const quotedRegex = /["“]([^"”]{3,60})["”]|\*\*([^*]{3,60})\*\*/g;
+        while ((match = quotedRegex.exec(text)) !== null) {
+            addCandidate(match[1] || match[2], 82);
+        }
+
+        // 4) Conversational recommendation verb followed by place name
+        const verbVenueRegex = /(?:recommend|suggest|try|check out|head to|visit|go to|stop at|eat at|how about)\s+(?:the\s+)?([A-Z][A-Za-z0-9&'.\-]+(?:\s+(?:[A-Z][A-Za-z0-9&'.\-]+|&|of|the|at)){0,5})/g;
+        while ((match = verbVenueRegex.exec(text)) !== null) {
+            addCandidate(match[1], 78);
+        }
+
+        // 5) Capitalized multi-word proper nouns (excluding common greetings/fillers)
+        const stopPhrases = /^(Hey Grok|Sure Thing|Great Choice|You Should|Right Now|San Francisco|United States|I Recommend|One Great)$/i;
+        const properRegex = /\b([A-Z][A-Za-z0-9'.\-]+(?:\s+(?:[A-Z][A-Za-z0-9'.\-]+|&|Co\.?)){1,4})\b/g;
+        while ((match = properRegex.exec(text)) !== null) {
+            if (!stopPhrases.test(match[1].trim())) addCandidate(match[1], 65);
+        }
+
+        // 6) Fallback: raw short phrase
+        if (candidates.length === 0) addCandidate(text.slice(0, 80), 40);
+
+        return candidates.sort((a, b) => b.priority - a.priority).slice(0, 5);
+    }
+
+    async function extractAndRouteFromGrokText(transcript) {
+        const clean = (transcript || '').trim();
+        if (!clean) {
+            showToast('No Grok text to parse yet');
+            return;
+        }
+        cancelGrokRedirectCountdown();
+        setGrokStatus('VERIFYING ADDRESS...', '');
+
+        const candidates = extractCandidateQueriesFromTranscript(clean);
+        let bestPlace = null;
+        let bestScore = -Infinity;
+
+        for (const cand of candidates) {
+            // Check local quick places first for instant offline match
+            const lowerQ = cand.q.toLowerCase();
+            const quickHit = QUICK_PLACES.find((p) =>
+                p.name.toLowerCase().includes(lowerQ) || lowerQ.includes(p.name.toLowerCase().split('—')[0].trim())
+            );
+            let hits = await geocodeAddress(cand.q, state.pos.lat, state.pos.lng);
+            if (quickHit) hits = [quickHit, ...hits];
+
+            for (const h of hits.slice(0, 3)) {
+                const distMeters = haversineMeters(state.pos.lat, state.pos.lng, h.lat, h.lng);
+                // Strongly prefer places within 80km of the car
+                const proximityBonus = distMeters < 5000 ? 60 : distMeters < 25000 ? 40 : distMeters < 80000 ? 15 : -40;
+                const score = cand.priority + proximityBonus - distMeters / 8000;
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestPlace = { ...h, distMeters, matchedQuery: cand.q };
+                }
+            }
+            if (bestPlace && bestPlace.distMeters < 20000 && cand.priority >= 90) break;
+        }
+
+        if (!bestPlace) {
+            setGrokStatus('NO ADDRESS FOUND', '');
+            showToast('Could not locate a specific place in Grok reply — try asking Grok for the street address');
+            return;
+        }
+
+        state.grokPendingPlace = bestPlace;
+        setGrokStatus('DESTINATION LOCKED', '');
+        el.grokMatchName.textContent = bestPlace.name;
+        el.grokMatchAddr.textContent = bestPlace.subtitle || `${bestPlace.lat.toFixed(5)}, ${bestPlace.lng.toFixed(5)}`;
+        el.grokMatchMeta.textContent = `${formatDistance(bestPlace.distMeters)} away • Matched from Grok: "${bestPlace.matchedQuery}"`;
+        el.grokResultCard.classList.remove('hidden');
+
+        speak(`Grok recommended ${bestPlace.name}, ${formatDistance(bestPlace.distMeters)} away. Redirecting in 6 seconds.`);
+        startGrokRedirectCountdown();
+    }
+
+    function startGrokRedirectCountdown() {
+        cancelGrokRedirectCountdown();
+        state.grokCountdownSec = 6;
+        el.grokCountdownPill.textContent = `Auto-redirecting in ${state.grokCountdownSec}s`;
+        state.grokCountdownTimer = setInterval(() => {
+            state.grokCountdownSec -= 1;
+            if (state.grokCountdownSec <= 0) {
+                cancelGrokRedirectCountdown();
+                confirmGrokRedirect(false);
+            } else {
+                el.grokCountdownPill.textContent = `Auto-redirecting in ${state.grokCountdownSec}s`;
+            }
+        }, 1000);
+    }
+
+    function cancelGrokRedirectCountdown() {
+        if (state.grokCountdownTimer) {
+            clearInterval(state.grokCountdownTimer);
+            state.grokCountdownTimer = null;
+        }
+    }
+
+    async function confirmGrokRedirect(asIntermediateStop = false) {
+        cancelGrokRedirectCountdown();
+        const place = state.grokPendingPlace;
+        if (!place) return;
+        el.grokModal.classList.add('hidden');
+        el.grokResultCard.classList.add('hidden');
+
+        if (asIntermediateStop && state.stops.length >= 2) {
+            addIntermediateStop(place);
+            showToast(`🤖 Added Grok pick as stop: ${place.name}`);
+            await computeMultiStopRoute(state.stops, state.demoRunning, true);
+        } else {
+            showToast(`🤖 Redirecting to Grok pick: ${place.name}`);
+            await loadRouteTo(place.lat, place.lng, place.name, state.demoRunning);
+        }
+    }
+
+    async function demoGrokReply() {
+        const samples = [
+            'Hey! For an awesome meal nearby, I recommend trying Ferry Building Marketplace at 1 Ferry Building, San Francisco. Tons of great food stalls right on the water!',
+            'You should definitely check out Salesforce Tower at 415 Mission St, San Francisco — great coffee and lunch spots right in the park.',
+            'Head to Union Square at 333 Post St, San Francisco for dozens of top-rated restaurants and cafes.'
+        ];
+        const sample = samples[Math.floor(Math.random() * samples.length)];
+        el.grokTranscriptInput.value = '';
+        setGrokStatus('TRANSCRIBING GROK...', 'listening');
+
+        // Animate word-by-word live transcription so user sees real-time transcription in action
+        const words = sample.split(' ');
+        for (let i = 0; i < words.length; i++) {
+            el.grokTranscriptInput.value = words.slice(0, i + 1).join(' ');
+            await new Promise((r) => setTimeout(r, 42));
+        }
+        await extractAndRouteFromGrokText(sample);
+    }
+
+    async function handleDriverVoiceCommand(rawCmd) {
+        const cmd = rawCmd.trim();
+        const lower = cmd.toLowerCase();
+        showToast(`🎙️ Heard: "${cmd}"`);
+
+        if (/\b(ask grok|hey grok|grok|good place to eat|hungry|restaurant|food|dinner|lunch|breakfast|coffee)\b/i.test(lower)) {
+            const need = cmd.replace(/^(hey|ok)?\s*ask\s+grok\s*(to|for|about)?\s*/i, '').trim() || 'a great place to eat nearby';
+            openGrokModal(need);
+            speakPromptToGrok(need);
+            return;
+        }
+        if (/\b(wrong turn|missed|reroute|re-route|recalculate)\b/i.test(lower)) {
+            simulateWrongTurn();
+            return;
+        }
+        if (/\b(text mode|text only|large text|big text)\b/i.test(lower)) {
+            setTextOnlyMode(true, true);
+            return;
+        }
+        if (/\b(map mode|3d map|show map)\b/i.test(lower)) {
+            setTextOnlyMode(false, true);
+            return;
+        }
+        if (/\b(park here|save park|save parking)\b/i.test(lower)) {
+            saveParkedLocation(state.pos.lat, state.pos.lng, false);
+            return;
+        }
+        if (/\b(charger|supercharger|charge|ev station)\b/i.test(lower)) {
+            toggleEvLayer(true);
+            speak('Showing nearby EV fast chargers.');
+            return;
+        }
+        const addStopMatch = cmd.match(/^(?:add\s+stop|stop\s+at)\s+(.+)$/i);
+        if (addStopMatch) {
+            const hits = await geocodeAddress(addStopMatch[1], state.pos.lat, state.pos.lng);
+            if (hits[0]) {
+                addIntermediateStop(hits[0]);
+                computeMultiStopRoute(state.stops, state.demoRunning, true);
+            }
+            return;
+        }
+        const navMatch = cmd.match(/^(?:navigate\s+to|take\s+me\s+to|drive\s+to|go\s+to|route\s+to)\s+(.+)$/i);
+        const target = navMatch ? navMatch[1] : cmd;
+        const hits = await geocodeAddress(target, state.pos.lat, state.pos.lng);
+        if (hits[0]) {
+            await loadRouteTo(hits[0].lat, hits[0].lng, hits[0].name, state.demoRunning);
+        } else {
+            el.searchInput.value = target;
+            performTopSearch(target);
+        }
     }
 
     function applyExternalSettings(cfg) {
@@ -2049,6 +2977,18 @@
             localStorage.setItem('mtvm_google_key', cfg.googleApiKey);
             el.googleApiKeyInput.value = cfg.googleApiKey;
         }
+        if (typeof cfg.grokApiKey === 'string') {
+            state.grokApiKey = cfg.grokApiKey;
+            localStorage.setItem('mtvm_grok_key', cfg.grokApiKey);
+            if (el.grokApiKeyInput) el.grokApiKeyInput.value = cfg.grokApiKey;
+        }
+        if (typeof cfg.startingBatteryPct === 'number' && cfg.startingBatteryPct >= 5) {
+            state.startingBatteryPct = Math.min(100, Math.max(10, Math.round(cfg.startingBatteryPct)));
+            localStorage.setItem('mtvm_battery_pct', String(state.startingBatteryPct));
+            if (el.batterySlider) el.batterySlider.value = String(state.startingBatteryPct);
+            if (el.batteryVal) el.batteryVal.textContent = `${state.startingBatteryPct}%`;
+            if (state.route) updateNavHud(state.demoProgressMeters);
+        }
         if (cfg.styleId && cfg.styleId !== state.styleId) setMapStyle(cfg.styleId);
         if (typeof cfg.textOnlyMode === 'boolean' && cfg.textOnlyMode !== state.textOnlyMode) setTextOnlyMode(cfg.textOnlyMode, false);
     }
@@ -2058,6 +2998,9 @@
         setTextOnlyMode: (enabled) => setTextOnlyMode(Boolean(enabled), false),
         openPlanner: openPlannerModal,
         openHistory: openHistoryModal,
+        openGrok: openGrokModal,
+        askGrok: (q) => { openGrokModal(q); speakPromptToGrok(q); },
+        simulateWrongTurn,
         saveParkedNow: () => saveParkedLocation(state.pos.lat, state.pos.lng, false),
         startDemoDrive,
         stopDemoDrive,
@@ -2070,10 +3013,10 @@
     };
 
     /* ========================================================================
-     * 11. EVENT BINDINGS, SETTINGS & TEXT-ONLY LARGE HUD
+     * 11. EVENT BINDINGS, SETTINGS & AUTO-SCROLLING TEXT-ONLY TIMELINE HUD
      * ======================================================================== */
     function bindEvents() {
-        // Top Search
+        // Top Search & Voice Copilot Mic
         el.searchInput.addEventListener('input', () => {
             const val = el.searchInput.value;
             el.searchClear.classList.toggle('hidden', val.length === 0);
@@ -2088,8 +3031,22 @@
             el.searchClear.classList.add('hidden');
             el.searchResults.classList.add('hidden');
         });
+        el.btnVoiceCmd?.addEventListener('click', () => {
+            if (state.activeListenMode === 'driver_cmd') stopAllVoiceActivity();
+            else startVoiceListening('driver_cmd');
+        });
 
-        // Quick Chips & Planner / History triggers
+        // Missed Route Dismiss
+        el.btnDismissMissed?.addEventListener('click', () => el.missedRouteBanner?.classList.add('hidden'));
+
+        // Low EV Battery Insert Fast Charger
+        el.btnInsertCharger?.addEventListener('click', insertNearestChargerStop);
+
+        // Quick Chips & Grok / Wrong Turn / Planner / History triggers
+        el.chipGrokQuick?.addEventListener('click', () => openGrokModal());
+        el.btnGrok?.addEventListener('click', () => openGrokModal());
+        el.btnTextHudQuick?.addEventListener('click', () => setTextOnlyMode(!state.textOnlyMode, true));
+        el.chipWrongTurn?.addEventListener('click', simulateWrongTurn);
         el.btnOpenPlannerTop.addEventListener('click', openPlannerModal);
         el.chipPlannerQuick.addEventListener('click', openPlannerModal);
         el.chipHistoryQuick.addEventListener('click', openHistoryModal);
@@ -2107,6 +3064,41 @@
                     performTopSearch(poi);
                 }
             });
+        });
+
+        // Grok AI Voice Co-Pilot Modal Bindings
+        el.btnCloseGrok?.addEventListener('click', () => {
+            cancelGrokRedirectCountdown();
+            el.grokModal.classList.add('hidden');
+        });
+        el.grokModal?.addEventListener('click', (e) => {
+            if (e.target === el.grokModal) {
+                cancelGrokRedirectCountdown();
+                el.grokModal.classList.add('hidden');
+            }
+        });
+        el.grokModeToggle?.querySelectorAll('button').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.grokMode = btn.dataset.gmode;
+                localStorage.setItem('mtvm_grok_mode', state.grokMode);
+                updateGrokModeUi();
+            });
+        });
+        document.querySelectorAll('.grok-prompt-chip').forEach((chip) => {
+            chip.addEventListener('click', () => speakPromptToGrok(chip.dataset.ask));
+        });
+        el.btnGrokDictateQ?.addEventListener('click', () => startVoiceListening('grok_question'));
+        el.btnSpeakToGrok?.addEventListener('click', () => speakPromptToGrok());
+        el.btnListenGrok?.addEventListener('click', () => startVoiceListening('grok_reply'));
+        el.btnDemoGrokReply?.addEventListener('click', demoGrokReply);
+        el.btnParseGrok?.addEventListener('click', () => extractAndRouteFromGrokText(el.grokTranscriptInput.value));
+        el.btnStopGrokVoice?.addEventListener('click', stopAllVoiceActivity);
+        el.btnGrokGoNow?.addEventListener('click', () => confirmGrokRedirect(false));
+        el.btnGrokAddStop?.addEventListener('click', () => confirmGrokRedirect(true));
+        el.btnGrokCancelRedirect?.addEventListener('click', () => {
+            cancelGrokRedirectCountdown();
+            el.grokResultCard.classList.add('hidden');
+            setGrokStatus('CANCELLED', '');
         });
 
         // Planner Modal Actions
@@ -2186,6 +3178,13 @@
         el.btnCloseSettings.addEventListener('click', () => el.settingsModal.classList.add('hidden'));
         el.settingsModal.addEventListener('click', (e) => { if (e.target === el.settingsModal) el.settingsModal.classList.add('hidden'); });
         el.unitToggle.querySelectorAll('button').forEach((btn) => btn.addEventListener('click', () => setUnits(btn.dataset.unit)));
+        el.batterySlider?.addEventListener('input', () => {
+            state.startingBatteryPct = Number(el.batterySlider.value);
+            if (el.batteryVal) el.batteryVal.textContent = `${state.startingBatteryPct}%`;
+            localStorage.setItem('mtvm_battery_pct', String(state.startingBatteryPct));
+            window.VoltNavAndroidBridge?.saveStartingBatteryPct?.(state.startingBatteryPct);
+            if (state.route) updateNavHud(state.demoProgressMeters);
+        });
         el.pitchSlider.addEventListener('input', () => {
             state.pitch = Number(el.pitchSlider.value);
             el.pitchVal.textContent = `${state.pitch}°`;
@@ -2198,12 +3197,22 @@
             if (state.styleId !== 'google-earth' && state.map) state.map.setStyle(buildVectorStyle(state.styleId));
         });
         el.toggleTextOnlyMode.addEventListener('change', () => setTextOnlyMode(el.toggleTextOnlyMode.checked, true));
+        el.btnTextHudGrok?.addEventListener('click', () => openGrokModal());
+        el.btnTextHudWrongTurn?.addEventListener('click', simulateWrongTurn);
+        el.btnTextHudIdleGrok?.addEventListener('click', () => openGrokModal());
         el.btnTextHudPlanner.addEventListener('click', openPlannerModal);
         el.btnTextHudSettings.addEventListener('click', () => openSettingsModal(false));
         el.btnExitTextHud.addEventListener('click', () => setTextOnlyMode(false, true));
         el.btnTextHudMap.addEventListener('click', () => setTextOnlyMode(false, true));
         el.btnTextHudDemo.addEventListener('click', () => startDemoDrive());
 
+        el.btnSaveGrokKey?.addEventListener('click', () => {
+            const key = el.grokApiKeyInput.value.trim();
+            state.grokApiKey = key;
+            localStorage.setItem('mtvm_grok_key', key);
+            window.VoltNavAndroidBridge?.saveGrokApiKey?.(key);
+            showToast(key.length >= 8 ? 'xAI Grok API key saved' : 'xAI Grok API key cleared');
+        });
         el.btnSaveGkey.addEventListener('click', () => {
             const key = el.googleApiKeyInput.value.trim();
             state.googleApiKey = key;
@@ -2226,6 +3235,9 @@
     function openSettingsModal(focusGoogleKey = false) {
         el.stylePopover.classList.add('hidden');
         el.googleApiKeyInput.value = state.googleApiKey;
+        if (el.grokApiKeyInput) el.grokApiKeyInput.value = state.grokApiKey;
+        if (el.batterySlider) el.batterySlider.value = String(state.startingBatteryPct);
+        if (el.batteryVal) el.batteryVal.textContent = `${state.startingBatteryPct}%`;
         el.pitchSlider.value = String(state.pitch);
         el.pitchVal.textContent = `${state.pitch}°`;
         el.toggle3dBuildings.checked = state.buildings3d;
@@ -2239,12 +3251,14 @@
         localStorage.setItem('mtvm_text_only_mode', String(state.textOnlyMode));
         document.body.classList.toggle('text-only-mode', state.textOnlyMode);
         el.textOnlyHud.classList.toggle('hidden', !state.textOnlyMode);
+        el.btnTextHudQuick?.classList.toggle('active', state.textOnlyMode);
         if (el.toggleTextOnlyMode) el.toggleTextOnlyMode.checked = state.textOnlyMode;
         if (state.textOnlyMode) {
             closePopovers();
+            state.lastTimelineRenderKey = '';
             syncTextOnlyHud({ hasRoute: Boolean(state.route) });
             if (state.route) updateNavHud(state.demoProgressMeters);
-            showToast('Large Navigation Text-Only Mode ON');
+            showToast('Auto-Scrolling Text-Only Navigation Mode ON');
         } else {
             showToast('3D Virtual Map View Restored');
             if (state.map) state.map.resize();
@@ -2252,26 +3266,138 @@
         if (notifyBridge) window.VoltNavAndroidBridge?.saveTextOnlyMode?.(state.textOnlyMode);
     }
 
+    /**
+     * Auto-Scrolling 3-Tier Navigation Timeline:
+     *  - Past / Previous step(s): Greyed out & muted (simultaneously visible above)
+     *  - Current step: 100% alpha, bold distance, dynamic lane guidance & luminous focus
+     *  - Next step: 50% alpha (simultaneously visible below)
+     * Smoothly auto-scrolls vertically on every step transition + horizontal marquee on long text!
+     */
     function syncTextOnlyHud(info) {
         if (!el.textOnlyHud) return;
         const hasRoute = Boolean(info && info.hasRoute && state.route);
-        el.textHudHero.classList.toggle('hidden', !hasRoute);
-        el.textHudIdle.classList.toggle('hidden', hasRoute);
+        el.textHudTimelineWrap?.classList.toggle('hidden', !hasRoute);
+        el.textHudIdle?.classList.toggle('hidden', hasRoute);
         if (!hasRoute) {
-            el.textHudDest.textContent = 'NAVIGATION TEXT-ONLY HUD';
+            el.textHudDest.textContent = 'AUTO-SCROLL TEXT-ONLY HUD';
             el.textHudEta.textContent = '--';
             el.textHudRemDist.textContent = '--';
             el.textHudArrival.textContent = '--:--';
             return;
         }
         if (info.destName) el.textHudDest.textContent = info.destName.toUpperCase();
-        if (info.iconHtml) el.textHudIcon.innerHTML = info.iconHtml;
-        if (info.maneuverDist) el.textHudDistance.textContent = info.maneuverDist;
-        if (info.instruction) el.textHudInstruction.textContent = info.instruction;
-        if (info.nextStepText) el.textHudNext.textContent = info.nextStepText;
         if (info.etaText) el.textHudEta.textContent = info.etaText;
         if (info.remDistText) el.textHudRemDist.textContent = info.remDistText;
         if (info.arrivalText) el.textHudArrival.textContent = info.arrivalText;
+
+        const r = state.route;
+        const activeStepIdx = typeof info.stepIdx === 'number' ? info.stepIdx : state.activeStepIdx;
+        const renderKey = `${r.id}:${activeStepIdx}`;
+
+        if (state.lastTimelineRenderKey !== renderKey) {
+            state.lastTimelineRenderKey = renderKey;
+            renderTextOnlyTimeline(r, activeStepIdx, info.maneuverDist || '');
+        } else if (info.maneuverDist) {
+            // Update live distance countdown smoothly at 60fps without rebuilding DOM
+            const curDistEl = el.textHudTimeline?.querySelector('.timeline-step.state-current .tl-step-dist');
+            if (curDistEl) curDistEl.textContent = info.maneuverDist;
+        }
+    }
+
+    function renderTextOnlyTimeline(route, activeStepIdx, liveManeuverDist) {
+        if (!el.textHudTimeline || !route) return;
+        const startName = route.stops?.[0]?.name || 'Parked Start';
+        const timelineItems = [
+            {
+                kind: 'anchor-start',
+                instruction: `Departed ${startName.replace(/^Parked\s*•\s*/i, '')}`,
+                distanceText: 'PASSED',
+                iconHtml: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+                maneuver: null
+            },
+            ...route.steps.map((s) => ({
+                kind: 'step',
+                instruction: s.instruction,
+                distanceText: formatDistance(s.distance || 0),
+                iconHtml: getManeuverSvg(s.maneuver?.type, s.maneuver?.modifier),
+                maneuver: s.maneuver
+            })),
+            {
+                kind: 'anchor-end',
+                instruction: `Final Destination: ${route.destName}`,
+                distanceText: 'ARRIVE',
+                iconHtml: getManeuverSvg('arrive', 'straight'),
+                maneuver: null
+            }
+        ];
+
+        // Offset by +1 because index 0 is the virtual Departed past anchor
+        const activeTimelineIdx = activeStepIdx + 1;
+
+        el.textHudTimeline.innerHTML = timelineItems.map((item, idx) => {
+            let stateClass = 'state-future';
+            let roleLabel = 'UPCOMING';
+            if (idx < activeTimelineIdx) {
+                stateClass = 'state-past';
+                roleLabel = idx === activeTimelineIdx - 1 ? '✓ PREVIOUS' : '✓ PASSED';
+            } else if (idx === activeTimelineIdx) {
+                stateClass = 'state-current';
+                roleLabel = '● NOW';
+            } else if (idx === activeTimelineIdx + 1) {
+                stateClass = 'state-next';
+                roleLabel = 'NEXT';
+            }
+
+            const distLabel = idx === activeTimelineIdx && liveManeuverDist
+                ? liveManeuverDist
+                : item.distanceText;
+
+            const laneRow = idx === activeTimelineIdx && item.maneuver
+                ? `<div class="tl-lane-row">${renderLaneGuidanceHtml(item.maneuver)}</div>`
+                : '';
+
+            return `
+                <article class="timeline-step ${stateClass}" data-tl-idx="${idx}" role="listitem">
+                    <div class="tl-step-icon" aria-hidden="true">${item.iconHtml}</div>
+                    <div class="tl-step-body">
+                        <div class="tl-step-meta">
+                            <span class="tl-role-tag">${roleLabel}</span>
+                            <span class="tl-step-dist">${escapeHtml(distLabel)}</span>
+                        </div>
+                        <div class="tl-marquee-viewport">
+                            <div class="tl-step-text">${escapeHtml(item.instruction)}</div>
+                        </div>
+                        ${laneRow}
+                    </div>
+                </article>
+            `;
+        }).join('');
+
+        // Auto-scroll smoothly so Previous (grey), Current (100% alpha), and Next (50% alpha) stay centered together!
+        requestAnimationFrame(() => {
+            const currentCard = el.textHudTimeline?.querySelector('.timeline-step.state-current');
+            if (currentCard && el.textHudTimeline) {
+                const containerH = el.textHudTimeline.clientHeight;
+                const targetTop = currentCard.offsetTop - (containerH - currentCard.clientHeight) / 2;
+                el.textHudTimeline.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+            }
+            enableOverflowMarquee();
+        });
+    }
+
+    function enableOverflowMarquee() {
+        if (!el.textHudTimeline) return;
+        el.textHudTimeline.querySelectorAll('.tl-marquee-viewport').forEach((vp) => {
+            const txt = vp.querySelector('.tl-step-text');
+            if (!txt) return;
+            const overflowPx = txt.scrollWidth - vp.clientWidth;
+            if (overflowPx > 12) {
+                txt.style.setProperty('--scroll-shift', `-${overflowPx + 24}px`);
+                txt.classList.add('is-scrolling');
+            } else {
+                txt.classList.remove('is-scrolling');
+            }
+        });
     }
 
     function setUnits(unit) {
@@ -2294,7 +3420,12 @@
     }
 
     function speak(text) {
-        if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+        if (!state.voiceEnabled || !text) return;
+        if (window.VoltNavAndroidBridge?.speakAloud) {
+            window.VoltNavAndroidBridge.speakAloud(text, 1.02, false, '');
+            return;
+        }
+        if (!('speechSynthesis' in window)) return;
         try {
             window.speechSynthesis.cancel();
             const utter = new SpeechSynthesisUtterance(text);
@@ -2308,7 +3439,7 @@
         el.toast.textContent = msg;
         el.toast.classList.remove('hidden');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 3000);
+        toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 3200);
     }
 
     function updateClock() {
@@ -2389,6 +3520,7 @@
         setUnits(state.units);
         updateSourceBadge();
         updateParkedUiLabels();
+        updateGrokModeUi();
         bindEvents();
         if (state.textOnlyMode) setTextOnlyMode(true, false);
         initMap();

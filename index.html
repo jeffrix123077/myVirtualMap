@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#121826" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <title>VoltNav 3D — Multi-Stop EV Virtual Map</title>
+    <title>VoltNav 3D — AI Multi-Stop EV Virtual Map</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="lib/maplibre-gl.css" />
@@ -22,9 +22,23 @@
     <!-- Subtle top/bottom atmospheric vignette -->
     <div class="hud-vignette" aria-hidden="true"></div>
 
+    <!-- SCREEN QUAKE EDGE FLASH OVERLAY (MISSED ROUTE / WRONG TURN) -->
+    <div id="quake-flash-overlay" class="quake-flash-overlay hidden" aria-hidden="true"></div>
+
+    <!-- MISSED ROUTE / WRONG TURN ALERT BANNER (WORKS ON BOTH 3D MAP & TEXT-ONLY HUD) -->
+    <section id="missed-route-banner" class="missed-route-banner hidden" role="alert" aria-live="assertive">
+        <div class="missed-route-icon" aria-hidden="true">⚠️</div>
+        <div class="missed-route-body">
+            <div id="missed-route-title" class="missed-route-title">WRONG TURN — WE MISSED THE ROUTE!</div>
+            <div id="missed-route-detail" class="missed-route-detail">Missed turn detected — Calculating fastest automatic re-route...</div>
+            <div class="missed-route-progress"><div id="missed-route-bar" class="missed-route-bar"></div></div>
+        </div>
+        <button id="btn-dismiss-missed" class="icon-mini" aria-label="Dismiss">✕</button>
+    </section>
+
     <!-- TOP HUD: Turn Banner + Quick Search Bar + Status -->
     <header class="hud-top">
-        <!-- Neon-Style Turn-by-Turn Banner -->
+        <!-- Neon-Style Turn-by-Turn Banner with Dynamic Lane Guidance -->
         <section id="nav-card" class="volt-nav-card hidden" aria-live="polite">
             <div class="volt-nav-main">
                 <div class="nav-maneuver-icon" id="nav-icon" aria-hidden="true"></div>
@@ -36,10 +50,12 @@
                     <div id="nav-instruction" class="nav-instruction">Continue on Market St</div>
                 </div>
             </div>
+            <!-- Dynamic Multi-Lane Guidance Strip -->
+            <div id="nav-lane-strip" class="nav-lane-strip" aria-label="Lane Guidance"></div>
             <div id="nav-next-step" class="volt-nav-then">Then: Turn left onto The Embarcadero</div>
         </section>
 
-        <!-- Neon-Style Search & Multi-Stop Trigger Bar -->
+        <!-- Neon-Style Search, Voice Copilot & Multi-Stop Trigger Bar -->
         <section id="search-shell" class="search-shell">
             <div class="glass-card search-bar">
                 <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
@@ -50,11 +66,17 @@
                     id="search-input"
                     type="search"
                     aria-label="Where to?"
-                    placeholder="Where to? Search address or add stop..."
+                    placeholder="Where to? Or tap mic / Ask Grok..."
                     autocomplete="off"
                     spellcheck="false"
                 />
                 <button id="search-clear" class="icon-mini hidden" title="Clear search" aria-label="Clear search">✕</button>
+                <button id="btn-voice-cmd" class="chip-mic" title="Voice Command Copilot (Navigate, Add Stop, Ask Grok)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                        <rect x="9" y="2" width="6" height="11" rx="3" />
+                        <path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8" stroke-linecap="round" />
+                    </svg>
+                </button>
                 <button id="btn-open-planner-top" class="chip-planner" title="Open Multi-Stop Route Planner">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
                         <circle cx="6" cy="6" r="2.5" />
@@ -69,11 +91,14 @@
                 </button>
             </div>
 
-            <!-- Quick Chips -->
+            <!-- Quick Power-Nav Chips -->
             <div id="quick-chips" class="quick-chips">
+                <button id="chip-grok-quick" class="poi-chip poi-chip-grok">🤖 Ask Grok AI</button>
+                <button id="chip-wrong-turn" class="poi-chip poi-chip-danger" title="Test Missed Turn Screen Quake & Auto-Reroute">⚠️ Wrong Turn</button>
                 <button id="chip-planner-quick" class="poi-chip poi-chip-purple">🧭 Route Planner</button>
                 <button id="chip-history-quick" class="poi-chip poi-chip-cyan">🕒 History</button>
                 <button class="poi-chip poi-chip-ev" data-poi="fastcharger">⚡ Fast Chargers</button>
+                <button class="poi-chip" data-poi="restaurant">🍜 Food</button>
                 <button class="poi-chip" data-poi="coffee">☕ Coffee</button>
                 <button class="poi-chip" data-poi="parking">🅿️ Parking</button>
             </div>
@@ -98,6 +123,20 @@
 
     <!-- RIGHT FLOATING NEON-STYLE ACTION DOCK -->
     <nav class="hud-dock" aria-label="Map Controls">
+        <button id="btn-grok" class="dock-btn dock-btn-grok" title="Grok AI Voice Co-Pilot (Speak to Grok & Auto-Redirect)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" stroke-linejoin="round" />
+            </svg>
+            <span>Grok</span>
+        </button>
+
+        <button id="btn-text-hud-quick" class="dock-btn" title="Switch to Large Auto-Scrolling Text-Only Navigation HUD">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M4 6h16M4 12h12M4 18h8" stroke-linecap="round" />
+            </svg>
+            <span>Text</span>
+        </button>
+
         <button id="btn-planner" class="dock-btn dock-btn-purple" title="Multi-Stop Route Planner (Start / Stops / End)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                 <circle cx="6" cy="5" r="2.5" />
@@ -135,7 +174,7 @@
 
         <button id="btn-ev" class="dock-btn" title="Toggle EV Fast Chargers & Stations">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
+                <path d="M13 2L4 14h7l-1 8 9-12h7l1-8z" />
             </svg>
             <span>EV</span>
         </button>
@@ -162,7 +201,7 @@
             <span>Lock</span>
         </button>
 
-        <button id="btn-settings" class="dock-btn" title="Settings, Large Text Mode & Google Earth 3D">
+        <button id="btn-settings" class="dock-btn" title="Settings, Large Text Mode, Grok AI & Google Earth 3D">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="3" />
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -200,14 +239,14 @@
 
     <!-- BOTTOM HUD: Circular Speedometer + VoltNav ETA Trip Pill -->
     <footer class="hud-bottom">
-        <!-- Neon-Style Circular Speedometer + Speed Limit Ring -->
+        <!-- Neon-Style Circular Speedometer + Overspeed Guard -->
         <section class="volt-speed-wrap" aria-label="Vehicle Telemetry">
-            <div class="volt-speed-ring">
+            <div id="speed-ring" class="volt-speed-ring">
                 <div class="speed-value" id="speed-value">0</div>
                 <div class="speed-unit" id="speed-unit">MPH</div>
             </div>
             <div class="volt-speed-side">
-                <div class="volt-limit-circle" title="Speed limit">
+                <div id="speed-limit-circle" class="volt-limit-circle" title="Dynamic Speed Limit">
                     <span id="speed-limit">35</span>
                 </div>
                 <div class="glass-pill gear-compass-pill">
@@ -222,8 +261,13 @@
             </div>
         </section>
 
-        <!-- Neon-Style Rounded Bottom ETA Trip Bar -->
+        <!-- Neon-Style Rounded Bottom ETA Trip Bar + Low Battery Auto-Charger Guard -->
         <section id="trip-bar" class="glass-card trip-bar hidden" aria-label="Active Trip">
+            <!-- Low EV Battery Arrival Guard -->
+            <div id="low-battery-banner" class="low-battery-banner hidden">
+                <span id="low-battery-text">⚡ Low arrival battery predicted — Add nearest Fast Charger?</span>
+                <button id="btn-insert-charger" class="pill-btn pill-btn-cyan">+ Insert Charger</button>
+            </div>
             <div class="trip-dest-row">
                 <div class="trip-dest-info">
                     <div class="trip-title-line">
@@ -237,7 +281,7 @@
                         <span class="dot-sep">•</span>
                         <span id="trip-distance">3.2 mi</span>
                         <span class="dot-sep">•</span>
-                        <span id="trip-battery" class="metric-ev">⚡ 78%</span>
+                        <span id="trip-battery" class="metric-ev">⚡ 82% → 78%</span>
                     </div>
                 </div>
                 <div class="trip-actions">
@@ -251,6 +295,88 @@
             </div>
         </section>
     </footer>
+
+    <!-- GROK AI VOICE CO-PILOT BRIDGE MODAL (SPEAK TO GROK -> TRANSCRIBE -> AUTO-REDIRECT) -->
+    <section id="grok-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Grok AI Voice Co-Pilot">
+        <div class="glass-card planner-card grok-card">
+            <div class="drawer-header">
+                <div class="planner-title-group">
+                    <span class="volt-badge-dot grok-dot"></span>
+                    <div>
+                        <h3>Grok AI Voice Co-Pilot</h3>
+                        <p class="planner-subtitle">Speaks clearly to Grok • Transcribes reply • Auto-redirects navigation</p>
+                    </div>
+                </div>
+                <button id="btn-close-grok" class="icon-mini" aria-label="Close">✕</button>
+            </div>
+
+            <!-- Mode Selector: Car Acoustic Bridge vs Direct xAI API -->
+            <div class="grok-mode-bar">
+                <div class="segmented grok-segmented" id="grok-mode-toggle">
+                    <button data-gmode="car-bridge" class="active">🔊 Car Grok Voice Bridge</button>
+                    <button data-gmode="direct-api">⚡ Direct xAI API</button>
+                </div>
+                <span id="grok-bridge-status" class="grok-status-pill">READY</span>
+            </div>
+
+            <!-- 1-Tap Quick Prompts to Speak Clearly to Grok -->
+            <div class="grok-quick-grid">
+                <button class="grok-prompt-chip" data-ask="a great place to eat nearby">🍜 Great Food Nearby</button>
+                <button class="grok-prompt-chip" data-ask="the best coffee shop along my route">☕ Best Coffee</button>
+                <button class="grok-prompt-chip" data-ask="a fast EV charger with good food nearby">⚡ Charger + Food</button>
+                <button class="grok-prompt-chip" data-ask="a scenic overlook or cool landmark nearby">🌉 Scenic Spot</button>
+            </div>
+
+            <!-- Custom Request Input + Voice Ask -->
+            <div class="grok-ask-row">
+                <input id="grok-question-input" type="text" aria-label="Ask Grok a navigation question" placeholder="Ask Grok (e.g. best ramen or tacos near me)..." autocomplete="off" />
+                <button id="btn-grok-dictate-q" class="pill-btn pill-btn-purple" title="Speak your question">🎙️ Speak</button>
+            </div>
+
+            <!-- Main Action Controls -->
+            <div class="grok-action-row">
+                <button id="btn-speak-to-grok" class="volt-go-btn grok-speak-btn">🔊 Speak Clearly to Grok &amp; Listen</button>
+                <button id="btn-listen-grok" class="secondary-btn btn-compact">🎧 Listen Now</button>
+            </div>
+
+            <!-- Live Grok Prompt + Live Acoustic Transcription Box -->
+            <div class="grok-transcript-box">
+                <div class="grok-transcript-header">
+                    <span id="grok-wave-label" class="grok-wave-label">GROK TRANSCRIPT</span>
+                    <div id="grok-wave-bars" class="grok-wave-bars hidden" aria-hidden="true">
+                        <span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                    <button id="btn-demo-grok-reply" class="pill-btn pill-btn-cyan" title="Test transcription parser with sample Grok response">Demo Reply</button>
+                </div>
+                <div id="grok-spoken-prompt" class="grok-spoken-prompt hidden"></div>
+                <textarea
+                    id="grok-transcript-input"
+                    rows="3"
+                    placeholder="Grok's spoken reply appears here in real time — or paste/type any Grok recommendation to auto-parse & redirect..."
+                ></textarea>
+                <div class="grok-parse-row">
+                    <button id="btn-parse-grok" class="secondary-btn">🧠 Extract Location &amp; Route</button>
+                    <button id="btn-stop-grok-voice" class="pill-btn pill-btn-danger">Stop Mic</button>
+                </div>
+            </div>
+
+            <!-- Extracted Destination & Auto-Redirect Countdown Card -->
+            <div id="grok-result-card" class="grok-result-card hidden">
+                <div class="grok-result-top">
+                    <span class="grok-match-badge">🎯 GROK DESTINATION LOCKED</span>
+                    <span id="grok-countdown-pill" class="grok-countdown-pill">Auto-redirecting in 6s</span>
+                </div>
+                <div id="grok-match-name" class="grok-match-name">Hog Island Oyster Co</div>
+                <div id="grok-match-addr" class="grok-match-addr">1 Ferry Building, San Francisco, CA</div>
+                <div id="grok-match-meta" class="grok-match-meta">1.1 mi away • Verified location</div>
+                <div class="grok-result-actions">
+                    <button id="btn-grok-go-now" class="volt-go-btn">GO — Redirect Now</button>
+                    <button id="btn-grok-add-stop" class="secondary-btn">+ Add as Stop</button>
+                    <button id="btn-grok-cancel-redirect" class="pill-btn pill-btn-danger">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </section>
 
     <!-- MULTI-STOP ROUTE PLANNER DRAWER (START / STOPS / END + DRAG TO REORDER + EDIT + REMOVE) -->
     <section id="planner-drawer" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Multi-Stop Route Planner">
@@ -350,19 +476,19 @@
         </div>
     </div>
 
-    <!-- SETTINGS, LARGE TEXT MODE, GOOGLE EARTH 3D API KEY & EV FULLSCREEN MODAL -->
+    <!-- SETTINGS, LARGE TEXT MODE, GROK AI KEY, EV BATTERY & GOOGLE EARTH 3D MODAL -->
     <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Settings">
         <div class="glass-card modal-card">
             <div class="drawer-header">
-                <h3>VoltNav 3D</h3>
+                <h3>VoltNav 3D Setup</h3>
                 <button id="btn-close-settings" class="icon-mini" aria-label="Close">✕</button>
             </div>
 
             <div class="settings-body">
                 <div class="setting-row">
                     <div>
-                        <div class="setting-label">Navigation Text-Only Mode (Large HUD)</div>
-                        <div class="setting-desc">Hide map &amp; show extra-large turn-by-turn directions for in-car display legibility</div>
+                        <div class="setting-label">Navigation Text-Only Mode (Auto-Scroll HUD)</div>
+                        <div class="setting-desc">Hide map &amp; show auto-scrolling Past (grey), Current (100%), and Next (50%) turns</div>
                     </div>
                     <label class="switch">
                         <input id="toggle-text-only-mode" type="checkbox" />
@@ -383,6 +509,14 @@
 
                 <div class="setting-row">
                     <div>
+                        <div class="setting-label">EV Starting Battery SOC</div>
+                        <div class="setting-desc">Arrival % predictor &amp; auto-charger guard (<span id="battery-val">82%</span>)</div>
+                    </div>
+                    <input id="battery-slider" type="range" min="10" max="100" value="82" />
+                </div>
+
+                <div class="setting-row">
+                    <div>
                         <div class="setting-label">3D Camera Pitch</div>
                         <div class="setting-desc">Horizon tilt angle (<span id="pitch-val">64°</span>)</div>
                     </div>
@@ -398,6 +532,17 @@
                         <input id="toggle-3d-buildings" type="checkbox" checked />
                         <span class="slider"></span>
                     </label>
+                </div>
+
+                <div class="setting-block">
+                    <div class="setting-label">xAI Grok API Key (Optional Direct Mode)</div>
+                    <div class="setting-desc">
+                        Car Grok Voice Bridge works free without a key. Add an optional xAI API key to also query Grok directly inside VoltNav.
+                    </div>
+                    <div class="input-row">
+                        <input id="grok-api-key" type="password" placeholder="xai-..." autocomplete="off" />
+                        <button id="btn-save-grok-key" class="primary-btn btn-compact">Save Key</button>
+                    </div>
                 </div>
 
                 <div class="setting-block">
@@ -425,34 +570,35 @@
         </div>
     </div>
 
-    <!-- EXTRA-LARGE NAVIGATION TEXT-ONLY HUD (FOR EV DISPLAY LEGIBILITY) -->
-    <section id="text-only-hud" class="text-only-hud hidden" aria-live="polite" aria-label="Large Text Navigation Display">
+    <!-- EXTRA-LARGE AUTO-SCROLLING NAVIGATION TEXT-ONLY HUD (PAST GREY / CURRENT 100% / NEXT 50%) -->
+    <section id="text-only-hud" class="text-only-hud hidden" aria-live="polite" aria-label="Large Auto-Scrolling Text Navigation Display">
         <div class="text-hud-topbar">
             <div class="text-hud-badge">
                 <span class="pulse-dot"></span>
                 <span id="text-hud-dest">ACTIVE NAVIGATION</span>
             </div>
             <div class="text-hud-controls">
+                <button id="btn-text-hud-grok" class="text-hud-btn text-hud-btn-grok">🤖 Ask Grok</button>
+                <button id="btn-text-hud-wrong-turn" class="text-hud-btn text-hud-btn-danger">⚠️ Wrong Turn</button>
                 <button id="btn-text-hud-planner" class="text-hud-btn">Stops</button>
                 <button id="btn-text-hud-settings" class="text-hud-btn">Settings</button>
                 <button id="btn-exit-text-hud" class="text-hud-btn text-hud-btn-primary">Show 3D Map</button>
             </div>
         </div>
 
-        <div class="text-hud-hero">
-            <div id="text-hud-icon" class="text-hud-icon" aria-hidden="true"></div>
-            <div class="text-hud-primary">
-                <div id="text-hud-distance" class="text-hud-distance">0.4 mi</div>
-                <div id="text-hud-instruction" class="text-hud-instruction">Head northeast on Market St</div>
-                <div id="text-hud-next" class="text-hud-next">Then: Turn left onto The Embarcadero</div>
+        <!-- AUTO-SCROLLING 3-TIER TIMELINE: PREVIOUS (GREY), CURRENT (100% ALPHA), NEXT (50% ALPHA) -->
+        <div id="text-hud-timeline-wrap" class="text-hud-timeline-wrap">
+            <div id="text-hud-timeline" class="text-hud-timeline" role="list" aria-label="Scrolling Navigation Steps">
+                <!-- Populated dynamically with Past (greyed out), Current (100% alpha + lane strip), Next (50% alpha) -->
             </div>
         </div>
 
         <div id="text-hud-idle" class="text-hud-idle hidden">
             <div class="text-hud-idle-title">Ready for Navigation</div>
-            <div class="text-hud-idle-sub">Start a multi-stop route from Planner, History, or Search</div>
+            <div class="text-hud-idle-sub">Start a multi-stop route, ask Grok AI for a destination, or launch 3D Demo</div>
             <div class="text-hud-idle-actions">
                 <button id="btn-text-hud-demo" class="volt-go-btn">Start 3D Demo Route</button>
+                <button id="btn-text-hud-idle-grok" class="secondary-btn">🤖 Ask Grok Where to Go</button>
                 <button id="btn-text-hud-map" class="secondary-btn">Open Map &amp; Planner</button>
             </div>
         </div>
@@ -471,7 +617,7 @@
                 <span id="text-hud-rem-dist" class="text-hud-stat-val">1.0 mi</span>
             </div>
             <div class="text-hud-stat">
-                <span class="text-hud-stat-label">ARRIVAL</span>
+                <span class="text-hud-stat-label">ARRIVAL • EV</span>
                 <span id="text-hud-arrival" class="text-hud-stat-val accent-cyan">--:--</span>
             </div>
         </div>
