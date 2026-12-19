@@ -10,10 +10,24 @@
     const PAINT_PRESETS = {
         'pearl-white':     { name: 'Pearl White',     rgb: [0.94, 0.96, 0.99], spec: 1.0,  metal: 0.25 },
         'midnight-silver': { name: 'Midnight Silver', rgb: [0.36, 0.40, 0.47], spec: 1.15, metal: 0.65 },
+        'quicksilver':     { name: 'Quicksilver',     rgb: [0.72, 0.76, 0.82], spec: 1.25, metal: 0.75 },
         'deep-blue':       { name: 'Deep Blue',       rgb: [0.10, 0.24, 0.56], spec: 1.1,  metal: 0.55 },
-        'ultra-red':       { name: 'Ultra Red',       rgb: [0.76, 0.10, 0.16], spec: 1.2,  metal: 0.50 },
-        'stealth-black':   { name: 'Stealth Black',   rgb: [0.09, 0.10, 0.13], spec: 1.25, metal: 0.45 }
+        'ultra-red':       { name: 'Ultra Red',       rgb: [0.78, 0.10, 0.16], spec: 1.2,  metal: 0.50 },
+        'stealth-black':   { name: 'Stealth Black',   rgb: [0.09, 0.10, 0.13], spec: 1.25, metal: 0.45 },
+        'cyber-cyan':      { name: 'Cyber Cyan',      rgb: [0.12, 0.76, 0.96], spec: 1.18, metal: 0.55 },
+        'emerald-volt':    { name: 'Emerald Volt',    rgb: [0.06, 0.68, 0.46], spec: 1.15, metal: 0.50 }
     };
+
+    function hexToRgb01(hex) {
+        if (typeof hex !== 'string') return null;
+        const clean = hex.trim().replace(/^#/, '');
+        if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+        return [
+            parseInt(clean.slice(0, 2), 16) / 255,
+            parseInt(clean.slice(2, 4), 16) / 255,
+            parseInt(clean.slice(4, 6), 16) / 255
+        ];
+    }
 
     /* ------------------------------------------------------------------------
      * Lightweight 4x4 Column-Major Matrix Helpers
@@ -678,10 +692,11 @@
                 const merc = maplibregl.MercatorCoordinate.fromLngLat([v.lng, v.lat], 0);
                 const meterScale = merc.meterInMercatorCoordinateUnits();
 
-                // Zoom-aware visual hero scale (matches Tesla Unreal chase-cam road proportions!)
+                // Zoom-aware visual hero scale multiplied by user pinch/slider scale (0.5x - 2.5x)
                 const zoom = mapRef.getZoom();
                 const zoomComp = Math.pow(2, Math.max(0, 17.55 - zoom) * 0.56);
-                const carScale = meterScale * Math.min(8.0, Math.max(1.22, 1.38 * zoomComp));
+                const userScale = Math.min(3.0, Math.max(0.45, Number(v.carScaleMultiplier) || 1.0));
+                const carScale = meterScale * Math.min(18.0, Math.max(0.55, 1.38 * zoomComp * userScale));
 
                 const headingRad = ((v.heading || 0) * Math.PI) / 180;
                 const rollRad = ((v.rollDeg || 0) * Math.PI) / 180;
@@ -708,7 +723,10 @@
                     Math.cos(mapPitchRad)
                 ];
 
-                const paint = PAINT_PRESETS[v.carColor] || PAINT_PRESETS['pearl-white'];
+                const customRgb = v.carColor === 'custom' ? hexToRgb01(v.customHex) : null;
+                const paint = customRgb
+                    ? { name: 'Custom Paint', rgb: customRgb, spec: 1.15, metal: 0.48 }
+                    : (PAINT_PRESETS[v.carColor] || PAINT_PRESETS['pearl-white']);
                 const isNight = v.isNight ? 1.0 : 0.0;
                 const brakeGlow = v.isBraking ? 1.50 : (v.speedMps < 0.8 ? 1.25 : 0.92);
 
@@ -781,6 +799,7 @@
 
     window.VoltNav3DCar = {
         PAINT_PRESETS,
+        hexToRgb01,
         createLayer: createVoltNav3DCarLayer
     };
 })();

@@ -120,6 +120,9 @@
         units: localStorage.getItem('mtvm_units') || 'imperial',
         pitch: Number(localStorage.getItem('mtvm_pitch') || 70),
         carColor: localStorage.getItem('mtvm_car_color') || 'pearl-white',
+        carCustomHex: localStorage.getItem('mtvm_car_custom_hex') || '#38bdf8',
+        carScale: Math.min(2.5, Math.max(0.5, Number(localStorage.getItem('mtvm_car_scale') || 1.0))),
+        carPinchLock: false,
         buildings3d: localStorage.getItem('mtvm_3d_buildings') !== 'false',
         textOnlyMode: localStorage.getItem('mtvm_text_only_mode') === 'true',
         voiceEnabled: localStorage.getItem('mtvm_voice') !== 'false',
@@ -130,6 +133,20 @@
         cameraMode: 'chase',
         cameraLocked: true,
         evVisible: false,
+        extendedView: false,
+        allClearMode: 0, // 0 = Full HUD, 1 = Nav-Only Clean, 2 = Pure Full Map
+        autoTheme: localStorage.getItem('mtvm_auto_theme') === 'true',
+        wakeLock: null,
+        lastCurveWarnTs: 0,
+        tripStats: {
+            startMs: Date.now(),
+            distanceMeters: 0,
+            maxSpeedMps: 0,
+            lastLat: null,
+            lastLng: null,
+            gpsAccuracy: null,
+            altitudeMeters: null
+        },
         car3dLayer: null,
         carRollDeg: 0,
         carAccelPitchDeg: 0,
@@ -225,6 +242,8 @@
         missedRouteDetail: document.getElementById('missed-route-detail'),
         missedRouteBar: document.getElementById('missed-route-bar'),
         btnDismissMissed: document.getElementById('btn-dismiss-missed'),
+        curveWarningBanner: document.getElementById('curve-warning-banner'),
+        curveWarningText: document.getElementById('curve-warning-text'),
         navCard: document.getElementById('nav-card'),
         navIcon: document.getElementById('nav-icon'),
         navDistance: document.getElementById('nav-distance'),
@@ -237,6 +256,9 @@
         searchResults: document.getElementById('search-results'),
         btnVoiceCmd: document.getElementById('btn-voice-cmd'),
         btnOpenPlannerTop: document.getElementById('btn-open-planner-top'),
+        chipAllClear: document.getElementById('chip-all-clear'),
+        chipExtendView: document.getElementById('chip-extend-view'),
+        chipSafetyHub: document.getElementById('chip-safety-hub'),
         chipGrokQuick: document.getElementById('chip-grok-quick'),
         chipWrongTurn: document.getElementById('chip-wrong-turn'),
         chipPlannerQuick: document.getElementById('chip-planner-quick'),
@@ -247,12 +269,33 @@
         sourceDot: document.getElementById('source-dot'),
         sourceLabel: document.getElementById('source-label'),
         clockPill: document.getElementById('clock-pill'),
+        btnAllClear: document.getElementById('btn-all-clear'),
+        btnExtendView: document.getElementById('btn-extend-view'),
+        extendViewLabel: document.getElementById('extend-view-label'),
+        btnSafetyHub: document.getElementById('btn-safety-hub'),
+        allClearBar: document.getElementById('all-clear-bar'),
+        btnAllClearCycle: document.getElementById('btn-all-clear-cycle'),
+        btnAllClearRestore: document.getElementById('btn-all-clear-restore'),
         btnGrok: document.getElementById('btn-grok'),
         btnTextHudQuick: document.getElementById('btn-text-hud-quick'),
         btnPlanner: document.getElementById('btn-planner'),
         btnHistory: document.getElementById('btn-history'),
         btnCameraMode: document.getElementById('btn-camera-mode'),
         cameraModeLabel: document.getElementById('camera-mode-label'),
+        btnCarStudio: document.getElementById('btn-car-studio'),
+        carStudioPopover: document.getElementById('car-studio-popover'),
+        btnCarReset: document.getElementById('btn-car-reset'),
+        btnPinchLock: document.getElementById('btn-pinch-lock'),
+        studioScaleVal: document.getElementById('studio-scale-val'),
+        studioScaleSlider: document.getElementById('studio-scale-slider'),
+        btnScaleDown: document.getElementById('btn-scale-down'),
+        btnScaleUp: document.getElementById('btn-scale-up'),
+        studioPaintSwatches: document.getElementById('studio-paint-swatches'),
+        studioColorName: document.getElementById('studio-color-name'),
+        studioCustomSwatch: document.getElementById('studio-custom-swatch'),
+        studioCustomColor: document.getElementById('studio-custom-color'),
+        carScaleHud: document.getElementById('car-scale-hud'),
+        carScaleHudVal: document.getElementById('car-scale-hud-val'),
         btnLayers: document.getElementById('btn-layers'),
         styleShortLabel: document.getElementById('style-short-label'),
         stylePopover: document.getElementById('style-popover'),
@@ -345,6 +388,10 @@
         batterySlider: document.getElementById('battery-slider'),
         batteryVal: document.getElementById('battery-val'),
         carPaintSwatches: document.getElementById('car-paint-swatches'),
+        settingsCustomSwatch: document.getElementById('settings-custom-swatch'),
+        settingsCustomColor: document.getElementById('settings-custom-color'),
+        carScaleSlider: document.getElementById('car-scale-slider'),
+        carScaleVal: document.getElementById('car-scale-val'),
         pitchSlider: document.getElementById('pitch-slider'),
         pitchVal: document.getElementById('pitch-val'),
         toggle3dBuildings: document.getElementById('toggle-3d-buildings'),
@@ -373,6 +420,23 @@
         btnSaveGkey: document.getElementById('btn-save-gkey'),
         btnCarTheater: document.getElementById('btn-car-theater'),
         btnBrowserFs: document.getElementById('btn-browser-fs'),
+        toggleAutoTheme: document.getElementById('toggle-auto-theme'),
+        btnViewDisclaimer: document.getElementById('btn-view-disclaimer'),
+        // Trip Computer & Emergency Safety Hub Modal
+        safetyHubModal: document.getElementById('safety-hub-modal'),
+        btnCloseSafetyHub: document.getElementById('btn-close-safety-hub'),
+        btnResetTripStats: document.getElementById('btn-reset-trip-stats'),
+        tcDistance: document.getElementById('tc-distance'),
+        tcTime: document.getElementById('tc-time'),
+        tcAvgSpeed: document.getElementById('tc-avg-speed'),
+        tcMaxSpeed: document.getElementById('tc-max-speed'),
+        tcGpsAcc: document.getElementById('tc-gps-acc'),
+        tcAltitude: document.getElementById('tc-altitude'),
+        wakelockStatus: document.getElementById('wakelock-status'),
+        // Startup Safety Disclaimer Modal
+        safetyDisclaimerModal: document.getElementById('safety-disclaimer-modal'),
+        disclaimerCheckbox: document.getElementById('disclaimer-checkbox'),
+        btnAcceptDisclaimer: document.getElementById('btn-accept-disclaimer'),
         toast: document.getElementById('toast')
     };
 
@@ -750,6 +814,15 @@
         });
 
         state.map.on('click', (e) => {
+            // Tapping directly on the 3D EV car opens the 3D EV Studio (Scale & Paint)!
+            if (state.map && state.styleId !== 'google-earth') {
+                const carPt = state.map.project([state.pos.lng, state.pos.lat]);
+                const tapDist = Math.hypot(e.point.x - carPt.x, e.point.y - carPt.y);
+                if (tapDist <= Math.max(54, 52 * state.carScale)) {
+                    openCarStudioPopover(true);
+                    return;
+                }
+            }
             closePopovers();
             const { lng, lat } = e.lngLat;
             selectPlace({
@@ -761,6 +834,8 @@
             });
             reverseGeocodeIntoPlace(lat, lng);
         });
+
+        initCarPinchGestures();
     }
 
     // VoltNav Electric Purple Route with Luminous White Casing!
@@ -847,6 +922,8 @@
                     heading: state.pos.heading,
                     speedMps: state.pos.speedMps,
                     carColor: state.carColor,
+                    customHex: state.carColor === 'custom' ? state.carCustomHex : null,
+                    carScaleMultiplier: state.carScale,
                     isNight: state.styleId === 'volt-dark',
                     isBraking: state.isBraking,
                     turnSignal: state.upcomingTurnDir,
@@ -865,6 +942,160 @@
                 state.carMarker.getElement()?.classList.remove('hidden-by-3d');
             }
         }
+    }
+
+    /* ========================================================================
+     * 2B. INTERACTIVE 3D CAR PINCH-TO-SCALE & PAINT STUDIO
+     * ======================================================================== */
+    let carScaleHudTimer = null;
+
+    function syncCarStudioUi() {
+        const scaleStr = `${state.carScale.toFixed(2)}×`;
+        if (el.studioScaleVal) el.studioScaleVal.textContent = scaleStr;
+        if (el.studioScaleSlider) el.studioScaleSlider.value = String(state.carScale);
+        if (el.carScaleVal) el.carScaleVal.textContent = scaleStr;
+        if (el.carScaleSlider) el.carScaleSlider.value = String(state.carScale);
+        if (el.btnPinchLock) el.btnPinchLock.classList.toggle('active', state.carPinchLock);
+
+        const isCustom = state.carColor === 'custom';
+        const label = isCustom
+            ? `Custom (${state.carCustomHex.toUpperCase()})`
+            : (window.VoltNav3DCar?.PAINT_PRESETS?.[state.carColor]?.name || 'Pearl White');
+        if (el.studioColorName) el.studioColorName.textContent = label;
+
+        [el.studioPaintSwatches, el.carPaintSwatches].forEach((group) => {
+            if (!group) return;
+            group.querySelectorAll('.paint-swatch[data-color]').forEach((s) => {
+                s.classList.toggle('active', !isCustom && s.dataset.color === state.carColor);
+            });
+        });
+
+        [el.studioCustomSwatch, el.settingsCustomSwatch].forEach((sw) => {
+            if (!sw) return;
+            sw.classList.toggle('active', isCustom);
+            if (isCustom) sw.style.background = state.carCustomHex;
+            else sw.style.background = '';
+        });
+        if (el.studioCustomColor) el.studioCustomColor.value = state.carCustomHex;
+        if (el.settingsCustomColor) el.settingsCustomColor.value = state.carCustomHex;
+    }
+
+    function setCarScale(nextScale, showFloatingHud = false) {
+        const clamped = Math.round(Math.min(2.5, Math.max(0.5, Number(nextScale) || 1.0)) * 20) / 20;
+        state.carScale = clamped;
+        localStorage.setItem('mtvm_car_scale', String(clamped));
+        syncCarStudioUi();
+        state.map?.triggerRepaint();
+
+        if (showFloatingHud && el.carScaleHud && el.carScaleHudVal) {
+            el.carScaleHudVal.textContent = `${clamped.toFixed(2)}×`;
+            el.carScaleHud.classList.remove('hidden');
+            clearTimeout(carScaleHudTimer);
+            carScaleHudTimer = setTimeout(() => {
+                el.carScaleHud?.classList.add('hidden');
+            }, 1150);
+        }
+    }
+
+    function setCarColor(colorId, customHex = null, announce = true) {
+        if (colorId === 'custom' && customHex) {
+            state.carColor = 'custom';
+            state.carCustomHex = customHex;
+            localStorage.setItem('mtvm_car_color', 'custom');
+            localStorage.setItem('mtvm_car_custom_hex', customHex);
+        } else {
+            state.carColor = colorId || 'pearl-white';
+            localStorage.setItem('mtvm_car_color', state.carColor);
+        }
+        syncCarStudioUi();
+        state.map?.triggerRepaint();
+        if (announce) {
+            const label = state.carColor === 'custom'
+                ? `Custom ${state.carCustomHex.toUpperCase()}`
+                : (window.VoltNav3DCar?.PAINT_PRESETS?.[state.carColor]?.name || state.carColor);
+            showToast(`3D EV Paint: ${label}`);
+        }
+    }
+
+    function openCarStudioPopover(forceOpen = false) {
+        if (!el.carStudioPopover) return;
+        el.stylePopover?.classList.add('hidden');
+        syncCarStudioUi();
+        if (forceOpen) el.carStudioPopover.classList.remove('hidden');
+        else el.carStudioPopover.classList.toggle('hidden');
+        el.btnCarStudio?.classList.toggle('active', !el.carStudioPopover.classList.contains('hidden'));
+    }
+
+    // Pinch In / Out Directly on the 3D Car (Capture-phase so map zoom never hijacks it!)
+    function initCarPinchGestures() {
+        const mapEl = document.getElementById('map');
+        if (!mapEl || mapEl.dataset.carPinchBound === '1') return;
+        mapEl.dataset.carPinchBound = '1';
+
+        let pinchingCar = false;
+        let startDist = 1;
+        let startScale = 1;
+
+        function getTouchDist(t1, t2) {
+            return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+        }
+
+        function isTouchNearCar(t1, t2) {
+            if (!state.map || state.styleId === 'google-earth') return false;
+            if (state.carPinchLock) return true;
+            if (el.carStudioPopover && !el.carStudioPopover.classList.contains('hidden')) return true;
+
+            const rect = mapEl.getBoundingClientRect();
+            const carPt = state.map.project([state.pos.lng, state.pos.lat]);
+            const midX = ((t1.clientX + t2.clientX) * 0.5) - rect.left;
+            const midY = ((t1.clientY + t2.clientY) * 0.5) - rect.top;
+            const dMid = Math.hypot(midX - carPt.x, midY - carPt.y);
+            const d1 = Math.hypot((t1.clientX - rect.left) - carPt.x, (t1.clientY - rect.top) - carPt.y);
+            const d2 = Math.hypot((t2.clientX - rect.left) - carPt.x, (t2.clientY - rect.top) - carPt.y);
+            const hitRadius = Math.max(155, 135 * state.carScale);
+            return dMid <= hitRadius || d1 <= hitRadius * 0.85 || d2 <= hitRadius * 0.85;
+        }
+
+        mapEl.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 2 && isTouchNearCar(e.touches[0], e.touches[1])) {
+                pinchingCar = true;
+                startDist = Math.max(12, getTouchDist(e.touches[0], e.touches[1]));
+                startScale = state.carScale;
+                state.map?.touchZoomRotate?.disable();
+                e.preventDefault();
+                e.stopPropagation();
+                setCarScale(startScale, true);
+            }
+        }, { capture: true, passive: false });
+
+        mapEl.addEventListener('touchmove', (e) => {
+            if (!pinchingCar || e.touches.length !== 2) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const curDist = getTouchDist(e.touches[0], e.touches[1]);
+            const ratio = curDist / startDist;
+            const targetScale = Math.min(2.5, Math.max(0.5, startScale * ratio));
+            setCarScale(targetScale, true);
+        }, { capture: true, passive: false });
+
+        function endCarPinch() {
+            if (!pinchingCar) return;
+            pinchingCar = false;
+            setTimeout(() => state.map?.touchZoomRotate?.enable(), 60);
+        }
+
+        mapEl.addEventListener('touchend', endCarPinch, { capture: true });
+        mapEl.addEventListener('touchcancel', endCarPinch, { capture: true });
+
+        // Desktop / Car Trackpad bonus: Shift + Scroll Wheel scales the 3D car smoothly
+        mapEl.addEventListener('wheel', (e) => {
+            const studioOpen = el.carStudioPopover && !el.carStudioPopover.classList.contains('hidden');
+            if (!e.shiftKey && !(studioOpen && (e.ctrlKey || e.altKey))) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const step = e.deltaY < 0 ? 0.1 : -0.1;
+            setCarScale(state.carScale + step, true);
+        }, { capture: true, passive: false });
     }
 
     /* ========================================================================
@@ -1638,6 +1869,7 @@
         state.route = null;
         state.lastTimelineRenderKey = '';
         el.navCard.classList.add('hidden');
+        el.curveWarningBanner?.classList.add('hidden');
         el.tripBar.classList.add('hidden');
         el.lowBatteryBanner?.classList.add('hidden');
         el.stepsDrawer.classList.add('hidden');
@@ -1784,6 +2016,9 @@
                 el.lowBatteryText.textContent = `⚡ Arrival SOC ${arrivalPct}% — Insert nearest DC Fast Charger?`;
             }
         }
+
+        // Sharp Curve Ahead Geometry Analyzer
+        evaluateSharpCurveWarning(r, traveledMeters, remainingMeters);
 
         syncTextOnlyHud({
             hasRoute: true,
@@ -1938,6 +2173,7 @@
             state.pos.heading = lerpAngle(state.pos.heading, sample.bearing, Math.min(1, dt * 4.5));
             state.pos.speedMps = speedMps;
 
+            updateTripComputerSample(state.pos.lat, state.pos.lng, speedMps, null, null);
             updateVehicleVisuals();
             updateNavHud(state.demoProgressMeters);
             state.demoAnimFrame = requestAnimationFrame(stepFrame);
@@ -1976,22 +2212,28 @@
             if (state.cameraLocked) syncGoogleEarthCamera();
         } else if (state.map && state.cameraLocked) {
             const speedMph = state.pos.speedMps * 2.23694;
-            // Dramatic low-angle Unreal chase-cam framing: car in lower foreground looking down the road
+            const isExtended = state.extendedView || state.allClearMode > 0;
+            // Dramatic low-angle chase-cam framing; Extended View pushes forward horizon look-ahead even farther
             const dynamicZoom = state.cameraMode === 'top2d'
-                ? 15.2
-                : Math.max(16.1, Math.min(17.5, 17.35 - (speedMph / 90) * 1.15));
+                ? (isExtended ? 14.8 : 15.2)
+                : isExtended
+                    ? Math.max(15.65, Math.min(17.15, 16.95 - (speedMph / 90) * 1.15))
+                    : Math.max(16.1, Math.min(17.5, 17.35 - (speedMph / 90) * 1.15));
+            const effectivePitch = state.cameraMode === 'top2d'
+                ? 0
+                : (isExtended ? Math.max(state.pitch, 75) : state.pitch);
             const bearing = state.cameraMode === 'top2d'
                 ? 0
                 : state.cameraMode === 'orbit'
                     ? (state.pos.heading + ((performance.now() * 0.008) % 360)) % 360
                     : state.pos.heading;
             const chasePadding = state.cameraMode === 'chase'
-                ? { top: Math.round(window.innerHeight * 0.34), bottom: 0, left: 0, right: 0 }
+                ? { top: Math.round(window.innerHeight * (isExtended ? 0.43 : 0.34)), bottom: 0, left: 0, right: 0 }
                 : { top: 0, bottom: 0, left: 0, right: 0 };
             state.map.jumpTo({
                 center: [state.pos.lng, state.pos.lat],
                 zoom: dynamicZoom,
-                pitch: state.cameraMode === 'top2d' ? 0 : state.pitch,
+                pitch: effectivePitch,
                 bearing,
                 padding: chasePadding
             });
@@ -2400,8 +2642,15 @@
         navigator.geolocation.watchPosition(
             (pos) => {
                 if (state.demoRunning || state.sourceMode === 'COMPANION') return;
-                const { latitude, longitude, speed, heading } = pos.coords;
-                applyIncomingTelemetry({ lat: latitude, lng: longitude, speedMps: speed || 0, heading: typeof heading === 'number' && !Number.isNaN(heading) ? heading : state.pos.heading }, 'GPS');
+                const { latitude, longitude, speed, heading, accuracy, altitude } = pos.coords;
+                applyIncomingTelemetry({
+                    lat: latitude,
+                    lng: longitude,
+                    speedMps: speed || 0,
+                    heading: typeof heading === 'number' && !Number.isNaN(heading) ? heading : state.pos.heading,
+                    accuracyMeters: typeof accuracy === 'number' ? accuracy : null,
+                    altitudeMeters: typeof altitude === 'number' ? altitude : null
+                }, 'GPS');
             },
             () => {},
             { enableHighAccuracy: true, maximumAge: 1500, timeout: 8000 }
@@ -2460,6 +2709,13 @@
         state.pos.lng = data.lng;
         state.pos.speedMps = speed;
         state.pos.heading = lerpAngle(state.pos.heading, nextHeading, 0.45);
+        updateTripComputerSample(
+            data.lat,
+            data.lng,
+            speed,
+            typeof data.accuracyMeters === 'number' ? data.accuracyMeters : null,
+            typeof data.altitudeMeters === 'number' ? data.altitudeMeters : null
+        );
 
         if (wasUnfixed) {
             refreshCurrentAreaLabel();
@@ -3017,6 +3273,34 @@
             setTextOnlyMode(false, true);
             return;
         }
+        if (/\b(all clear|clean screen|clear screen|hide controls|pure map)\b/i.test(lower)) {
+            setAllClearMode(lower.includes('pure') ? 2 : 1);
+            return;
+        }
+        if (/\b(show controls|show ui|restore ui|exit clear)\b/i.test(lower)) {
+            setAllClearMode(0);
+            return;
+        }
+        if (/\b(extend view|extended view|full screen|fullscreen)\b/i.test(lower)) {
+            setExtendedView(true);
+            return;
+        }
+        if (/\b(normal view|exit extend|exit fullscreen)\b/i.test(lower)) {
+            setExtendedView(false);
+            return;
+        }
+        if (/\b(hospital|emergency|er|urgent care)\b/i.test(lower)) {
+            routeToEmergency('hospital emergency room');
+            return;
+        }
+        if (/\b(police|police station)\b/i.test(lower)) {
+            routeToEmergency('police station');
+            return;
+        }
+        if (/\b(trip computer|trip stats|safety hub)\b/i.test(lower)) {
+            openSafetyHubModal();
+            return;
+        }
         if (/\b(park here|save park|save parking)\b/i.test(lower)) {
             saveParkedLocation(state.pos.lat, state.pos.lng, false);
             return;
@@ -3073,6 +3357,10 @@
     window.VoltNavMap = {
         setMapStyle,
         setTextOnlyMode: (enabled) => setTextOnlyMode(Boolean(enabled), false),
+        setExtendedView: (enabled) => setExtendedView(Boolean(enabled)),
+        setAllClearMode: (mode) => setAllClearMode(Number(mode) || 0),
+        openSafetyHub: openSafetyHubModal,
+        openSafetyDisclaimer: () => openSafetyDisclaimer(true),
         openPlanner: openPlannerModal,
         openHistory: openHistoryModal,
         openGrok: openGrokModal,
@@ -3214,7 +3502,31 @@
         // Demo, Dock & Trip controls
         el.btnDemoQuick.addEventListener('click', startDemoDrive);
         el.btnCameraMode.addEventListener('click', cycleCameraMode);
-        el.btnLayers.addEventListener('click', () => el.stylePopover.classList.toggle('hidden'));
+        el.btnCarStudio?.addEventListener('click', () => openCarStudioPopover(false));
+        el.btnCarReset?.addEventListener('click', () => {
+            state.carPinchLock = false;
+            setCarScale(1.0, true);
+            setCarColor('pearl-white', null, false);
+            showToast('3D EV reset to 1.00× Pearl White');
+        });
+        el.btnPinchLock?.addEventListener('click', () => {
+            state.carPinchLock = !state.carPinchLock;
+            syncCarStudioUi();
+            showToast(state.carPinchLock ? 'Pinch Lock ON — pinch anywhere to scale 3D car' : 'Pinch directly on 3D car to scale');
+        });
+        el.studioScaleSlider?.addEventListener('input', () => setCarScale(Number(el.studioScaleSlider.value), true));
+        el.btnScaleDown?.addEventListener('click', () => setCarScale(state.carScale - 0.15, true));
+        el.btnScaleUp?.addEventListener('click', () => setCarScale(state.carScale + 0.15, true));
+        el.studioPaintSwatches?.querySelectorAll('.paint-swatch[data-color]').forEach((btn) => {
+            btn.addEventListener('click', () => setCarColor(btn.dataset.color, null, true));
+        });
+        el.studioCustomColor?.addEventListener('input', (e) => setCarColor('custom', e.target.value, false));
+        el.studioCustomColor?.addEventListener('change', (e) => setCarColor('custom', e.target.value, true));
+        el.btnLayers.addEventListener('click', () => {
+            el.carStudioPopover?.classList.add('hidden');
+            el.btnCarStudio?.classList.remove('active');
+            el.stylePopover.classList.toggle('hidden');
+        });
         document.querySelectorAll('.style-option').forEach((btn) => btn.addEventListener('click', () => setMapStyle(btn.dataset.style)));
         el.btnEv.addEventListener('click', () => toggleEvLayer());
         el.btnVoice.addEventListener('click', () => {
@@ -3262,17 +3574,13 @@
             window.VoltNavAndroidBridge?.saveStartingBatteryPct?.(state.startingBatteryPct);
             if (state.route) updateNavHud(state.demoProgressMeters);
         });
-        el.carPaintSwatches?.querySelectorAll('.paint-swatch').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const color = btn.dataset.color || 'pearl-white';
-                state.carColor = color;
-                localStorage.setItem('mtvm_car_color', color);
-                el.carPaintSwatches.querySelectorAll('.paint-swatch').forEach((s) => s.classList.toggle('active', s.dataset.color === color));
-                state.map?.triggerRepaint();
-                const label = window.VoltNav3DCar?.PAINT_PRESETS?.[color]?.name || color;
-                showToast(`3D EV Paint: ${label}`);
-            });
+        el.carPaintSwatches?.querySelectorAll('.paint-swatch[data-color]').forEach((btn) => {
+            btn.addEventListener('click', () => setCarColor(btn.dataset.color, null, true));
         });
+        el.settingsCustomColor?.addEventListener('input', (e) => setCarColor('custom', e.target.value, false));
+        el.settingsCustomColor?.addEventListener('change', (e) => setCarColor('custom', e.target.value, true));
+        el.carScaleSlider?.addEventListener('input', () => setCarScale(Number(el.carScaleSlider.value), true));
+        syncCarStudioUi();
         el.pitchSlider.addEventListener('input', () => {
             state.pitch = Number(el.pitchSlider.value);
             el.pitchVal.textContent = `${state.pitch}°`;
@@ -3318,6 +3626,55 @@
             else document.exitFullscreen?.().catch(() => {});
             el.settingsModal.classList.add('hidden');
         });
+        el.toggleAutoTheme?.addEventListener('change', () => {
+            state.autoTheme = el.toggleAutoTheme.checked;
+            localStorage.setItem('mtvm_auto_theme', String(state.autoTheme));
+            if (state.autoTheme) {
+                applyAutoDayNightTheme(true);
+                showToast('Auto Day / Night theme enabled');
+            } else {
+                showToast('Auto Day / Night theme disabled');
+            }
+        });
+        el.btnViewDisclaimer?.addEventListener('click', () => {
+            el.settingsModal.classList.add('hidden');
+            openSafetyDisclaimer(true);
+        });
+
+        // All Clear, Extended View & Safety Hub Controls
+        el.btnAllClear?.addEventListener('click', () => cycleAllClearMode());
+        el.chipAllClear?.addEventListener('click', () => cycleAllClearMode());
+        el.btnAllClearCycle?.addEventListener('click', () => {
+            setAllClearMode(state.allClearMode === 1 ? 2 : 1);
+        });
+        el.btnAllClearRestore?.addEventListener('click', () => setAllClearMode(0));
+
+        el.btnExtendView?.addEventListener('click', () => setExtendedView(!state.extendedView));
+        el.chipExtendView?.addEventListener('click', () => setExtendedView(!state.extendedView));
+
+        el.btnSafetyHub?.addEventListener('click', openSafetyHubModal);
+        el.chipSafetyHub?.addEventListener('click', openSafetyHubModal);
+        el.btnCloseSafetyHub?.addEventListener('click', () => el.safetyHubModal?.classList.add('hidden'));
+        el.safetyHubModal?.addEventListener('click', (e) => {
+            if (e.target === el.safetyHubModal) el.safetyHubModal.classList.add('hidden');
+        });
+        el.btnResetTripStats?.addEventListener('click', resetTripComputer);
+        document.querySelectorAll('.emergency-btn[data-emergency]').forEach((btn) => {
+            btn.addEventListener('click', () => routeToEmergency(btn.dataset.emergency));
+        });
+
+        // Startup Driver Safety & Liability Disclaimer (Checkmark Required)
+        el.disclaimerCheckbox?.addEventListener('change', () => {
+            if (el.btnAcceptDisclaimer) {
+                el.btnAcceptDisclaimer.disabled = !el.disclaimerCheckbox.checked;
+            }
+        });
+        el.btnAcceptDisclaimer?.addEventListener('click', acceptSafetyDisclaimer);
+
+        // Re-acquire Web Screen Wake Lock whenever page returns to foreground
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') acquireWakeLock();
+        });
     }
 
     function openSettingsModal(focusGoogleKey = false) {
@@ -3328,11 +3685,10 @@
         if (el.batteryVal) el.batteryVal.textContent = `${state.startingBatteryPct}%`;
         el.pitchSlider.value = String(state.pitch);
         el.pitchVal.textContent = `${state.pitch}°`;
-        el.carPaintSwatches?.querySelectorAll('.paint-swatch').forEach((s) => {
-            s.classList.toggle('active', s.dataset.color === state.carColor);
-        });
+        syncCarStudioUi();
         el.toggle3dBuildings.checked = state.buildings3d;
         el.toggleTextOnlyMode.checked = state.textOnlyMode;
+        if (el.toggleAutoTheme) el.toggleAutoTheme.checked = state.autoTheme;
         el.settingsModal.classList.remove('hidden');
         if (focusGoogleKey) setTimeout(() => el.googleApiKeyInput.focus(), 100);
     }
@@ -3507,6 +3863,8 @@
 
     function closePopovers() {
         el.stylePopover.classList.add('hidden');
+        el.carStudioPopover?.classList.add('hidden');
+        el.btnCarStudio?.classList.remove('active');
         el.searchResults.classList.add('hidden');
     }
 
@@ -3604,9 +3962,283 @@
         return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    /* ========================================================================
+     * 11B. EXTENDED VIEW, ALL CLEAR MODES, STARTUP SAFETY DISCLAIMER,
+     *      SHARP CURVE GUARD, LIVE TRIP COMPUTER & EMERGENCY ASSIST
+     * ======================================================================== */
+    function syncAndroidExtendedView() {
+        const shouldImmerse = Boolean(state.extendedView || state.allClearMode > 0);
+        try {
+            window.VoltNavAndroidBridge?.setExtendedView?.(shouldImmerse);
+        } catch (_) {}
+    }
+
+    function setExtendedView(enabled) {
+        state.extendedView = Boolean(enabled);
+        document.body.classList.toggle('extended-view', state.extendedView);
+        el.btnExtendView?.classList.toggle('active', state.extendedView);
+        el.chipExtendView?.classList.toggle('active', state.extendedView);
+        if (el.extendViewLabel) {
+            el.extendViewLabel.textContent = state.extendedView ? 'Normal' : 'Extend';
+        }
+        syncAndroidExtendedView();
+
+        // In standalone mobile/car browsers (outside Android WebView), request fullscreen cleanly
+        if (!window.VoltNavAndroidBridge) {
+            try {
+                if (state.extendedView && !document.fullscreenElement) {
+                    document.documentElement.requestFullscreen?.().catch(() => {});
+                } else if (!state.extendedView && document.fullscreenElement && state.allClearMode === 0) {
+                    document.exitFullscreen?.().catch(() => {});
+                }
+            } catch (_) {}
+        }
+
+        setTimeout(() => {
+            state.map?.resize();
+            updateVehicleVisuals();
+        }, 160);
+        showToast(state.extendedView ? 'Extended Full-Bleed Horizon View ON' : 'Standard View Restored');
+    }
+
+    function cycleAllClearMode() {
+        const nextMode = (state.allClearMode + 1) % 3;
+        setAllClearMode(nextMode);
+    }
+
+    function setAllClearMode(mode) {
+        const clamped = mode === 1 ? 1 : mode === 2 ? 2 : 0;
+        state.allClearMode = clamped;
+        closePopovers();
+        if (clamped > 0 && state.textOnlyMode) {
+            setTextOnlyMode(false, false);
+        }
+        document.body.classList.toggle('all-clear-nav', clamped === 1);
+        document.body.classList.toggle('all-clear-full', clamped === 2);
+        el.allClearBar?.classList.toggle('hidden', clamped === 0);
+        el.btnAllClear?.classList.toggle('active', clamped > 0);
+
+        if (el.btnAllClearCycle) {
+            el.btnAllClearCycle.textContent = clamped === 1 ? '🗺️ Pure Map' : '🧭 Nav Only';
+        }
+
+        syncAndroidExtendedView();
+        setTimeout(() => {
+            state.map?.resize();
+            updateVehicleVisuals();
+        }, 160);
+
+        if (clamped === 1) {
+            showToast('All Clear: Navigation-Only Clean View');
+        } else if (clamped === 2) {
+            showToast('All Clear: Pure Full-Bleed 3D Map');
+        } else {
+            showToast('Full Cockpit Controls Restored');
+        }
+    }
+
+    function openSafetyDisclaimer(reviewOnly = false) {
+        if (!el.safetyDisclaimerModal) return;
+        if (el.disclaimerCheckbox) {
+            el.disclaimerCheckbox.checked = false;
+        }
+        if (el.btnAcceptDisclaimer) {
+            el.btnAcceptDisclaimer.disabled = true;
+            el.btnAcceptDisclaimer.textContent = reviewOnly
+                ? '✓ I Acknowledge & Return to Map'
+                : '✓ Accept & Continue to VoltNav 3D';
+        }
+        el.safetyDisclaimerModal.classList.remove('hidden');
+    }
+
+    function acceptSafetyDisclaimer() {
+        if (!el.disclaimerCheckbox?.checked) return;
+        try {
+            sessionStorage.setItem('mtvm_disclaimer_accepted', '1');
+        } catch (_) {}
+        el.safetyDisclaimerModal?.classList.add('hidden');
+        acquireWakeLock();
+        showToast('Drive safely — Always keep your eyes on the road');
+    }
+
+    function initSafetyDisclaimer() {
+        let accepted = false;
+        try {
+            accepted = sessionStorage.getItem('mtvm_disclaimer_accepted') === '1';
+        } catch (_) {}
+        if (!accepted) {
+            openSafetyDisclaimer(false);
+        }
+    }
+
+    async function acquireWakeLock() {
+        if (window.VoltNavAndroidBridge) {
+            if (el.wakelockStatus) el.wakelockStatus.textContent = '☀️ Screen Awake (Native)';
+            return;
+        }
+        if (!('wakeLock' in navigator)) return;
+        try {
+            if (state.wakeLock) return;
+            state.wakeLock = await navigator.wakeLock.request('screen');
+            if (el.wakelockStatus) el.wakelockStatus.textContent = '☀️ Screen Awake';
+            state.wakeLock.addEventListener('release', () => {
+                state.wakeLock = null;
+            });
+        } catch (_) {}
+    }
+
+    function evaluateSharpCurveWarning(route, traveledMeters, remainingMeters) {
+        if (!el.curveWarningBanner || !route || !route.coords || route.coords.length < 4 || remainingMeters < 110) {
+            el.curveWarningBanner?.classList.add('hidden');
+            return;
+        }
+        const aheadStart = samplePolylineAtDistance(route.coords, route.cumDist, Math.min(route.polylineLen, traveledMeters + 25));
+        const aheadMid = samplePolylineAtDistance(route.coords, route.cumDist, Math.min(route.polylineLen, traveledMeters + 115));
+        const aheadFar = samplePolylineAtDistance(route.coords, route.cumDist, Math.min(route.polylineLen, traveledMeters + 175));
+
+        const delta1 = ((aheadMid.bearing - aheadStart.bearing + 540) % 360) - 180;
+        const delta2 = ((aheadFar.bearing - aheadStart.bearing + 540) % 360) - 180;
+        const maxDelta = Math.abs(delta1) >= Math.abs(delta2) ? delta1 : delta2;
+
+        if (Math.abs(maxDelta) >= 62) {
+            const dir = maxDelta < 0 ? 'LEFT' : 'RIGHT';
+            if (el.curveWarningText) {
+                el.curveWarningText.textContent = `SHARP ${dir} CURVE AHEAD — SLOW DOWN`;
+            }
+            el.curveWarningBanner.classList.remove('hidden');
+            const now = Date.now();
+            if (state.pos.speedMps > 5.0 && now - state.lastCurveWarnTs > 22000) {
+                state.lastCurveWarnTs = now;
+                speak(`Caution, sharp ${dir.toLowerCase()} curve ahead. Slow down.`);
+            }
+        } else {
+            el.curveWarningBanner.classList.add('hidden');
+        }
+    }
+
+    function updateTripComputerSample(lat, lng, speedMps, accuracyMeters = null, altitudeMeters = null) {
+        const ts = state.tripStats;
+        if (ts.lastLat !== null && ts.lastLng !== null) {
+            const stepDist = haversineMeters(ts.lastLat, ts.lastLng, lat, lng);
+            // Ignore tiny GPS jitter (< 1.2m) and huge teleport jumps (> 400m)
+            if (stepDist >= 1.2 && stepDist < 400) {
+                ts.distanceMeters += stepDist;
+            }
+        }
+        ts.lastLat = lat;
+        ts.lastLng = lng;
+        if (speedMps > ts.maxSpeedMps) ts.maxSpeedMps = speedMps;
+        if (typeof accuracyMeters === 'number' && !Number.isNaN(accuracyMeters)) ts.gpsAccuracy = accuracyMeters;
+        if (typeof altitudeMeters === 'number' && !Number.isNaN(altitudeMeters)) ts.altitudeMeters = altitudeMeters;
+        if (el.safetyHubModal && !el.safetyHubModal.classList.contains('hidden')) {
+            renderTripComputerUi();
+        }
+    }
+
+    function resetTripComputer() {
+        state.tripStats = {
+            startMs: Date.now(),
+            distanceMeters: 0,
+            maxSpeedMps: 0,
+            lastLat: state.pos.lat,
+            lastLng: state.pos.lng,
+            gpsAccuracy: state.tripStats.gpsAccuracy,
+            altitudeMeters: state.tripStats.altitudeMeters
+        };
+        renderTripComputerUi();
+        showToast('Trip computer reset');
+    }
+
+    function renderTripComputerUi() {
+        const ts = state.tripStats;
+        const isMetric = state.units === 'metric';
+        const elapsedSec = Math.max(1, Math.floor((Date.now() - ts.startMs) / 1000));
+        const hrs = Math.floor(elapsedSec / 3600);
+        const mins = Math.floor((elapsedSec % 3600) / 60);
+        const secs = elapsedSec % 60;
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const timeStr = hrs > 0 ? `${hrs}:${pad2(mins)}:${pad2(secs)}` : `${pad2(mins)}:${pad2(secs)}`;
+
+        const avgMps = ts.distanceMeters / elapsedSec;
+        const unitLabel = isMetric ? 'KM/H' : 'MPH';
+        const avgVal = isMetric ? Math.round(avgMps * 3.6) : Math.round(avgMps * 2.23694);
+        const maxVal = isMetric ? Math.round(ts.maxSpeedMps * 3.6) : Math.round(ts.maxSpeedMps * 2.23694);
+
+        if (el.tcDistance) el.tcDistance.textContent = formatDistance(ts.distanceMeters);
+        if (el.tcTime) el.tcTime.textContent = timeStr;
+        if (el.tcAvgSpeed) el.tcAvgSpeed.textContent = `${avgVal} ${unitLabel}`;
+        if (el.tcMaxSpeed) el.tcMaxSpeed.textContent = `${maxVal} ${unitLabel}`;
+        if (el.tcGpsAcc) {
+            el.tcGpsAcc.textContent = state.demoRunning
+                ? '3D Demo'
+                : (ts.gpsAccuracy !== null ? `±${Math.round(ts.gpsAccuracy)} m` : (state.sourceMode === 'READY' ? 'Ready' : 'Locked'));
+        }
+        if (el.tcAltitude) {
+            el.tcAltitude.textContent = ts.altitudeMeters !== null
+                ? (isMetric ? `${Math.round(ts.altitudeMeters)} m` : `${Math.round(ts.altitudeMeters * 3.28084)} ft`)
+                : '—';
+        }
+    }
+
+    function openSafetyHubModal() {
+        closePopovers();
+        renderTripComputerUi();
+        el.safetyHubModal?.classList.remove('hidden');
+    }
+
+    async function routeToEmergency(query) {
+        el.safetyHubModal?.classList.add('hidden');
+        showToast(`Searching nearest ${query}...`);
+
+        if (query === 'ev fast charger') {
+            toggleEvLayer(true);
+            let nearest = CURATED_EV_CHARGERS[0];
+            let bestDist = Infinity;
+            for (const c of CURATED_EV_CHARGERS) {
+                const d = haversineMeters(state.pos.lat, state.pos.lng, c.lat, c.lng);
+                if (d < bestDist) { bestDist = d; nearest = c; }
+            }
+            if (nearest) {
+                speak(`Routing to nearest fast charger, ${nearest.name}.`);
+                await loadRouteTo(nearest.lat, nearest.lng, nearest.name, state.demoRunning);
+                return;
+            }
+        }
+
+        const hits = await geocodeAddress(query, state.pos.lat, state.pos.lng);
+        if (hits.length > 0) {
+            hits.sort((a, b) =>
+                haversineMeters(state.pos.lat, state.pos.lng, a.lat, a.lng) -
+                haversineMeters(state.pos.lat, state.pos.lng, b.lat, b.lng)
+            );
+            const target = hits[0];
+            speak(`Routing immediately to nearest ${target.name}.`);
+            await loadRouteTo(target.lat, target.lng, target.name, state.demoRunning);
+        } else {
+            showToast(`No nearby "${query}" found offline — check internet or dial emergency services`);
+        }
+    }
+
+    function applyAutoDayNightTheme(forceApply = false) {
+        if (!state.autoTheme) return;
+        if (!forceApply && state.styleId !== 'volt-dark' && state.styleId !== 'volt-day') return;
+        const now = new Date();
+        const hourFloat = now.getHours() + now.getMinutes() / 60;
+        const desiredStyle = (hourFloat >= 6.5 && hourFloat < 18.5) ? 'volt-day' : 'volt-dark';
+        if (desiredStyle !== state.styleId) {
+            setMapStyle(desiredStyle);
+        }
+    }
+
     function boot() {
         updateClock();
         setInterval(updateClock, 15000);
+        setInterval(() => {
+            if (el.safetyHubModal && !el.safetyHubModal.classList.contains('hidden')) {
+                renderTripComputerUi();
+            }
+        }, 1000);
+        setInterval(() => applyAutoDayNightTheme(false), 300000);
         updateVoiceButton();
         setUnits(state.units);
         updateSourceBadge();
@@ -3615,8 +4247,10 @@
         bindEvents();
         if (state.textOnlyMode) setTextOnlyMode(true, false);
         initMap();
+        if (state.autoTheme) applyAutoDayNightTheme(false);
         connectCompanionStream();
         startBrowserGeolocation();
+        initSafetyDisclaimer();
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
