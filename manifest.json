@@ -1,7 +1,7 @@
 {
   "name": "VoltNav 3D",
   "short_name": "VoltNav 3D",
-  "description": "AI-Powered 3D EV & Outdoor Hiking Navigation Map with 360° Interactive 3D Car Toy Spinner (Live Drive Sync, Pinch Zoom, Custom Rims/Underglow/Wing/Toppers), Seasonal & Weather FX (Snow, Rain, Storm, Fall, Christmas, Halloween, Spring), Ultra-Clean 4-Edge Swipe Cockpit, Live GPS Coordinates (DD/DMS/UTM), Breadcrumb Trails & Grok AI Voice Bridge.",
+  "description": "AI-Powered 3D EV & Outdoor Hiking Navigation Map with Procedural Sound Effects & Seasonal Weather Audio (EV Horn, Turbo Rev, 360° Spin Whoosh, Rain, Thunder & Holiday Chimes), 360° Interactive 3D Car Toy Spinner (Auto-Steering Wheels, Live Drive Sync, Pinch Zoom, Custom Rims/Underglow/Wing/Toppers), Seasonal & Weather FX (Snow, Rain, Storm, Fall, Christmas, Halloween, Spring), Ultra-Clean 4-Edge Swipe Cockpit, Live GPS Coordinates (DD/DMS/UTM), Breadcrumb Trails & Grok AI Voice Bridge.",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "any",

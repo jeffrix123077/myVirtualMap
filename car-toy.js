@@ -1161,6 +1161,8 @@
         function triggerPlayfulHop() {
             bounceTimer = 0.42;
             flashTimer = 0.65;
+            window.VoltNavSfx?.playHop();
+            window.VoltNavSfx?.playHorn(true);
             if (typeof options.onTapCar === 'function') options.onTapCar();
         }
 
@@ -1191,6 +1193,9 @@
             const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
             if (moved < 8 && (performance.now() - downTs) < 280) {
                 triggerPlayfulHop();
+            } else {
+                const spinSpeed = Math.hypot(velYaw, velPitch);
+                if (spinSpeed > 4.5) window.VoltNavSfx?.playSpinWhoosh(Math.min(1.4, spinSpeed / 9));
             }
         });
 
@@ -1256,6 +1261,9 @@
                     const moved = Math.hypot(lastX - downX, lastY - downY);
                     if (moved < 10 && (performance.now() - downTs) < 280) {
                         triggerPlayfulHop();
+                    } else {
+                        const spinSpeed = Math.hypot(velYaw, velPitch);
+                        if (spinSpeed > 4.5) window.VoltNavSfx?.playSpinWhoosh(Math.min(1.4, spinSpeed / 9));
                     }
                 }
                 dragActive = false;

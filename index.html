@@ -775,6 +775,25 @@
 
                 <div class="setting-row">
                     <div>
+                        <div class="setting-label">Sound Effects &amp; Weather Audio (SFX)</div>
+                        <div class="setting-desc">EV horn, turbo rev, 360° spin whoosh, chimes &amp; seasonal soundscapes</div>
+                    </div>
+                    <label class="switch">
+                        <input id="toggle-sfx" type="checkbox" checked />
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-label">SFX Master Volume</div>
+                        <div class="setting-desc">Adjust volume for toy, cockpit &amp; weather audio (<span id="sfx-volume-val">65%</span>)</div>
+                    </div>
+                    <input id="sfx-volume-slider" type="range" min="0" max="100" step="5" value="65" />
+                </div>
+
+                <div class="setting-row">
+                    <div>
                         <div class="setting-label">Gesture Clean Cockpit (4-Edge Swipes)</div>
                         <div class="setting-desc">Auto-hide Search &amp; side/bottom docks; swipe from Top, Left, Right, or Bottom edges to reveal</div>
                     </div>
@@ -1104,6 +1123,7 @@
                 </div>
             </div>
             <div class="car-toy-top-actions">
+                <button id="btn-toy-sfx" class="toy-hdr-btn active" title="Toggle Sound Effects">🔊</button>
                 <button id="btn-toy-toggle-custom" class="toy-hdr-btn active" title="Show or Hide Customizer">🎨 Customize</button>
                 <button id="btn-toy-open-seasons" class="toy-hdr-btn" title="Change Seasonal Weather FX">❄️ FX</button>
                 <button id="btn-toy-maximize" class="toy-hdr-btn toy-hdr-accent" title="Maximize / Restore 3D Car Toy">⛶ Max</button>
@@ -1114,7 +1134,7 @@
         <div class="car-toy-stage">
             <canvas id="car-toy-canvas" class="car-toy-canvas" aria-label="Interactive 360 degree 3D EV Car Model"></canvas>
 
-            <div class="toy-stage-hint">Drag 360° all axes • Pinch to zoom • Tap car to hop</div>
+            <div class="toy-stage-hint">Drag 360° all axes • Pinch to zoom • Tap car to hop &amp; honk</div>
 
             <div class="toy-zoom-cluster">
                 <button id="btn-toy-zoom-out" class="toy-zoom-btn" aria-label="Zoom out 3D car">−</button>
@@ -1126,6 +1146,7 @@
                 <button id="btn-toy-spin" class="toy-play-btn toy-play-spin">🌀 Spin!</button>
                 <button id="btn-toy-autospin" class="toy-play-btn">🔄 Auto</button>
                 <button id="btn-toy-boost" class="toy-play-btn toy-play-boost">🚀 Rev!</button>
+                <button id="btn-toy-horn" class="toy-play-btn" title="Honk EV Horn &amp; Hop">📣 Horn</button>
                 <button id="btn-toy-drive-sync" class="toy-play-btn active" title="Spin wheels &amp; scroll road whenever you drive">🚗 Drive Sync</button>
                 <button id="btn-toy-reset" class="toy-play-btn">↺ Reset</button>
             </div>
@@ -1263,6 +1284,17 @@
                 </div>
             </div>
 
+            <div class="season-intensity-row">
+                <div>
+                    <div class="season-int-label">🔊 Weather &amp; Holiday Audio</div>
+                    <div class="season-tip">Rain, thunder rumbles, wind, sleigh chimes &amp; spooky breeze</div>
+                </div>
+                <label class="switch">
+                    <input id="toggle-season-audio" type="checkbox" checked />
+                    <span class="slider"></span>
+                </label>
+            </div>
+
             <div class="season-footer-row">
                 <span class="season-tip">Tip: Christmas &amp; Halloween also pair with matching 🎅 Santa &amp; 🎃 Pumpkin roof toppers in 3D Toy!</span>
                 <button id="btn-season-launch-toy" class="pill-btn pill-btn-cyan">🎡 Open 3D Toy</button>
@@ -1275,6 +1307,7 @@
 
     <script src="lib/maplibre-gl.js"></script>
     <script src="car3d.js"></script>
+    <script src="sfx.js"></script>
     <script src="car-toy.js"></script>
     <script src="seasons.js"></script>
     <script src="app.js"></script>

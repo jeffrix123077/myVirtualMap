@@ -396,6 +396,7 @@
                 if (nextLightningMs <= 0) {
                     lightningAlpha = rand(0.55, 0.85);
                     lightningBolt = createLightningBolt();
+                    window.VoltNavSfx?.playThunder();
                     nextLightningMs = rand(3200, 7600) / (INTENSITY_MULT[intensity] || 1);
                 }
                 if (lightningAlpha > 0.01) {

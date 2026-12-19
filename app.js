@@ -303,11 +303,15 @@
         btnBtmShare: document.getElementById('btn-btm-share'),
         btnBtmClear: document.getElementById('btn-btm-clear'),
         toggleGestureHud: document.getElementById('toggle-gesture-hud'),
+        toggleSfx: document.getElementById('toggle-sfx'),
+        sfxVolumeSlider: document.getElementById('sfx-volume-slider'),
+        sfxVolumeVal: document.getElementById('sfx-volume-val'),
         // 3D Car Toy Spinner & Seasonal Modal Elements
         carToyShell: document.getElementById('car-toy-shell'),
         carToyCanvas: document.getElementById('car-toy-canvas'),
         toyLiveDot: document.getElementById('toy-live-dot'),
         toyDrivePill: document.getElementById('toy-drive-pill'),
+        btnToySfx: document.getElementById('btn-toy-sfx'),
         btnToyToggleCustom: document.getElementById('btn-toy-toggle-custom'),
         btnToyOpenSeasons: document.getElementById('btn-toy-open-seasons'),
         btnToyMaximize: document.getElementById('btn-toy-maximize'),
@@ -318,6 +322,7 @@
         btnToySpin: document.getElementById('btn-toy-spin'),
         btnToyAutospin: document.getElementById('btn-toy-autospin'),
         btnToyBoost: document.getElementById('btn-toy-boost'),
+        btnToyHorn: document.getElementById('btn-toy-horn'),
         btnToyDriveSync: document.getElementById('btn-toy-drive-sync'),
         btnToyReset: document.getElementById('btn-toy-reset'),
         toyCustomizer: document.getElementById('toy-customizer'),
@@ -334,6 +339,7 @@
         btnCloseSeasons: document.getElementById('btn-close-seasons'),
         seasonsGrid: document.getElementById('seasons-grid'),
         seasonIntensityToggle: document.getElementById('season-intensity-toggle'),
+        toggleSeasonAudio: document.getElementById('toggle-season-audio'),
         btnSeasonLaunchToy: document.getElementById('btn-season-launch-toy'),
         chipCarToy: document.getElementById('chip-car-toy'),
         chipSeasons: document.getElementById('chip-seasons'),
@@ -1147,6 +1153,7 @@
         syncCarStudioUi();
         state.map?.triggerRepaint();
         if (announce) {
+            window.VoltNavSfx?.playCustomizePop(1.08);
             const label = state.carColor === 'custom'
                 ? `Custom ${state.carCustomHex.toUpperCase()}`
                 : (window.VoltNav3DCar?.PAINT_PRESETS?.[state.carColor]?.name || state.carColor);
@@ -1304,7 +1311,10 @@
 
         renderParkedMarker();
         renderStopsList();
-        if (!silent) showToast(`🅿️ Parked location saved: ${addrName.replace(/^Parked\s*•\s*/i, '')}`);
+        if (!silent) {
+            window.VoltNavSfx?.playSuccessPing();
+            showToast(`🅿️ Parked location saved: ${addrName.replace(/^Parked\s*•\s*/i, '')}`);
+        }
     }
 
     function resetStartToParked() {
@@ -1837,6 +1847,7 @@
             const midCount = Math.max(0, validStops.length - 2);
             const viaMsg = midCount > 0 ? ` with ${midCount} stop${midCount > 1 ? 's' : ''}` : '';
             if (!state.isRerouting) {
+                window.VoltNavSfx?.playNavChime();
                 speak(`Route to ${routeData.destName}${viaMsg} ready. ${formatDistance(routeData.totalDist)}.`);
             }
         }
@@ -2720,6 +2731,7 @@
         clearTimeout(missedBannerHideTimer);
 
         triggerScreenQuakeEffect();
+        window.VoltNavSfx?.playWrongTurnAlarm();
 
         if (el.missedRouteBanner) {
             el.missedRouteTitle.textContent = reasonTitle;
@@ -3550,6 +3562,11 @@
         closeCarToy,
         setSeason: (mode) => applySeasonMode(mode, true),
         openSeasons: openSeasonsModal,
+        setSfxEnabled: (enabled) => {
+            window.VoltNavSfx?.setEnabled(Boolean(enabled));
+            syncSfxUi();
+        },
+        playHorn: () => window.VoltNavSfx?.playHorn(true),
         setHikingMode: (enabled) => setHikingMode(Boolean(enabled)),
         openHikeHub: openHikeModal,
         copyCoordinates: copyCurrentCoordinates,
@@ -3953,42 +3970,66 @@
             openCarToy(false);
         });
         el.btnCloseToy?.addEventListener('click', closeCarToy);
-        el.btnToyMaximize?.addEventListener('click', () => setCarToyMaximized(!state.carToyMaximized));
+        el.btnToySfx?.addEventListener('click', () => {
+            const sfx = window.VoltNavSfx;
+            if (!sfx) return;
+            const next = !sfx.isEnabled();
+            sfx.setEnabled(next);
+            syncSfxUi();
+            if (next) sfx.playUiTap();
+            showToast(next ? '🔊 Sound Effects ON' : '🔇 Sound Effects Muted');
+        });
+        el.btnToyMaximize?.addEventListener('click', () => {
+            window.VoltNavSfx?.playUiTap();
+            setCarToyMaximized(!state.carToyMaximized);
+        });
         el.btnToyToggleCustom?.addEventListener('click', () => {
             if (!el.toyCustomizer) return;
             const hidden = el.toyCustomizer.classList.toggle('hidden');
             el.btnToyToggleCustom.classList.toggle('active', !hidden);
+            window.VoltNavSfx?.playDrawerSlide(!hidden);
         });
         el.btnToyOpenSeasons?.addEventListener('click', openSeasonsModal);
         el.btnToyZoomOut?.addEventListener('click', () => {
             const cur = state.carToy?.getConfig().zoom || 1;
             state.carToy?.setZoom(cur - 0.25);
+            window.VoltNavSfx?.playCustomizePop(0.88);
         });
         el.btnToyZoomIn?.addEventListener('click', () => {
             const cur = state.carToy?.getConfig().zoom || 1;
             state.carToy?.setZoom(cur + 0.25);
+            window.VoltNavSfx?.playCustomizePop(1.18);
         });
         el.btnToySpin?.addEventListener('click', () => {
             state.carToy?.spinImpulse(12.5, 2.6);
+            window.VoltNavSfx?.playSpinWhoosh(1.25);
         });
         el.btnToyAutospin?.addEventListener('click', () => {
             const next = !(state.carToy?.getConfig().autoSpin);
             state.carToy?.setAutoSpin(next);
             el.btnToyAutospin?.classList.toggle('active', next);
+            window.VoltNavSfx?.playCustomizePop(next ? 1.15 : 0.85);
         });
         el.btnToyBoost?.addEventListener('click', () => {
             state.carToy?.turboBoost();
+            window.VoltNavSfx?.playTurboRev();
             showToast('🚀 EV Turbo Rev — Full Acceleration!');
+        });
+        el.btnToyHorn?.addEventListener('click', () => {
+            if (state.carToy) state.carToy.hop();
+            else window.VoltNavSfx?.playHorn(true);
         });
         el.btnToyDriveSync?.addEventListener('click', () => {
             const next = !(state.carToy?.getConfig().driveSync);
             state.carToy?.setDriveSync(next);
             el.btnToyDriveSync?.classList.toggle('active', next);
+            window.VoltNavSfx?.playCustomizePop(next ? 1.12 : 0.9);
             showToast(next ? '🚗 Live Drive Sync ON — Toy moves when you drive' : '🚗 Live Drive Sync OFF');
         });
         el.btnToyReset?.addEventListener('click', () => {
             state.carToy?.resetView();
             el.btnToyAutospin?.classList.remove('active');
+            window.VoltNavSfx?.playUiTap();
         });
 
         // 3D Toy Customizer Swatches & Mods
@@ -4001,24 +4042,28 @@
         el.toyRimGroup?.querySelectorAll('.toy-opt-chip[data-rim]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 state.carToy?.setRimStyle(btn.dataset.rim);
+                window.VoltNavSfx?.playCustomizePop(1.04);
                 syncCarToyUi();
             });
         });
         el.toyUnderglowGroup?.querySelectorAll('.toy-opt-chip[data-glow]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 state.carToy?.setUnderglow(btn.dataset.glow);
+                window.VoltNavSfx?.playCustomizePop(1.18);
                 syncCarToyUi();
             });
         });
         el.toyTopperGroup?.querySelectorAll('.toy-opt-chip[data-topper]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 state.carToy?.setTopper(btn.dataset.topper);
+                window.VoltNavSfx?.playCustomizePop(1.26);
                 syncCarToyUi();
             });
         });
         el.btnToyWing?.addEventListener('click', () => {
             const cur = Boolean(state.carToy?.getConfig().gtWing);
             state.carToy?.setGtWing(!cur);
+            window.VoltNavSfx?.playCustomizePop(!cur ? 1.15 : 0.9);
             syncCarToyUi();
         });
         el.btnToyTint?.addEventListener('click', () => {
@@ -4026,6 +4071,7 @@
             const cur = state.carToy?.getConfig().tint || 'smoked';
             const next = order[(order.indexOf(cur) + 1) % order.length];
             state.carToy?.setTint(next);
+            window.VoltNavSfx?.playCustomizePop(1.0);
             syncCarToyUi();
         });
         el.btnToyLights?.addEventListener('click', () => {
@@ -4033,7 +4079,35 @@
             const cur = state.carToy?.getConfig().lightsMode || 'auto';
             const next = order[(order.indexOf(cur) + 1) % order.length];
             state.carToy?.setLightsMode(next);
+            window.VoltNavSfx?.playCustomizePop(1.12);
             syncCarToyUi();
+        });
+
+        // Sound Effects & Weather Audio Settings Controls
+        el.toggleSfx?.addEventListener('change', () => {
+            const on = Boolean(el.toggleSfx.checked);
+            window.VoltNavSfx?.setEnabled(on);
+            syncSfxUi();
+            if (on) window.VoltNavSfx?.playNavChime();
+            showToast(on ? '🔊 Sound Effects Enabled' : '🔇 Sound Effects Muted');
+        });
+        el.sfxVolumeSlider?.addEventListener('input', () => {
+            const pct = Number(el.sfxVolumeSlider.value);
+            window.VoltNavSfx?.setVolume(pct / 100);
+            if (el.sfxVolumeVal) el.sfxVolumeVal.textContent = `${pct}%`;
+        });
+        el.sfxVolumeSlider?.addEventListener('change', () => {
+            window.VoltNavSfx?.playCustomizePop(1.05);
+        });
+        el.toggleSeasonAudio?.addEventListener('change', () => {
+            const on = Boolean(el.toggleSeasonAudio.checked);
+            window.VoltNavSfx?.setAmbienceEnabled(on);
+            syncSfxUi();
+            if (on) {
+                window.VoltNavSfx?.playUiTap();
+                if (state.seasonFx) window.VoltNavSfx?.setSeasonAmbience(state.seasonFx.getMode());
+            }
+            showToast(on ? '🔊 Weather & Holiday Audio ON' : '🔇 Weather & Holiday Audio Muted');
         });
 
         // Seasons & Weather FX Picker Controls
@@ -4049,6 +4123,7 @@
         el.seasonIntensityToggle?.querySelectorAll('.seg-btn[data-intensity]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 state.seasonFx?.setIntensity(btn.dataset.intensity);
+                window.VoltNavSfx?.playCustomizePop(1.06);
                 syncSeasonsUi();
             });
         });
@@ -4095,6 +4170,7 @@
         el.toggleTextOnlyMode.checked = state.textOnlyMode;
         if (el.toggleGestureHud) el.toggleGestureHud.checked = state.gestureHud;
         if (el.toggleAutoTheme) el.toggleAutoTheme.checked = state.autoTheme;
+        syncSfxUi();
         el.settingsModal.classList.remove('hidden');
         if (focusGoogleKey) setTimeout(() => el.googleApiKeyInput.focus(), 100);
     }
@@ -4834,6 +4910,7 @@
         try {
             if (navigator.clipboard?.writeText) {
                 await navigator.clipboard.writeText(text);
+                window.VoltNavSfx?.playSuccessPing();
                 showToast(`📋 Copied: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
                 return;
             }
@@ -4846,6 +4923,7 @@
         ta.select();
         try { document.execCommand('copy'); } catch (_) {}
         document.body.removeChild(ta);
+        window.VoltNavSfx?.playSuccessPing();
         showToast(`📋 Copied: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
     }
 
@@ -4998,6 +5076,7 @@
         saveJsonStorage('mtvm_hike_waypoints', state.hikeWaypoints);
         renderHikeMarkers();
         renderHikeWaypointsList();
+        window.VoltNavSfx?.playSuccessPing();
         showToast(`Pinned ${label} (${wp.lat.toFixed(5)}, ${wp.lng.toFixed(5)})`);
     }
 
@@ -5161,8 +5240,10 @@
     function setEdgeDrawer(edge, open) {
         if (!['top', 'left', 'right', 'bottom'].includes(edge)) return;
         const next = Boolean(open);
+        const changed = state.drawers[edge] !== next;
         state.drawers[edge] = next;
         document.body.classList.toggle(`drawer-${edge}-open`, next);
+        if (changed) window.VoltNavSfx?.playDrawerSlide(next);
 
         if (next) {
             hideGestureHint();
@@ -5383,11 +5464,29 @@
     /* ========================================================================
      * 15. 3D CAR TOY SPINNER & SEASONAL / WEATHER FX INTEGRATION (v1.6.0)
      * ======================================================================== */
+    function syncSfxUi() {
+        const sfx = window.VoltNavSfx;
+        if (!sfx) return;
+        const on = sfx.isEnabled();
+        const amb = sfx.isAmbienceEnabled();
+        const pct = Math.round(sfx.getVolume() * 100);
+        if (el.btnToySfx) {
+            el.btnToySfx.textContent = on ? '🔊' : '🔇';
+            el.btnToySfx.classList.toggle('active', on);
+        }
+        if (el.toggleSfx) el.toggleSfx.checked = on;
+        if (el.toggleSeasonAudio) el.toggleSeasonAudio.checked = amb;
+        if (el.sfxVolumeSlider) el.sfxVolumeSlider.value = String(pct);
+        if (el.sfxVolumeVal) el.sfxVolumeVal.textContent = `${pct}%`;
+    }
+
     function initCarToyAndSeasons() {
         if (el.seasonFxCanvas && window.VoltNavSeasons) {
             state.seasonFx = window.VoltNavSeasons.create(el.seasonFxCanvas);
             syncSeasonsUi();
+            window.VoltNavSfx?.setSeasonAmbience(state.seasonFx.getMode());
         }
+        syncSfxUi();
         if (el.carToyCanvas && window.VoltNavCarToy) {
             let lastTelemetryUpdate = 0;
             state.carToy = window.VoltNavCarToy.create(
@@ -5469,6 +5568,8 @@
         state.carToy?.setPaint(state.carColor, state.carCustomHex);
         syncCarStudioUi();
         syncCarToyUi();
+        syncSfxUi();
+        window.VoltNavSfx?.playNavChime();
         state.carToy?.start();
     }
 
@@ -5512,6 +5613,7 @@
         if (!state.seasonFx) return;
         const applied = state.seasonFx.setMode(mode);
         syncSeasonsUi();
+        window.VoltNavSfx?.setSeasonAmbience(applied);
 
         // Fun seasonal tie-in: pair Christmas/Halloween with matching 3D Toy roof toppers automatically!
         if (state.carToy) {
@@ -5529,6 +5631,7 @@
         }
 
         if (announce) {
+            window.VoltNavSfx?.playCustomizePop(applied === 'off' ? 0.85 : 1.15);
             const info = state.seasonFx.MODES[applied];
             showToast(applied === 'off' ? '☀️ Seasonal Effects Cleared' : `${info.icon} ${info.label} Mode Active`);
         }
@@ -5537,6 +5640,7 @@
     function openSeasonsModal() {
         closePopovers();
         syncSeasonsUi();
+        syncSfxUi();
         el.seasonsModal?.classList.remove('hidden');
     }
 
