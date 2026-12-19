@@ -1,7 +1,7 @@
 {
   "name": "VoltNav 3D",
   "short_name": "VoltNav 3D",
-  "description": "AI-Powered 3D EV & Outdoor Hiking Navigation Map with Ultra-Clean 4-Edge Swipe Cockpit, Auto-Hiding Search Bar, Live GPS Coordinates (DD/DMS/UTM), Breadcrumb Trail Recorder, Trailhead Backtrack, SOS Share, WebGL 3D Chase-Cam EV with Pinch-to-Scale, Extended View, All Clear Mode, Auto-Scrolling Text HUD & Grok AI Voice Bridge.",
+  "description": "AI-Powered 3D EV & Outdoor Hiking Navigation Map with 360° Interactive 3D Car Toy Spinner (Live Drive Sync, Pinch Zoom, Custom Rims/Underglow/Wing/Toppers), Seasonal & Weather FX (Snow, Rain, Storm, Fall, Christmas, Halloween, Spring), Ultra-Clean 4-Edge Swipe Cockpit, Live GPS Coordinates (DD/DMS/UTM), Breadcrumb Trails & Grok AI Voice Bridge.",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "any",

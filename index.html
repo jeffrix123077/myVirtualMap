@@ -19,6 +19,9 @@
     <!-- Google Earth Photorealistic 3D Container -->
     <div id="google3d-container" class="map-stage hidden" aria-label="Google Earth Photorealistic 3D Map"></div>
 
+    <!-- Full-Screen Seasonal & Weather Particle Overlay (Snow, Rain, Storm, Fall, Christmas, Halloween, Spring) -->
+    <canvas id="season-fx-canvas" class="season-fx-canvas hidden" aria-hidden="true"></canvas>
+
     <!-- Subtle top/bottom atmospheric vignette -->
     <div class="hud-vignette" aria-hidden="true"></div>
 
@@ -99,6 +102,8 @@
 
             <!-- Quick Power-Nav Chips -->
             <div id="quick-chips" class="quick-chips">
+                <button id="chip-car-toy" class="poi-chip poi-chip-toy" title="3D Car Toy Spinner — 360° All-Axis Orbit, Pinch Zoom, Customize &amp; Live Drive">🎡 3D Car Toy</button>
+                <button id="chip-seasons" class="poi-chip poi-chip-season" title="Seasonal &amp; Weather Effects — Snow, Rain, Storm, Fall, Christmas, Halloween &amp; Spring">❄️ Seasons FX</button>
                 <button id="chip-hike-mode" class="poi-chip poi-chip-hike" title="Hiking Mode: Live GPS Coordinates, Breadcrumbs, Waypoints &amp; Trailhead Return">🥾 Hike &amp; Coords</button>
                 <button id="chip-all-clear" class="poi-chip poi-chip-clear" title="All Clear Clean Mode (Nav-Only / Full Map)">✨ All Clear</button>
                 <button id="chip-extend-view" class="poi-chip poi-chip-cyan" title="Extend Full-Bleed Panoramic View">⛶ Extend View</button>
@@ -228,6 +233,16 @@
             </svg>
             <span>Quake</span>
         </button>
+
+        <button id="btn-seasons" class="dock-btn dock-btn-season" title="Seasonal &amp; Weather Effects (Snow, Rain, Storm, Fall, Christmas, Halloween)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="2" x2="12" y2="22" />
+                <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+                <line x1="2" y1="12" x2="22" y2="12" />
+                <line x1="4.93" y1="19.07" x2="19.07" y2="4.93" />
+            </svg>
+            <span id="season-dock-label">Season</span>
+        </button>
     </nav>
 
     <!-- RIGHT SWIPE-OUT DOCK: MAP, 3D CAR, VIEW & AUDIO CONTROLS -->
@@ -267,6 +282,15 @@
                 <circle cx="17" cy="18.5" r="1.5" />
             </svg>
             <span>Car</span>
+        </button>
+
+        <button id="btn-car-toy" class="dock-btn dock-btn-toy" title="3D Car Toy Spinner — 360° Orbit, Pinch Zoom, Customize &amp; Live Drive">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <ellipse cx="12" cy="12" rx="9" ry="3.8" />
+                <ellipse cx="12" cy="12" rx="3.8" ry="9" />
+            </svg>
+            <span>3D Toy</span>
         </button>
 
         <button id="btn-layers" class="dock-btn" title="Map Style &amp; Google Earth 3D">
@@ -333,7 +357,10 @@
     <div id="car-studio-popover" class="glass-card car-studio-popover hidden" role="dialog" aria-label="Customize 3D Car Scale and Color">
         <div class="car-studio-header">
             <div class="popover-title" style="margin:0;">3D EV Studio</div>
-            <button id="btn-car-reset" class="car-reset-btn" title="Reset 3D car size & paint">Reset</button>
+            <div style="display:flex;gap:6px;align-items:center;">
+                <button id="btn-studio-open-toy" class="car-pinch-chip" title="Launch 360° Interactive 3D Car Toy Spinner">🎡 360° Toy</button>
+                <button id="btn-car-reset" class="car-reset-btn" title="Reset 3D car size &amp; paint">Reset</button>
+            </div>
         </div>
 
         <div class="car-pinch-banner">
@@ -469,6 +496,8 @@
             <!-- Bottom Quick-Action Command Strip -->
             <div class="glass-card bottom-quick-strip" role="toolbar" aria-label="Quick Bottom Actions">
                 <button id="btn-btm-demo" class="btm-quick-btn">▶️ Demo</button>
+                <button id="btn-btm-toy" class="btm-quick-btn btm-quick-toy">🎡 3D Toy</button>
+                <button id="btn-btm-seasons" class="btm-quick-btn">❄️ Seasons</button>
                 <button id="btn-btm-park" class="btm-quick-btn">🅿️ Park Here</button>
                 <button id="btn-btm-coords" class="btm-quick-btn">📍 Copy GPS</button>
                 <button id="btn-btm-share" class="btm-quick-btn">🆘 SOS Share</button>
@@ -1064,11 +1093,190 @@
         </div>
     </section>
 
+    <!-- STANDALONE 3D CAR TOY & 360° ALL-AXIS SPINNER (FLOATING OR MAXIMIZED FULL-SCREEN) -->
+    <section id="car-toy-shell" class="car-toy-shell hidden" role="dialog" aria-label="3D EV Car Toy Spinner">
+        <div class="car-toy-topbar">
+            <div class="car-toy-title-wrap">
+                <span class="toy-live-dot" id="toy-live-dot"></span>
+                <div>
+                    <div class="car-toy-title">3D EV Toy Spinner</div>
+                    <div id="toy-drive-pill" class="toy-drive-pill">0 MPH • P • Live Sync</div>
+                </div>
+            </div>
+            <div class="car-toy-top-actions">
+                <button id="btn-toy-toggle-custom" class="toy-hdr-btn active" title="Show or Hide Customizer">🎨 Customize</button>
+                <button id="btn-toy-open-seasons" class="toy-hdr-btn" title="Change Seasonal Weather FX">❄️ FX</button>
+                <button id="btn-toy-maximize" class="toy-hdr-btn toy-hdr-accent" title="Maximize / Restore 3D Car Toy">⛶ Max</button>
+                <button id="btn-close-toy" class="icon-mini" aria-label="Close 3D Car Toy">✕</button>
+            </div>
+        </div>
+
+        <div class="car-toy-stage">
+            <canvas id="car-toy-canvas" class="car-toy-canvas" aria-label="Interactive 360 degree 3D EV Car Model"></canvas>
+
+            <div class="toy-stage-hint">Drag 360° all axes • Pinch to zoom • Tap car to hop</div>
+
+            <div class="toy-zoom-cluster">
+                <button id="btn-toy-zoom-out" class="toy-zoom-btn" aria-label="Zoom out 3D car">−</button>
+                <span id="toy-zoom-badge" class="toy-zoom-badge">1.00×</span>
+                <button id="btn-toy-zoom-in" class="toy-zoom-btn" aria-label="Zoom in 3D car">+</button>
+            </div>
+
+            <div class="toy-play-bar" role="toolbar" aria-label="3D Toy Spinner Controls">
+                <button id="btn-toy-spin" class="toy-play-btn toy-play-spin">🌀 Spin!</button>
+                <button id="btn-toy-autospin" class="toy-play-btn">🔄 Auto</button>
+                <button id="btn-toy-boost" class="toy-play-btn toy-play-boost">🚀 Rev!</button>
+                <button id="btn-toy-drive-sync" class="toy-play-btn active" title="Spin wheels &amp; scroll road whenever you drive">🚗 Drive Sync</button>
+                <button id="btn-toy-reset" class="toy-play-btn">↺ Reset</button>
+            </div>
+        </div>
+
+        <!-- Collapsible 3D Car Customizer Drawer -->
+        <div id="toy-customizer" class="toy-customizer">
+            <div class="toy-cust-row">
+                <span class="toy-cust-label">Paint</span>
+                <div class="toy-swatches" id="toy-paint-swatches">
+                    <button class="paint-swatch active" data-color="pearl-white" title="Pearl White" style="background:linear-gradient(135deg,#ffffff,#cbd5e1);"></button>
+                    <button class="paint-swatch" data-color="quicksilver" title="Quicksilver" style="background:linear-gradient(135deg,#e2e8f0,#64748b);"></button>
+                    <button class="paint-swatch" data-color="midnight-silver" title="Midnight Silver" style="background:linear-gradient(135deg,#94a3b8,#334155);"></button>
+                    <button class="paint-swatch" data-color="deep-blue" title="Deep Blue" style="background:linear-gradient(135deg,#3b82f6,#1e3a8a);"></button>
+                    <button class="paint-swatch" data-color="ultra-red" title="Ultra Red" style="background:linear-gradient(135deg,#ef4444,#991b1b);"></button>
+                    <button class="paint-swatch" data-color="stealth-black" title="Stealth Black" style="background:linear-gradient(135deg,#334155,#020617);"></button>
+                    <button class="paint-swatch" data-color="cyber-cyan" title="Cyber Cyan" style="background:linear-gradient(135deg,#38bdf8,#0284c7);"></button>
+                    <button class="paint-swatch" data-color="emerald-volt" title="Emerald Volt" style="background:linear-gradient(135deg,#34d399,#047857);"></button>
+                    <label class="paint-swatch paint-swatch-custom" id="toy-custom-swatch" title="Pick Any Custom Color">
+                        <input id="toy-custom-color" type="color" value="#38bdf8" aria-label="Custom 3D Toy Paint Color" />
+                        <span>+</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="toy-cust-row">
+                <span class="toy-cust-label">Rims</span>
+                <div class="toy-chip-group" id="toy-rim-group">
+                    <button class="toy-opt-chip active" data-rim="silver">Silver</button>
+                    <button class="toy-opt-chip" data-rim="stealth">Stealth</button>
+                    <button class="toy-opt-chip" data-rim="gold">Gold</button>
+                    <button class="toy-opt-chip" data-rim="cyan">Cyan</button>
+                    <button class="toy-opt-chip" data-rim="crimson">Crimson</button>
+                </div>
+            </div>
+
+            <div class="toy-cust-row">
+                <span class="toy-cust-label">Glow</span>
+                <div class="toy-chip-group" id="toy-underglow-group">
+                    <button class="toy-opt-chip" data-glow="none">Off</button>
+                    <button class="toy-opt-chip active" data-glow="cyan">Cyan</button>
+                    <button class="toy-opt-chip" data-glow="purple">Purple</button>
+                    <button class="toy-opt-chip" data-glow="emerald">Volt</button>
+                    <button class="toy-opt-chip" data-glow="amber">Amber</button>
+                    <button class="toy-opt-chip" data-glow="red">Red</button>
+                    <button class="toy-opt-chip" data-glow="rainbow">🌈 RGB</button>
+                </div>
+            </div>
+
+            <div class="toy-cust-row">
+                <span class="toy-cust-label">Topper</span>
+                <div class="toy-chip-group" id="toy-topper-group">
+                    <button class="toy-opt-chip active" data-topper="none">None</button>
+                    <button class="toy-opt-chip" data-topper="santa">🎅 Santa</button>
+                    <button class="toy-opt-chip" data-topper="pumpkin">🎃 Pumpkin</button>
+                    <button class="toy-opt-chip" data-topper="crown">👑 Crown</button>
+                    <button class="toy-opt-chip" data-topper="lightbar">🚨 Lightbar</button>
+                </div>
+            </div>
+
+            <div class="toy-cust-row">
+                <span class="toy-cust-label">Mods</span>
+                <div class="toy-chip-group">
+                    <button id="btn-toy-wing" class="toy-opt-chip">🏁 GT Wing</button>
+                    <button id="btn-toy-tint" class="toy-opt-chip">🪟 Tint: Smoked</button>
+                    <button id="btn-toy-lights" class="toy-opt-chip">💡 Lights: Auto</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SEASONAL & WEATHER VISUAL EFFECTS PICKER MODAL -->
+    <section id="seasons-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Seasonal and Weather Effects">
+        <div class="glass-card planner-card seasons-card">
+            <div class="drawer-header">
+                <div class="planner-title-group">
+                    <span class="volt-badge-dot season-dot"></span>
+                    <div>
+                        <h3>Seasons &amp; Weather FX</h3>
+                        <p class="planner-subtitle">Live falling animations across your 3D Map &amp; 3D Car Toy</p>
+                    </div>
+                </div>
+                <button id="btn-close-seasons" class="icon-mini" aria-label="Close Seasons FX">✕</button>
+            </div>
+
+            <div id="seasons-grid" class="seasons-grid">
+                <button class="season-tile active" data-season="off">
+                    <span class="season-ico">☀️</span>
+                    <strong>Clear / Off</strong>
+                    <small>Clean view</small>
+                </button>
+                <button class="season-tile" data-season="snow">
+                    <span class="season-ico">❄️</span>
+                    <strong>Falling Snow</strong>
+                    <small>Winter drift</small>
+                </button>
+                <button class="season-tile" data-season="rain">
+                    <span class="season-ico">🌧️</span>
+                    <strong>Rainy</strong>
+                    <small>Glossy drops</small>
+                </button>
+                <button class="season-tile" data-season="storm">
+                    <span class="season-ico">⛈️</span>
+                    <strong>Storm</strong>
+                    <small>Rain &amp; lightning</small>
+                </button>
+                <button class="season-tile" data-season="fall">
+                    <span class="season-ico">🍂</span>
+                    <strong>Fall</strong>
+                    <small>Autumn leaves</small>
+                </button>
+                <button class="season-tile" data-season="christmas">
+                    <span class="season-ico">🎄</span>
+                    <strong>Christmas</strong>
+                    <small>Snow &amp; fairy lights</small>
+                </button>
+                <button class="season-tile" data-season="halloween">
+                    <span class="season-ico">🎃</span>
+                    <strong>Halloween</strong>
+                    <small>Bats, mist &amp; embers</small>
+                </button>
+                <button class="season-tile" data-season="spring">
+                    <span class="season-ico">🌸</span>
+                    <strong>Spring</strong>
+                    <small>Cherry blossoms</small>
+                </button>
+            </div>
+
+            <div class="season-intensity-row">
+                <span class="season-int-label">Effect Density</span>
+                <div class="segmented" id="season-intensity-toggle">
+                    <button class="seg-btn" data-intensity="light">Light</button>
+                    <button class="seg-btn active" data-intensity="medium">Medium</button>
+                    <button class="seg-btn" data-intensity="heavy">Heavy</button>
+                </div>
+            </div>
+
+            <div class="season-footer-row">
+                <span class="season-tip">Tip: Christmas &amp; Halloween also pair with matching 🎅 Santa &amp; 🎃 Pumpkin roof toppers in 3D Toy!</span>
+                <button id="btn-season-launch-toy" class="pill-btn pill-btn-cyan">🎡 Open 3D Toy</button>
+            </div>
+        </div>
+    </section>
+
     <!-- TOAST NOTIFICATION -->
     <div id="toast" class="toast hidden" role="status"></div>
 
     <script src="lib/maplibre-gl.js"></script>
     <script src="car3d.js"></script>
+    <script src="car-toy.js"></script>
+    <script src="seasons.js"></script>
     <script src="app.js"></script>
 </body>
 </html>
