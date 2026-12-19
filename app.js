@@ -147,6 +147,15 @@
             gpsAccuracy: null,
             altitudeMeters: null
         },
+        // Hiking & Outdoor GPS Coordinates State
+        hikingMode: localStorage.getItem('mtvm_hiking_mode') === 'true',
+        coordFormat: localStorage.getItem('mtvm_coord_format') || 'dd', // 'dd' | 'dms' | 'utm' | 'raw'
+        hikeTrailhead: loadJsonStorage('mtvm_hike_trailhead', null),
+        hikeBreadcrumbs: loadJsonStorage('mtvm_hike_breadcrumbs', []),
+        hikeWaypoints: loadJsonStorage('mtvm_hike_waypoints', []),
+        hikerMarker: null,
+        trailheadMarker: null,
+        waypointMarkers: [],
         car3dLayer: null,
         carRollDeg: 0,
         carAccelPitchDeg: 0,
@@ -229,7 +238,18 @@
         evMarkers: [],
         google3dMap: null,
         google3dPolyline: null,
-        googleScriptLoaded: false
+        googleScriptLoaded: false,
+
+        // 4-Edge Swipe Clean Cockpit & Auto-Hiding Search Field (v1.5.0)
+        gestureHud: localStorage.getItem('mtvm_gesture_hud') !== 'false',
+        drawers: {
+            top: false,
+            left: false,
+            right: false,
+            bottom: false
+        },
+        lastEdgeSwipeTs: 0,
+        gestureHintTimer: null
     };
 
     // DOM References
@@ -251,11 +271,30 @@
         navInstruction: document.getElementById('nav-instruction'),
         navLaneStrip: document.getElementById('nav-lane-strip'),
         navNextStep: document.getElementById('nav-next-step'),
+        searchShell: document.getElementById('search-shell'),
+        hudDockLeft: document.getElementById('hud-dock-left'),
+        hudDockRight: document.getElementById('hud-dock-right'),
+        bottomSwipeTray: document.getElementById('bottom-swipe-tray'),
+        edgeHandleTop: document.getElementById('edge-handle-top'),
+        edgeHandleLeft: document.getElementById('edge-handle-left'),
+        edgeHandleRight: document.getElementById('edge-handle-right'),
+        edgeHandleBottom: document.getElementById('edge-handle-bottom'),
+        btnCloseTopDrawer: document.getElementById('btn-close-top-drawer'),
+        btnCloseBottomDrawer: document.getElementById('btn-close-bottom-drawer'),
+        gestureHintPill: document.getElementById('gesture-hint-pill'),
+        btnWrongTurnDock: document.getElementById('btn-wrong-turn-dock'),
+        btnBtmDemo: document.getElementById('btn-btm-demo'),
+        btnBtmPark: document.getElementById('btn-btm-park'),
+        btnBtmCoords: document.getElementById('btn-btm-coords'),
+        btnBtmShare: document.getElementById('btn-btm-share'),
+        btnBtmClear: document.getElementById('btn-btm-clear'),
+        toggleGestureHud: document.getElementById('toggle-gesture-hud'),
         searchInput: document.getElementById('search-input'),
         searchClear: document.getElementById('search-clear'),
         searchResults: document.getElementById('search-results'),
         btnVoiceCmd: document.getElementById('btn-voice-cmd'),
         btnOpenPlannerTop: document.getElementById('btn-open-planner-top'),
+        chipHikeMode: document.getElementById('chip-hike-mode'),
         chipAllClear: document.getElementById('chip-all-clear'),
         chipExtendView: document.getElementById('chip-extend-view'),
         chipSafetyHub: document.getElementById('chip-safety-hub'),
@@ -263,6 +302,15 @@
         chipWrongTurn: document.getElementById('chip-wrong-turn'),
         chipPlannerQuick: document.getElementById('chip-planner-quick'),
         chipHistoryQuick: document.getElementById('chip-history-quick'),
+        coordsHudPill: document.getElementById('coords-hud-pill'),
+        btnCoordsFormat: document.getElementById('btn-coords-format'),
+        coordsGpsDot: document.getElementById('coords-gps-dot'),
+        coordsHudText: document.getElementById('coords-hud-text'),
+        coordsHudFormatTag: document.getElementById('coords-hud-format-tag'),
+        coordsHudElev: document.getElementById('coords-hud-elev'),
+        coordsHudTrailhead: document.getElementById('coords-hud-trailhead'),
+        btnCoordsCopy: document.getElementById('btn-coords-copy'),
+        btnCoordsShare: document.getElementById('btn-coords-share'),
         btnDemoQuick: document.getElementById('btn-demo-quick'),
         demoQuickLabel: document.getElementById('demo-quick-label'),
         parkedPillText: document.getElementById('parked-pill-text'),
@@ -272,6 +320,7 @@
         btnAllClear: document.getElementById('btn-all-clear'),
         btnExtendView: document.getElementById('btn-extend-view'),
         extendViewLabel: document.getElementById('extend-view-label'),
+        btnHikeMode: document.getElementById('btn-hike-mode'),
         btnSafetyHub: document.getElementById('btn-safety-hub'),
         allClearBar: document.getElementById('all-clear-bar'),
         btnAllClearCycle: document.getElementById('btn-all-clear-cycle'),
@@ -433,6 +482,27 @@
         tcGpsAcc: document.getElementById('tc-gps-acc'),
         tcAltitude: document.getElementById('tc-altitude'),
         wakelockStatus: document.getElementById('wakelock-status'),
+        // Hiker & Trail GPS Hub Modal
+        hikeModal: document.getElementById('hike-modal'),
+        btnCloseHike: document.getElementById('btn-close-hike'),
+        toggleHikeMode: document.getElementById('toggle-hike-mode'),
+        hikeGpsStatus: document.getElementById('hike-gps-status'),
+        hikeCoordDd: document.getElementById('hike-coord-dd'),
+        hikeCoordDms: document.getElementById('hike-coord-dms'),
+        hikeCoordUtm: document.getElementById('hike-coord-utm'),
+        hikeElevation: document.getElementById('hike-elevation'),
+        hikeHeading: document.getElementById('hike-heading'),
+        hikeAccuracy: document.getElementById('hike-accuracy'),
+        hikeCrumbDist: document.getElementById('hike-crumb-dist'),
+        btnHikeCopy: document.getElementById('btn-hike-copy'),
+        btnHikeSosShare: document.getElementById('btn-hike-sos-share'),
+        hikeTrailheadStatus: document.getElementById('hike-trailhead-status'),
+        btnSetTrailhead: document.getElementById('btn-set-trailhead'),
+        btnBacktrackTrailhead: document.getElementById('btn-backtrack-trailhead'),
+        btnDropWaypoint: document.getElementById('btn-drop-waypoint'),
+        btnClearBreadcrumbs: document.getElementById('btn-clear-breadcrumbs'),
+        btnClearWaypoints: document.getElementById('btn-clear-waypoints'),
+        hikeWaypointsList: document.getElementById('hike-waypoints-list'),
         // Startup Safety Disclaimer Modal
         safetyDisclaimerModal: document.getElementById('safety-disclaimer-modal'),
         disclaimerCheckbox: document.getElementById('disclaimer-checkbox'),
@@ -787,9 +857,14 @@
         state.map.on('load', () => {
             state.mapReady = true;
             ensureRouteLayers();
+            ensureHikeBreadcrumbLayer();
             ensureCarMarker();
+            ensureHikerMarker();
             ensure3DCarLayer();
             renderParkedMarker();
+            renderHikeBreadcrumb();
+            renderHikeMarkers();
+            syncHikerVehicleVisualMode();
             attachLivePlanetTilesIfOnline();
             updateVehicleVisuals();
 
@@ -801,7 +876,10 @@
 
         state.map.on('style.load', () => {
             ensureRouteLayers();
+            ensureHikeBreadcrumbLayer();
             ensure3DCarLayer();
+            renderHikeBreadcrumb();
+            syncHikerVehicleVisualMode();
             if (state.route) renderRouteOnMap();
             attachLivePlanetTilesIfOnline();
         });
@@ -811,9 +889,18 @@
                 state.cameraLocked = false;
                 el.btnRecenter.classList.remove('active');
             }
+            if (state.gestureHud) {
+                closeAllEdgeDrawers();
+            }
         });
 
         state.map.on('click', (e) => {
+            // If any edge swipe drawer is open, tapping the map cleanly tucks it away first
+            if (state.gestureHud && hasAnyOpenEdgeDrawer()) {
+                closeAllEdgeDrawers();
+                closePopovers();
+                return;
+            }
             // Tapping directly on the 3D EV car opens the 3D EV Studio (Scale & Paint)!
             if (state.map && state.styleId !== 'google-earth') {
                 const carPt = state.map.project([state.pos.lng, state.pos.lat]);
@@ -913,7 +1000,7 @@
     // Attach True 3D Procedural WebGL EV Sedan (Unreal Chase-Cam Visualization!)
     function ensure3DCarLayer() {
         const m = state.map;
-        if (!m || !window.VoltNav3DCar) return;
+        if (!m || !window.VoltNav3DCar || state.hikingMode) return;
         try {
             if (!m.getLayer('voltnav-3d-ev-car')) {
                 state.car3dLayer = window.VoltNav3DCar.createLayer(() => ({
@@ -1605,7 +1692,9 @@
         const coordStr = validStops.map((s) => `${s.lng},${s.lat}`).join(';');
 
         try {
-            const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&steps=true`;
+            const url = state.hikingMode
+                ? `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${coordStr}?overview=full&geometries=geojson&steps=true`
+                : `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&steps=true`;
             const res = await fetch(url);
             if (res.ok) {
                 const json = await res.json();
@@ -1677,6 +1766,7 @@
 
         el.placeCard.classList.add('hidden');
         el.plannerDrawer.classList.add('hidden');
+        autoHideSearchOnUse();
         renderRouteOnMap();
         renderStepsDrawer();
         updateNavHud(0);
@@ -1884,6 +1974,7 @@
         }
         setGear('P');
         syncTextOnlyHud({ hasRoute: false });
+        updateBottomEdgeHandleLabel();
         showToast('Navigation ended');
     }
 
@@ -2007,6 +2098,7 @@
         el.tripBattery.textContent = `⚡ ${state.startingBatteryPct}% → ${arrivalPct}%`;
         el.tripBattery.style.color = arrivalPct < 15 ? '#ff4d6d' : (arrivalPct < 30 ? '#ffb800' : '#4ade80');
         el.tripProgressFill.style.width = `${progressPct.toFixed(1)}%`;
+        updateBottomEdgeHandleLabel(el.tripEta.textContent, el.tripDistance.textContent);
 
         // Low-Battery Auto-Charger Guard
         if (el.lowBatteryBanner) {
@@ -2154,9 +2246,14 @@
         state.demoLastTs = performance.now();
         el.btnDemoQuick.classList.add('running');
         el.demoQuickLabel.textContent = 'Stop';
+        if (el.btnBtmDemo) {
+            el.btnBtmDemo.textContent = '⏹ Stop';
+            el.btnBtmDemo.classList.add('active');
+        }
         el.btnRecenter.classList.add('active');
         setGear('D');
         updateSourceBadge();
+        autoHideSearchOnUse();
         showToast('VoltNav 3D Demo Drive Active');
 
         const stepFrame = (now) => {
@@ -2174,6 +2271,7 @@
             state.pos.speedMps = speedMps;
 
             updateTripComputerSample(state.pos.lat, state.pos.lng, speedMps, null, null);
+            if (state.hikingMode) recordHikeBreadcrumb(state.pos.lat, state.pos.lng);
             updateVehicleVisuals();
             updateNavHud(state.demoProgressMeters);
             state.demoAnimFrame = requestAnimationFrame(stepFrame);
@@ -2187,6 +2285,10 @@
         state.pos.speedMps = 0;
         el.btnDemoQuick.classList.remove('running');
         el.demoQuickLabel.textContent = 'Demo';
+        if (el.btnBtmDemo) {
+            el.btnBtmDemo.textContent = '▶️ Demo';
+            el.btnBtmDemo.classList.remove('active');
+        }
         if (state.sourceMode === 'DEMO') { state.sourceMode = 'READY'; updateSourceBadge(); }
         updateTelemetryHud();
     }
@@ -2208,6 +2310,11 @@
             state.carMarker.setLngLat([state.pos.lng, state.pos.lat]);
             state.carMarker.setRotation(state.pos.heading);
         }
+        if (state.hikerMarker) {
+            state.hikerMarker.setLngLat([state.pos.lng, state.pos.lat]);
+            state.hikerMarker.setRotation(state.pos.heading);
+        }
+        updateLiveCoordinatesHud();
         if (state.styleId === 'google-earth') {
             if (state.cameraLocked) syncGoogleEarthCamera();
         } else if (state.map && state.cameraLocked) {
@@ -2395,6 +2502,8 @@
                     el.searchResults.classList.add('hidden');
                     el.searchInput.value = picked.name;
                     el.searchClear.classList.remove('hidden');
+                    el.searchInput.blur();
+                    autoHideSearchOnUse();
                     selectPlace({ ...picked, isEv: /charger|voltnav/i.test(picked.name) });
                     if (state.map) {
                         state.cameraLocked = false;
@@ -2709,13 +2818,14 @@
         state.pos.lng = data.lng;
         state.pos.speedMps = speed;
         state.pos.heading = lerpAngle(state.pos.heading, nextHeading, 0.45);
-        updateTripComputerSample(
-            data.lat,
-            data.lng,
-            speed,
-            typeof data.accuracyMeters === 'number' ? data.accuracyMeters : null,
-            typeof data.altitudeMeters === 'number' ? data.altitudeMeters : null
-        );
+        const accVal = typeof data.accuracyMeters === 'number'
+            ? data.accuracyMeters
+            : (typeof data.accuracy === 'number' ? data.accuracy : null);
+        const altVal = typeof data.altitudeMeters === 'number' ? data.altitudeMeters : null;
+        updateTripComputerSample(data.lat, data.lng, speed, accVal, altVal);
+        if (state.hikingMode) {
+            recordHikeBreadcrumb(data.lat, data.lng);
+        }
 
         if (wasUnfixed) {
             refreshCurrentAreaLabel();
@@ -2724,6 +2834,9 @@
         // Automatic Parked Car Detection
         if (wasUnfixed && speed < 0.8 && haversineMeters(data.lat, data.lng, state.parkedLocation.lat, state.parkedLocation.lng) > 40) {
             saveParkedLocation(data.lat, data.lng, true);
+        }
+        if (speed > 1.8) {
+            autoHideSearchOnUse(true);
         }
         if (speed > 2.2) {
             state.wasDriving = true;
@@ -3297,6 +3410,19 @@
             routeToEmergency('police station');
             return;
         }
+        if (/\b(hike|hiking|trail mode|coordinates|where am i|my location)\b/i.test(lower)) {
+            openHikeModal();
+            speak(`Your coordinates are ${formatCoordsSpeech(state.pos.lat, state.pos.lng)}.`);
+            return;
+        }
+        if (/\b(backtrack|trailhead|back to camp|back to car)\b/i.test(lower)) {
+            backtrackToTrailhead();
+            return;
+        }
+        if (/\b(drop waypoint|drop pin|mark spot)\b/i.test(lower)) {
+            dropHikeWaypoint('📍 Trail Waypoint');
+            return;
+        }
         if (/\b(trip computer|trip stats|safety hub)\b/i.test(lower)) {
             openSafetyHubModal();
             return;
@@ -3359,6 +3485,16 @@
         setTextOnlyMode: (enabled) => setTextOnlyMode(Boolean(enabled), false),
         setExtendedView: (enabled) => setExtendedView(Boolean(enabled)),
         setAllClearMode: (mode) => setAllClearMode(Number(mode) || 0),
+        setGestureHud: (enabled) => setGestureHud(Boolean(enabled)),
+        setEdgeDrawer: (edge, open) => setEdgeDrawer(edge, Boolean(open)),
+        closeAllEdgeDrawers: () => closeAllEdgeDrawers(),
+        setHikingMode: (enabled) => setHikingMode(Boolean(enabled)),
+        openHikeHub: openHikeModal,
+        copyCoordinates: copyCurrentCoordinates,
+        shareCoordinates: shareCurrentCoordinates,
+        dropWaypoint: (label) => dropHikeWaypoint(label || '📍 Trail Waypoint'),
+        setTrailhead: () => setHikeTrailheadHere(),
+        backtrackToTrailhead,
         openSafetyHub: openSafetyHubModal,
         openSafetyDisclaimer: () => openSafetyDisclaimer(true),
         openPlanner: openPlannerModal,
@@ -3671,6 +3807,88 @@
         });
         el.btnAcceptDisclaimer?.addEventListener('click', acceptSafetyDisclaimer);
 
+        // Always-Visible Live GPS Coordinates Pill & Hiking Hub Controls
+        el.btnCoordsFormat?.addEventListener('click', cycleCoordFormat);
+        el.btnCoordsCopy?.addEventListener('click', copyCurrentCoordinates);
+        el.btnCoordsShare?.addEventListener('click', shareCurrentCoordinates);
+        el.btnHikeMode?.addEventListener('click', openHikeModal);
+        el.chipHikeMode?.addEventListener('click', openHikeModal);
+        el.btnCloseHike?.addEventListener('click', () => el.hikeModal?.classList.add('hidden'));
+        el.hikeModal?.addEventListener('click', (e) => {
+            if (e.target === el.hikeModal) el.hikeModal.classList.add('hidden');
+        });
+        el.toggleHikeMode?.addEventListener('change', () => setHikingMode(el.toggleHikeMode.checked));
+        el.btnHikeCopy?.addEventListener('click', copyCurrentCoordinates);
+        el.btnHikeSosShare?.addEventListener('click', shareCurrentCoordinates);
+        el.btnSetTrailhead?.addEventListener('click', setHikeTrailheadHere);
+        el.btnBacktrackTrailhead?.addEventListener('click', backtrackToTrailhead);
+        el.btnDropWaypoint?.addEventListener('click', () => dropHikeWaypoint());
+        el.btnClearBreadcrumbs?.addEventListener('click', clearHikeBreadcrumbs);
+        el.btnClearWaypoints?.addEventListener('click', clearHikeWaypoints);
+        document.querySelectorAll('.hike-wp-chip[data-wp]').forEach((chip) => {
+            chip.addEventListener('click', () => dropHikeWaypoint(chip.dataset.wp));
+        });
+
+        // 4-Edge Swipe Clean Cockpit, Left/Right Docks & Bottom Quick Strip Controls
+        el.toggleGestureHud?.addEventListener('change', () => setGestureHud(el.toggleGestureHud.checked));
+        el.btnWrongTurnDock?.addEventListener('click', () => {
+            closeAllEdgeDrawers();
+            simulateWrongTurn();
+        });
+        el.btnCloseTopDrawer?.addEventListener('click', () => setEdgeDrawer('top', false));
+        el.btnCloseBottomDrawer?.addEventListener('click', () => setEdgeDrawer('bottom', false));
+        el.gestureHintPill?.addEventListener('click', hideGestureHint);
+
+        // Edge Handle 1-Tap Toggles (fallback alongside natural swipe gestures)
+        const wireEdgeHandleTap = (btn, edge) => {
+            btn?.addEventListener('click', () => {
+                if (Date.now() - state.lastEdgeSwipeTs < 280) return;
+                setEdgeDrawer(edge, !state.drawers[edge]);
+            });
+        };
+        wireEdgeHandleTap(el.edgeHandleTop, 'top');
+        wireEdgeHandleTap(el.edgeHandleLeft, 'left');
+        wireEdgeHandleTap(el.edgeHandleRight, 'right');
+        wireEdgeHandleTap(el.edgeHandleBottom, 'bottom');
+
+        // Bottom Swipe-Up Tray Quick Command Buttons
+        el.btnBtmDemo?.addEventListener('click', () => {
+            if (state.demoRunning) stopDemoDrive();
+            else startDemoDrive();
+            setEdgeDrawer('bottom', false);
+        });
+        el.btnBtmPark?.addEventListener('click', () => {
+            saveParkedLocation(state.pos.lat, state.pos.lng, false);
+            setEdgeDrawer('bottom', false);
+        });
+        el.btnBtmCoords?.addEventListener('click', () => {
+            copyCurrentCoordinates();
+        });
+        el.btnBtmShare?.addEventListener('click', () => {
+            shareCurrentCoordinates();
+        });
+        el.btnBtmClear?.addEventListener('click', () => {
+            setEdgeDrawer('bottom', false);
+            cycleAllClearMode();
+        });
+
+        // Auto-tuck open edge drawers when launching full modals from top chips or side docks
+        [
+            el.btnGrok, el.chipGrokQuick,
+            el.btnHikeMode, el.chipHikeMode,
+            el.btnPlanner, el.chipPlannerQuick, el.btnOpenPlannerTop,
+            el.btnHistory, el.chipHistoryQuick,
+            el.btnSafetyHub, el.chipSafetyHub,
+            el.btnSettings,
+            el.btnAllClear, el.chipAllClear,
+            el.btnTextHudQuick,
+            el.chipWrongTurn
+        ].forEach((node) => {
+            node?.addEventListener('click', () => {
+                if (state.gestureHud) closeAllEdgeDrawers();
+            });
+        });
+
         // Re-acquire Web Screen Wake Lock whenever page returns to foreground
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') acquireWakeLock();
@@ -3688,6 +3906,7 @@
         syncCarStudioUi();
         el.toggle3dBuildings.checked = state.buildings3d;
         el.toggleTextOnlyMode.checked = state.textOnlyMode;
+        if (el.toggleGestureHud) el.toggleGestureHud.checked = state.gestureHud;
         if (el.toggleAutoTheme) el.toggleAutoTheme.checked = state.autoTheme;
         el.settingsModal.classList.remove('hidden');
         if (focusGoogleKey) setTimeout(() => el.googleApiKeyInput.focus(), 100);
@@ -3852,6 +4071,7 @@
         localStorage.setItem('mtvm_units', unit);
         el.unitToggle.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.unit === unit));
         updateTelemetryHud();
+        updateLiveCoordinatesHud();
         if (state.route) updateNavHud(state.demoProgressMeters);
     }
 
@@ -4059,6 +4279,9 @@
         el.safetyDisclaimerModal?.classList.add('hidden');
         acquireWakeLock();
         showToast('Drive safely — Always keep your eyes on the road');
+        if (state.gestureHud) {
+            showGestureHint(5500);
+        }
     }
 
     function initSafetyDisclaimer() {
@@ -4230,12 +4453,754 @@
         }
     }
 
+    /* ========================================================================
+     * 11C. HIKER & OUTDOOR TRAIL ENGINE — LIVE COORDINATES (DD/DMS/UTM/RAW),
+     *      BREADCRUMB TRAIL RECORDER, TRAILHEAD RETURN, WAYPOINTS & SOS SHARE
+     * ======================================================================== */
+    function formatDecimalDegrees(lat, lng) {
+        const ns = lat >= 0 ? 'N' : 'S';
+        const ew = lng >= 0 ? 'E' : 'W';
+        return `${Math.abs(lat).toFixed(5)}° ${ns}, ${Math.abs(lng).toFixed(5)}° ${ew}`;
+    }
+
+    function toDmsPart(val, posHem, negHem) {
+        const hem = val >= 0 ? posHem : negHem;
+        const abs = Math.abs(val);
+        const deg = Math.floor(abs);
+        const minFull = (abs - deg) * 60;
+        const min = Math.floor(minFull);
+        const sec = ((minFull - min) * 60).toFixed(1);
+        return `${deg}°${String(min).padStart(2, '0')}'${sec.padStart(4, '0')}"${hem}`;
+    }
+
+    function formatDms(lat, lng) {
+        return `${toDmsPart(lat, 'N', 'S')} ${toDmsPart(lng, 'E', 'W')}`;
+    }
+
+    function formatUtm(lat, lng) {
+        if (lat < -80 || lat > 84) return formatDecimalDegrees(lat, lng);
+        const a = 6378137.0;
+        const e2 = 0.00669437999014;
+        const k0 = 0.9996;
+        const zone = Math.floor((lng + 180) / 6) + 1;
+        const bands = 'CDEFGHJKLMNPQRSTUVWX';
+        const band = bands[Math.max(0, Math.min(bands.length - 1, Math.floor((lat + 80) / 8)))];
+        const latRad = (lat * Math.PI) / 180;
+        const lngRad = (lng * Math.PI) / 180;
+        const lonOrigin = ((zone - 1) * 6 - 180 + 3) * (Math.PI / 180);
+
+        const ep2 = e2 / (1 - e2);
+        const N = a / Math.sqrt(1 - e2 * Math.sin(latRad) ** 2);
+        const T = Math.tan(latRad) ** 2;
+        const C = ep2 * Math.cos(latRad) ** 2;
+        const A = Math.cos(latRad) * (lngRad - lonOrigin);
+        const M = a * (
+            (1 - e2 / 4 - (3 * e2 ** 2) / 64 - (5 * e2 ** 3) / 256) * latRad
+            - ((3 * e2) / 8 + (3 * e2 ** 2) / 32 + (45 * e2 ** 3) / 1024) * Math.sin(2 * latRad)
+            + ((15 * e2 ** 2) / 256 + (45 * e2 ** 3) / 1024) * Math.sin(4 * latRad)
+            - ((35 * e2 ** 3) / 3072) * Math.sin(6 * latRad)
+        );
+        const easting = Math.round(
+            k0 * N * (A + ((1 - T + C) * A ** 3) / 6 + ((5 - 18 * T + T ** 2 + 72 * C - 58 * ep2) * A ** 5) / 120) + 500000
+        );
+        let northing = k0 * (M + N * Math.tan(latRad) * (
+            A ** 2 / 2
+            + ((5 - T + 9 * C + 4 * C ** 2) * A ** 4) / 24
+            + ((61 - 58 * T + T ** 2 + 600 * C - 330 * ep2) * A ** 6) / 720
+        ));
+        if (lat < 0) northing += 10000000;
+        return `${zone}${band} ${easting}E ${Math.round(northing)}N`;
+    }
+
+    function formatCoordsByMode(lat, lng, mode = state.coordFormat) {
+        if (mode === 'dms') return { text: formatDms(lat, lng), tag: 'DMS' };
+        if (mode === 'utm') return { text: formatUtm(lat, lng), tag: 'UTM' };
+        if (mode === 'raw') return { text: `${lat.toFixed(5)}, ${lng.toFixed(5)}`, tag: 'LAT,LNG' };
+        return { text: formatDecimalDegrees(lat, lng), tag: 'DD' };
+    }
+
+    function formatCoordsSpeech(lat, lng) {
+        const ns = lat >= 0 ? 'North' : 'South';
+        const ew = lng >= 0 ? 'East' : 'West';
+        return `${Math.abs(lat).toFixed(4)} degrees ${ns}, ${Math.abs(lng).toFixed(4)} degrees ${ew}`;
+    }
+
+    function headingToCardinal(deg) {
+        const h = ((Math.round(deg) % 360) + 360) % 360;
+        const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+        return `${dirs[Math.round(h / 45) % 8]} ${h}°`;
+    }
+
+    function formatElevationStr(altMeters) {
+        if (typeof altMeters !== 'number' || Number.isNaN(altMeters)) return '—';
+        return state.units === 'metric'
+            ? `${Math.round(altMeters)} m`
+            : `${Math.round(altMeters * 3.28084).toLocaleString()} ft`;
+    }
+
+    function computeBreadcrumbLengthMeters() {
+        const pts = state.hikeBreadcrumbs || [];
+        let total = 0;
+        for (let i = 1; i < pts.length; i++) {
+            total += haversineMeters(pts[i - 1][1], pts[i - 1][0], pts[i][1], pts[i][0]);
+        }
+        return total;
+    }
+
+    function updateLiveCoordinatesHud() {
+        const { lat, lng, heading } = state.pos;
+        const formatted = formatCoordsByMode(lat, lng, state.coordFormat);
+        const elevStr = formatElevationStr(state.tripStats.altitudeMeters);
+
+        if (el.coordsHudText) el.coordsHudText.textContent = formatted.text;
+        if (el.coordsHudFormatTag) el.coordsHudFormatTag.textContent = formatted.tag;
+        if (el.coordsHudElev) el.coordsHudElev.textContent = `⛰️ ${elevStr}`;
+
+        if (el.coordsHudTrailhead) {
+            if (state.hikeTrailhead) {
+                const d = haversineMeters(lat, lng, state.hikeTrailhead.lat, state.hikeTrailhead.lng);
+                const brg = computeBearing(lat, lng, state.hikeTrailhead.lat, state.hikeTrailhead.lng);
+                el.coordsHudTrailhead.textContent = `⛺ ${formatDistance(d)} ${headingToCardinal(brg).split(' ')[0]}`;
+                el.coordsHudTrailhead.classList.remove('hidden');
+            } else {
+                el.coordsHudTrailhead.classList.add('hidden');
+            }
+        }
+
+        // Keep top edge handle showing live coordinates in Hiking Mode even while tucked away
+        const topLabel = el.edgeHandleTop?.querySelector('.edge-handle-label');
+        if (topLabel) {
+            topLabel.textContent = state.hikingMode
+                ? `🥾 ${formatted.text} • ↓ Search`
+                : '🔍 Search';
+        }
+
+        if (el.hikeModal && !el.hikeModal.classList.contains('hidden')) {
+            renderHikeModalStats();
+        }
+    }
+
+    function renderHikeModalStats() {
+        const { lat, lng, heading } = state.pos;
+        if (el.toggleHikeMode) el.toggleHikeMode.checked = state.hikingMode;
+        if (el.hikeCoordDd) el.hikeCoordDd.textContent = formatDecimalDegrees(lat, lng);
+        if (el.hikeCoordDms) el.hikeCoordDms.textContent = formatDms(lat, lng);
+        if (el.hikeCoordUtm) el.hikeCoordUtm.textContent = formatUtm(lat, lng);
+        if (el.hikeElevation) el.hikeElevation.textContent = formatElevationStr(state.tripStats.altitudeMeters);
+        if (el.hikeHeading) el.hikeHeading.textContent = headingToCardinal(heading);
+        if (el.hikeAccuracy) {
+            el.hikeAccuracy.textContent = state.tripStats.gpsAccuracy !== null
+                ? `±${Math.round(state.tripStats.gpsAccuracy)} m`
+                : (state.demoRunning ? 'Demo' : 'GPS');
+        }
+        if (el.hikeCrumbDist) el.hikeCrumbDist.textContent = formatDistance(computeBreadcrumbLengthMeters());
+        if (el.hikeGpsStatus) {
+            el.hikeGpsStatus.textContent = state.sourceMode === 'GPS' || state.sourceMode === 'COMPANION'
+                ? '🛰️ Live GPS Fix'
+                : (state.demoRunning ? '🥾 Demo Track' : '🛰️ GPS Ready');
+        }
+        if (el.hikeTrailheadStatus) {
+            if (state.hikeTrailhead) {
+                const d = haversineMeters(lat, lng, state.hikeTrailhead.lat, state.hikeTrailhead.lng);
+                const brg = computeBearing(lat, lng, state.hikeTrailhead.lat, state.hikeTrailhead.lng);
+                el.hikeTrailheadStatus.textContent =
+                    `${formatDistance(d)} away (${headingToCardinal(brg)}) • ${state.hikeTrailhead.lat.toFixed(5)}, ${state.hikeTrailhead.lng.toFixed(5)}`;
+            } else {
+                el.hikeTrailheadStatus.textContent = 'Not set yet — tap "Set Trailhead" at your starting point';
+            }
+        }
+    }
+
+    function cycleCoordFormat() {
+        const order = ['dd', 'dms', 'utm', 'raw'];
+        const next = order[(order.indexOf(state.coordFormat) + 1) % order.length];
+        state.coordFormat = next;
+        localStorage.setItem('mtvm_coord_format', next);
+        updateLiveCoordinatesHud();
+        const names = { dd: 'Decimal Degrees', dms: 'Degrees Minutes Seconds (DMS)', utm: 'UTM Grid', raw: 'Raw Lat, Lng' };
+        showToast(`Coordinate Format: ${names[next]}`);
+    }
+
+    function buildLocationSharePayload() {
+        const { lat, lng, heading } = state.pos;
+        const dd = formatDecimalDegrees(lat, lng);
+        const dms = formatDms(lat, lng);
+        const utm = formatUtm(lat, lng);
+        const elev = formatElevationStr(state.tripStats.altitudeMeters);
+        const acc = state.tripStats.gpsAccuracy !== null ? `±${Math.round(state.tripStats.gpsAccuracy)} m` : 'N/A';
+        const timeStr = new Date().toLocaleString();
+        return [
+            '📍 My Exact GPS Location (VoltNav 3D):',
+            `Lat, Lng: ${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+            `DD: ${dd}`,
+            `DMS: ${dms}`,
+            `UTM: ${utm}`,
+            `Elevation: ${elev} | Heading: ${headingToCardinal(heading)} | Accuracy: ${acc}`,
+            `Time: ${timeStr}`,
+            `Map: https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`
+        ].join('\n');
+    }
+
+    async function copyCurrentCoordinates() {
+        const { lat, lng } = state.pos;
+        const text = `${lat.toFixed(6)}, ${lng.toFixed(6)} (${formatDms(lat, lng)})`;
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                showToast(`📋 Copied: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+                return;
+            }
+        } catch (_) {}
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+        showToast(`📋 Copied: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+    }
+
+    async function shareCurrentCoordinates() {
+        const payload = buildLocationSharePayload();
+        const title = 'My GPS Location — VoltNav 3D';
+        if (window.VoltNavAndroidBridge?.shareText) {
+            window.VoltNavAndroidBridge.shareText(title, payload);
+            showToast('📤 Opening share sheet with exact GPS coordinates');
+            return;
+        }
+        if (navigator.share) {
+            try {
+                await navigator.share({ title, text: payload });
+                return;
+            } catch (_) {}
+        }
+        try {
+            await navigator.clipboard?.writeText(payload);
+            showToast('🆘 Full SOS location & map link copied to clipboard!');
+        } catch (_) {
+            copyCurrentCoordinates();
+        }
+    }
+
+    function ensureHikerMarker() {
+        if (!state.map || state.hikerMarker) return;
+        const node = document.createElement('div');
+        node.className = 'hiker-beacon-marker hidden';
+        node.innerHTML = `<div class="hiker-beacon-cone"></div><div class="hiker-beacon-dot"></div>`;
+        state.hikerMarker = new maplibregl.Marker({ element: node, rotationAlignment: 'map', pitchAlignment: 'map' })
+            .setLngLat([state.pos.lng, state.pos.lat])
+            .setRotation(state.pos.heading)
+            .addTo(state.map);
+    }
+
+    function syncHikerVehicleVisualMode() {
+        const m = state.map;
+        document.body.classList.toggle('hiking-mode', state.hikingMode);
+        el.btnHikeMode?.classList.toggle('active', state.hikingMode);
+        el.chipHikeMode?.classList.toggle('active', state.hikingMode);
+        if (el.toggleHikeMode) el.toggleHikeMode.checked = state.hikingMode;
+
+        if (!m) return;
+        if (state.hikingMode) {
+            if (m.getLayer('voltnav-3d-ev-car')) {
+                try { m.removeLayer('voltnav-3d-ev-car'); } catch (_) {}
+            }
+            state.carMarker?.getElement()?.classList.add('hidden-by-3d');
+            ensureHikerMarker();
+            state.hikerMarker?.getElement()?.classList.remove('hidden');
+        } else {
+            state.hikerMarker?.getElement()?.classList.add('hidden');
+            ensure3DCarLayer();
+        }
+    }
+
+    function ensureHikeBreadcrumbLayer() {
+        const m = state.map;
+        if (!m) return;
+        if (!m.getSource('hike-breadcrumbs')) {
+            m.addSource('hike-breadcrumbs', {
+                type: 'geojson',
+                data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } }
+            });
+        }
+        if (!m.getLayer('hike-breadcrumb-glow')) {
+            m.addLayer({
+                id: 'hike-breadcrumb-glow',
+                type: 'line',
+                source: 'hike-breadcrumbs',
+                layout: { 'line-cap': 'round', 'line-join': 'round' },
+                paint: { 'line-color': '#34d399', 'line-width': 11, 'line-opacity': 0.28, 'line-blur': 4 }
+            });
+        }
+        if (!m.getLayer('hike-breadcrumb-line')) {
+            m.addLayer({
+                id: 'hike-breadcrumb-line',
+                type: 'line',
+                source: 'hike-breadcrumbs',
+                layout: { 'line-cap': 'round', 'line-join': 'round' },
+                paint: { 'line-color': '#10b981', 'line-width': 4.5, 'line-dasharray': [1.6, 1.1] }
+            });
+        }
+    }
+
+    function renderHikeBreadcrumb() {
+        const m = state.map;
+        if (!m || !m.getSource('hike-breadcrumbs')) return;
+        const coords = Array.isArray(state.hikeBreadcrumbs) && state.hikeBreadcrumbs.length >= 2
+            ? state.hikeBreadcrumbs
+            : [];
+        m.getSource('hike-breadcrumbs').setData({
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: coords }
+        });
+    }
+
+    function recordHikeBreadcrumb(lat, lng) {
+        const pts = state.hikeBreadcrumbs;
+        if (pts.length > 0) {
+            const [lastLng, lastLat] = pts[pts.length - 1];
+            const moved = haversineMeters(lastLat, lastLng, lat, lng);
+            if (moved < 6 || moved > 500) return; // record every >= 6m walked
+        }
+        pts.push([lng, lat]);
+        if (pts.length > 2500) pts.shift();
+        saveJsonStorage('mtvm_hike_breadcrumbs', pts);
+        renderHikeBreadcrumb();
+    }
+
+    function clearHikeBreadcrumbs() {
+        state.hikeBreadcrumbs = [];
+        saveJsonStorage('mtvm_hike_breadcrumbs', []);
+        renderHikeBreadcrumb();
+        renderHikeModalStats();
+        showToast('Breadcrumb trail cleared');
+    }
+
+    function setHikeTrailheadHere() {
+        state.hikeTrailhead = {
+            lat: state.pos.lat,
+            lng: state.pos.lng,
+            altitudeMeters: state.tripStats.altitudeMeters,
+            savedAt: Date.now()
+        };
+        saveJsonStorage('mtvm_hike_trailhead', state.hikeTrailhead);
+        if (state.hikeBreadcrumbs.length === 0) {
+            state.hikeBreadcrumbs.push([state.pos.lng, state.pos.lat]);
+            saveJsonStorage('mtvm_hike_breadcrumbs', state.hikeBreadcrumbs);
+        }
+        renderHikeMarkers();
+        updateLiveCoordinatesHud();
+        renderHikeModalStats();
+        showToast(`⛺ Trailhead pinned at ${state.pos.lat.toFixed(5)}, ${state.pos.lng.toFixed(5)}`);
+    }
+
+    function dropHikeWaypoint(customLabel = '') {
+        const label = (customLabel || `📍 Waypoint #${state.hikeWaypoints.length + 1}`).trim();
+        const wp = {
+            id: `wp_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+            name: label,
+            lat: state.pos.lat,
+            lng: state.pos.lng,
+            altitudeMeters: state.tripStats.altitudeMeters,
+            createdAt: Date.now()
+        };
+        state.hikeWaypoints.unshift(wp);
+        if (state.hikeWaypoints.length > 50) state.hikeWaypoints.pop();
+        saveJsonStorage('mtvm_hike_waypoints', state.hikeWaypoints);
+        renderHikeMarkers();
+        renderHikeWaypointsList();
+        showToast(`Pinned ${label} (${wp.lat.toFixed(5)}, ${wp.lng.toFixed(5)})`);
+    }
+
+    function clearHikeWaypoints() {
+        state.hikeWaypoints = [];
+        saveJsonStorage('mtvm_hike_waypoints', []);
+        renderHikeMarkers();
+        renderHikeWaypointsList();
+        showToast('Trail waypoints cleared');
+    }
+
+    function renderHikeMarkers() {
+        if (state.trailheadMarker) { state.trailheadMarker.remove(); state.trailheadMarker = null; }
+        state.waypointMarkers.forEach((m) => m.remove());
+        state.waypointMarkers = [];
+        if (!state.map) return;
+
+        if (state.hikeTrailhead) {
+            const node = document.createElement('div');
+            node.className = 'hike-trailhead-marker';
+            node.textContent = '⛺';
+            node.title = `Trailhead (${state.hikeTrailhead.lat.toFixed(5)}, ${state.hikeTrailhead.lng.toFixed(5)})`;
+            node.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                selectPlace({
+                    name: '⛺ Trailhead / Basecamp',
+                    subtitle: `${formatDecimalDegrees(state.hikeTrailhead.lat, state.hikeTrailhead.lng)}`,
+                    lat: state.hikeTrailhead.lat,
+                    lng: state.hikeTrailhead.lng
+                });
+            });
+            state.trailheadMarker = new maplibregl.Marker({ element: node })
+                .setLngLat([state.hikeTrailhead.lng, state.hikeTrailhead.lat])
+                .addTo(state.map);
+        }
+
+        state.hikeWaypoints.forEach((wp) => {
+            const node = document.createElement('div');
+            node.className = 'hike-waypoint-marker';
+            const firstToken = wp.name.split(' ')[0];
+            node.textContent = /[^\w\s]/.test(firstToken) ? firstToken : '📍';
+            node.title = `${wp.name} (${wp.lat.toFixed(5)}, ${wp.lng.toFixed(5)})`;
+            node.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                selectPlace({
+                    name: wp.name,
+                    subtitle: `${formatDecimalDegrees(wp.lat, wp.lng)} • Elev ${formatElevationStr(wp.altitudeMeters)}`,
+                    lat: wp.lat,
+                    lng: wp.lng
+                });
+            });
+            state.waypointMarkers.push(
+                new maplibregl.Marker({ element: node }).setLngLat([wp.lng, wp.lat]).addTo(state.map)
+            );
+        });
+    }
+
+    function renderHikeWaypointsList() {
+        if (!el.hikeWaypointsList) return;
+        if (!state.hikeWaypoints.length) {
+            el.hikeWaypointsList.innerHTML = `<div class="history-empty" style="padding:14px;">No trail waypoints dropped yet. Tap a Quick Pin above to save your exact GPS spot.</div>`;
+            return;
+        }
+        el.hikeWaypointsList.innerHTML = state.hikeWaypoints.map((wp) => {
+            const d = haversineMeters(state.pos.lat, state.pos.lng, wp.lat, wp.lng);
+            const brg = computeBearing(state.pos.lat, state.pos.lng, wp.lat, wp.lng);
+            const tStr = new Date(wp.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            return `
+            <div class="hike-wp-item">
+                <div class="hike-wp-item-main">
+                    <div class="hike-wp-name">${escapeHtml(wp.name)}</div>
+                    <div class="hike-wp-meta">${wp.lat.toFixed(5)}, ${wp.lng.toFixed(5)} • ${formatDistance(d)} ${headingToCardinal(brg).split(' ')[0]} • ${tStr}</div>
+                </div>
+                <div class="hike-wp-actions">
+                    <button class="pill-btn pill-btn-cyan" data-wp-go="${wp.id}">Go</button>
+                    <button class="pill-btn pill-btn-danger" data-wp-del="${wp.id}">✕</button>
+                </div>
+            </div>`;
+        }).join('');
+
+        el.hikeWaypointsList.querySelectorAll('[data-wp-go]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const wp = state.hikeWaypoints.find((w) => w.id === btn.dataset.wpGo);
+                if (!wp) return;
+                el.hikeModal?.classList.add('hidden');
+                loadRouteTo(wp.lat, wp.lng, wp.name, false);
+            });
+        });
+        el.hikeWaypointsList.querySelectorAll('[data-wp-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.hikeWaypoints = state.hikeWaypoints.filter((w) => w.id !== btn.dataset.wpDel);
+                saveJsonStorage('mtvm_hike_waypoints', state.hikeWaypoints);
+                renderHikeMarkers();
+                renderHikeWaypointsList();
+            });
+        });
+    }
+
+    async function backtrackToTrailhead() {
+        const target = state.hikeTrailhead || (state.hikeBreadcrumbs.length > 0
+            ? { lat: state.hikeBreadcrumbs[0][1], lng: state.hikeBreadcrumbs[0][0] }
+            : state.parkedLocation);
+        if (!target) {
+            showToast('Set a Trailhead first to backtrack home');
+            return;
+        }
+        el.hikeModal?.classList.add('hidden');
+        const dist = haversineMeters(state.pos.lat, state.pos.lng, target.lat, target.lng);
+        const brg = computeBearing(state.pos.lat, state.pos.lng, target.lat, target.lng);
+        speak(`Backtracking to trailhead, ${formatDistance(dist)} ${headingToCardinal(brg).split(' ')[0]}.`);
+        await loadRouteTo(target.lat, target.lng, '⛺ Trailhead / Basecamp', false);
+    }
+
+    function setHikingMode(enabled) {
+        state.hikingMode = Boolean(enabled);
+        localStorage.setItem('mtvm_hiking_mode', String(state.hikingMode));
+        if (state.hikingMode && !state.hikeTrailhead) {
+            setHikeTrailheadHere();
+        }
+        if (state.hikingMode) {
+            recordHikeBreadcrumb(state.pos.lat, state.pos.lng);
+            acquireWakeLock();
+        }
+        syncHikerVehicleVisualMode();
+        updateLiveCoordinatesHud();
+        renderHikeModalStats();
+        showToast(state.hikingMode
+            ? '🥾 Hiking Mode ON — Footpath routing, breadcrumbs & live coordinates active'
+            : '🚗 Driving Mode Restored — 3D EV Chase-Cam active');
+    }
+
+    function openHikeModal() {
+        closePopovers();
+        renderHikeModalStats();
+        renderHikeWaypointsList();
+        el.hikeModal?.classList.remove('hidden');
+    }
+
+    /* ========================================================================
+     * 14. ULTRA-CLEAN 4-EDGE SWIPE COCKPIT & AUTO-HIDING SEARCH BAR (v1.5.0)
+     *  - Top Edge (Swipe Down): Search Bar, Voice Mic, Quick Chips & Coords
+     *  - Left Edge (Swipe Right): Grok AI, Hike, Text HUD, Route, History, Trip
+     *  - Right Edge (Swipe Left): All Clear, Extend, 3D Cam, Car Studio, Style, EV, Voice, Setup
+     *  - Bottom Edge (Swipe Up): Active Trip ETA Bar & Quick Command Strip
+     * ======================================================================== */
+    function hasAnyOpenEdgeDrawer() {
+        return Boolean(
+            state.drawers.top ||
+            state.drawers.left ||
+            state.drawers.right ||
+            state.drawers.bottom
+        );
+    }
+
+    function isAnyBlockingModalOpen() {
+        if (state.textOnlyMode || state.allClearMode > 0) return true;
+        return Boolean(document.querySelector('.modal-backdrop:not(.hidden)'));
+    }
+
+    function setEdgeDrawer(edge, open) {
+        if (!['top', 'left', 'right', 'bottom'].includes(edge)) return;
+        const next = Boolean(open);
+        state.drawers[edge] = next;
+        document.body.classList.toggle(`drawer-${edge}-open`, next);
+
+        if (next) {
+            hideGestureHint();
+            // On compact screens, keep side drawers mutually exclusive with top drawer for clarity
+            if (window.innerWidth < 860) {
+                if (edge === 'top') {
+                    setEdgeDrawer('left', false);
+                    setEdgeDrawer('right', false);
+                } else if (edge === 'left') {
+                    setEdgeDrawer('right', false);
+                } else if (edge === 'right') {
+                    setEdgeDrawer('left', false);
+                }
+            }
+            if (edge !== 'right') {
+                el.stylePopover?.classList.add('hidden');
+                el.carStudioPopover?.classList.add('hidden');
+            }
+        } else {
+            if (edge === 'top') {
+                el.searchResults?.classList.add('hidden');
+                if (document.activeElement === el.searchInput) {
+                    el.searchInput.blur();
+                }
+            }
+            if (edge === 'right') {
+                el.stylePopover?.classList.add('hidden');
+                el.carStudioPopover?.classList.add('hidden');
+            }
+        }
+    }
+
+    function closeAllEdgeDrawers(exceptEdge = null) {
+        ['top', 'left', 'right', 'bottom'].forEach((edge) => {
+            if (edge === exceptEdge) return;
+            if (state.drawers[edge]) setEdgeDrawer(edge, false);
+        });
+    }
+
+    function autoHideSearchOnUse(respectActiveFocus = false) {
+        if (!state.gestureHud) return;
+        if (respectActiveFocus && document.activeElement === el.searchInput) return;
+        if (state.drawers.top) {
+            setEdgeDrawer('top', false);
+        }
+    }
+
+    function updateBottomEdgeHandleLabel(etaText = null, distText = null) {
+        const bottomLabel = el.edgeHandleBottom?.querySelector('.edge-handle-label');
+        if (!bottomLabel) return;
+        if (state.route && etaText && distText) {
+            bottomLabel.textContent = `⌃ ${etaText} • ${distText}`;
+        } else if (state.route) {
+            bottomLabel.textContent = `⌃ ${el.tripEta?.textContent || 'Trip'}`;
+        } else {
+            bottomLabel.textContent = '⌃ Trip';
+        }
+    }
+
+    function showGestureHint(durationMs = 5500) {
+        if (!el.gestureHintPill || !state.gestureHud) return;
+        clearTimeout(state.gestureHintTimer);
+        el.gestureHintPill.classList.remove('hidden');
+        state.gestureHintTimer = setTimeout(hideGestureHint, durationMs);
+    }
+
+    function hideGestureHint() {
+        clearTimeout(state.gestureHintTimer);
+        el.gestureHintPill?.classList.add('hidden');
+    }
+
+    function setGestureHud(enabled, silent = false) {
+        state.gestureHud = Boolean(enabled);
+        localStorage.setItem('mtvm_gesture_hud', String(state.gestureHud));
+        document.body.classList.toggle('gesture-hud', state.gestureHud);
+        if (el.toggleGestureHud) el.toggleGestureHud.checked = state.gestureHud;
+
+        if (!state.gestureHud) {
+            closeAllEdgeDrawers();
+            hideGestureHint();
+            if (!silent) showToast('Classic Always-Visible Cockpit Restored');
+        } else {
+            closeAllEdgeDrawers();
+            if (!silent) {
+                showToast('Clean Gesture Cockpit ON — Swipe edges for Search, Tools & Trip');
+                showGestureHint(4800);
+            }
+        }
+        setTimeout(() => state.map?.resize(), 180);
+    }
+
+    function initEdgeSwipeGestures() {
+        let swipe = null;
+
+        const beginGesture = (x, y, target) => {
+            if (!state.gestureHud || isAnyBlockingModalOpen()) {
+                swipe = null;
+                return;
+            }
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const inTopHandle = Boolean(target?.closest?.('#edge-handle-top'));
+            const inLeftHandle = Boolean(target?.closest?.('#edge-handle-left'));
+            const inRightHandle = Boolean(target?.closest?.('#edge-handle-right'));
+            const inBottomHandle = Boolean(target?.closest?.('#edge-handle-bottom'));
+
+            const inTopDrawer = Boolean(target?.closest?.('#search-shell'));
+            const inLeftDrawer = Boolean(target?.closest?.('#hud-dock-left'));
+            const inRightDrawer = Boolean(target?.closest?.('#hud-dock-right'));
+            const inBottomDrawer = Boolean(target?.closest?.('#bottom-swipe-tray'));
+
+            // Determine eligible open or close gesture
+            let mode = null;
+            if (inTopDrawer && state.drawers.top) mode = 'close-top';
+            else if (inLeftDrawer && state.drawers.left) mode = 'close-left';
+            else if (inRightDrawer && state.drawers.right) mode = 'close-right';
+            else if (inBottomDrawer && state.drawers.bottom) mode = 'close-bottom';
+            else if (inTopHandle || y <= 76) mode = 'open-top';
+            else if (inLeftHandle || x <= 52) mode = 'open-left';
+            else if (inRightHandle || x >= vw - 52) mode = 'open-right';
+            else if (inBottomHandle || y >= vh - 72) mode = 'open-bottom';
+
+            if (!mode) {
+                swipe = null;
+                return;
+            }
+            swipe = { mode, startX: x, startY: y, handled: false };
+        };
+
+        const moveGesture = (x, y, preventDefaultFn) => {
+            if (!swipe || swipe.handled) return;
+            const dx = x - swipe.startX;
+            const dy = y - swipe.startY;
+            const absX = Math.abs(dx);
+            const absY = Math.abs(dy);
+
+            let triggered = false;
+            if (swipe.mode === 'open-top' && dy >= 34 && absY > absX * 1.15) {
+                setEdgeDrawer('top', true);
+                triggered = true;
+            } else if (swipe.mode === 'close-top' && dy <= -30 && absY > absX * 1.15) {
+                setEdgeDrawer('top', false);
+                triggered = true;
+            } else if (swipe.mode === 'open-left' && dx >= 34 && absX > absY * 1.15) {
+                setEdgeDrawer('left', true);
+                triggered = true;
+            } else if (swipe.mode === 'close-left' && dx <= -28 && absX > absY * 1.15) {
+                setEdgeDrawer('left', false);
+                triggered = true;
+            } else if (swipe.mode === 'open-right' && dx <= -34 && absX > absY * 1.15) {
+                setEdgeDrawer('right', true);
+                triggered = true;
+            } else if (swipe.mode === 'close-right' && dx >= 28 && absX > absY * 1.15) {
+                setEdgeDrawer('right', false);
+                triggered = true;
+            } else if (swipe.mode === 'open-bottom' && dy <= -34 && absY > absX * 1.15) {
+                setEdgeDrawer('bottom', true);
+                triggered = true;
+            } else if (swipe.mode === 'close-bottom' && dy >= 30 && absY > absX * 1.15) {
+                setEdgeDrawer('bottom', false);
+                triggered = true;
+            }
+
+            if (triggered) {
+                swipe.handled = true;
+                state.lastEdgeSwipeTs = Date.now();
+                if (typeof preventDefaultFn === 'function') {
+                    try { preventDefaultFn(); } catch (_) {}
+                }
+            }
+        };
+
+        // Touch Events (single-finger only — never conflicts with 2-finger pinch-to-scale on 3D car!)
+        document.addEventListener('touchstart', (e) => {
+            if (e.touches.length !== 1) { swipe = null; return; }
+            const t = e.touches[0];
+            beginGesture(t.clientX, t.clientY, e.target);
+        }, { passive: true });
+
+        document.addEventListener('touchmove', (e) => {
+            if (!swipe) return;
+            if (e.touches.length !== 1) { swipe = null; return; }
+            const t = e.touches[0];
+            moveGesture(t.clientX, t.clientY, () => e.preventDefault());
+        }, { passive: false });
+
+        document.addEventListener('touchend', () => { swipe = null; }, { passive: true });
+        document.addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
+
+        // Mouse Drag Support on Edge Handles & Open Drawers (great for desktop & in-car touchpads)
+        let mouseDown = false;
+        document.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            const onEdgeOrDrawer = Boolean(
+                e.target?.closest?.('.edge-handle, #btn-close-top-drawer, #btn-close-bottom-drawer, #hud-dock-left, #hud-dock-right')
+            );
+            if (!onEdgeOrDrawer) return;
+            mouseDown = true;
+            beginGesture(e.clientX, e.clientY, e.target);
+        });
+        document.addEventListener('mousemove', (e) => {
+            if (!mouseDown || !swipe) return;
+            moveGesture(e.clientX, e.clientY, null);
+        });
+        document.addEventListener('mouseup', () => {
+            mouseDown = false;
+            swipe = null;
+        });
+
+        // Escape key closes any open edge drawer on keyboard/desktop
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && state.gestureHud && hasAnyOpenEdgeDrawer()) {
+                closeAllEdgeDrawers();
+            }
+        });
+    }
+
     function boot() {
         updateClock();
         setInterval(updateClock, 15000);
         setInterval(() => {
             if (el.safetyHubModal && !el.safetyHubModal.classList.contains('hidden')) {
                 renderTripComputerUi();
+            }
+            if (el.hikeModal && !el.hikeModal.classList.contains('hidden')) {
+                renderHikeModalStats();
             }
         }, 1000);
         setInterval(() => applyAutoDayNightTheme(false), 300000);
@@ -4244,7 +5209,11 @@
         updateSourceBadge();
         updateParkedUiLabels();
         updateGrokModeUi();
+        updateLiveCoordinatesHud();
+        updateBottomEdgeHandleLabel();
         bindEvents();
+        setGestureHud(state.gestureHud, true);
+        initEdgeSwipeGestures();
         if (state.textOnlyMode) setTextOnlyMode(true, false);
         initMap();
         if (state.autoTheme) applyAutoDayNightTheme(false);

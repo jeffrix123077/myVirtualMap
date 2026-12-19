@@ -2876,6 +2876,776 @@ body.all-clear-full .hud-vignette {
     .disclaimer-card { padding: 16px; }
 }
 
+/* ============================================================================
+ * HIKING & OUTDOOR TRAIL MODE + ALWAYS-VISIBLE GPS COORDINATES HUD (v1.4.0)
+ * ============================================================================ */
+.poi-chip-hike {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(101, 163, 13, 0.32));
+    border-color: rgba(74, 222, 128, 0.75);
+    color: #ecfdf5;
+}
+
+.dock-btn-hike.active {
+    background: linear-gradient(145deg, #10b981, #059669);
+    border-color: #ffffff;
+    color: #022c22;
+    box-shadow: 0 6px 22px rgba(16, 185, 129, 0.55);
+}
+
+/* Always-Visible Compact GPS Coordinates HUD Pill */
+.coords-hud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 7px 4px 9px;
+    border-radius: var(--radius-pill);
+    background: rgba(9, 15, 29, 0.84);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+    max-width: 100%;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
+body.theme-light .coords-hud-pill {
+    background: rgba(255, 255, 255, 0.9);
+    border-color: rgba(5, 150, 105, 0.45);
+    color: #0f172a;
+}
+
+body.hiking-mode .coords-hud-pill {
+    border-color: #34d399;
+    box-shadow: 0 8px 24px rgba(16, 185, 129, 0.32);
+}
+
+/* Keep GPS Coordinates visible in Extended View and in Nav-Only All-Clear when Hiking Mode is active */
+body.extended-view .coords-hud-pill {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+}
+
+body.all-clear-nav.hiking-mode .search-shell {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    visibility: visible !important;
+    transform: none !important;
+}
+
+body.all-clear-nav.hiking-mode .search-shell .search-bar,
+body.all-clear-nav.hiking-mode .search-shell .quick-chips,
+body.all-clear-nav.hiking-mode .search-shell .search-results {
+    display: none !important;
+}
+
+.coords-readout-btn {
+    border: none;
+    background: transparent;
+    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 2px;
+    cursor: pointer;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+}
+
+.coords-pin-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
+    flex-shrink: 0;
+}
+
+.coords-fmt-tag {
+    font-family: inherit;
+    font-size: 9.5px;
+    font-weight: 900;
+    padding: 2px 5px;
+    border-radius: 6px;
+    background: rgba(52, 211, 153, 0.2);
+    color: #6ee7b7;
+}
+
+body.theme-light .coords-fmt-tag {
+    color: #047857;
+}
+
+.coords-meta-chip {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    background: rgba(148, 163, 184, 0.16);
+    color: #e2e8f0;
+    white-space: nowrap;
+}
+
+body.theme-light .coords-meta-chip {
+    color: #1e293b;
+}
+
+.coords-trailhead-chip {
+    background: rgba(16, 185, 129, 0.24);
+    color: #a7f3d0;
+    border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.coords-action-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(30, 41, 59, 0.72);
+    color: #f8fafc;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+.coords-share-btn {
+    background: rgba(16, 185, 129, 0.28);
+    border-color: rgba(52, 211, 153, 0.65);
+}
+
+/* Hiker & Outdoor Trail Hub Modal */
+.hike-card {
+    width: min(600px, 100%);
+    border-color: rgba(52, 211, 153, 0.52);
+}
+
+.volt-badge-dot.hike-dot {
+    background: linear-gradient(180deg, #34d399, #10b981);
+}
+
+.hike-mode-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1.5px solid rgba(52, 211, 153, 0.4);
+}
+
+.hike-coords-panel {
+    border-radius: 18px;
+    padding: 13px 14px;
+    background: rgba(10, 15, 28, 0.78);
+    border: 1.5px solid rgba(148, 163, 184, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.hike-coords-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.hike-section-tag {
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #6ee7b7;
+}
+
+.hike-coord-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.hike-coord-label {
+    font-size: 11px;
+    font-weight: 800;
+    color: #94a3b8;
+    white-space: nowrap;
+}
+
+.hike-coord-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #f8fafc;
+    text-align: right;
+    word-break: break-all;
+}
+
+.hike-telemetry-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    margin-top: 2px;
+}
+
+.hike-mini-stat {
+    border-radius: 12px;
+    padding: 8px;
+    background: rgba(30, 41, 59, 0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    text-align: center;
+}
+
+.hike-mini-stat span {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+}
+
+.hike-mini-stat strong {
+    font-size: 13.5px;
+    font-weight: 900;
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+}
+
+.hike-share-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.hike-sos-btn {
+    background: linear-gradient(135deg, #10b981, #0ea5e9) !important;
+    color: #031525 !important;
+}
+
+.hike-trailhead-card {
+    border-radius: 18px;
+    padding: 13px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1.5px solid var(--glass-border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.hike-trailhead-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.hike-th-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: rgba(16, 185, 129, 0.2);
+    border: 1.5px solid rgba(52, 211, 153, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.hike-th-title { font-size: 13.5px; font-weight: 800; color: #f8fafc; }
+.hike-th-sub { font-size: 11.5px; color: #94a3b8; line-height: 1.35; }
+
+.hike-tools-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+
+.hike-btn-emerald {
+    background: rgba(16, 185, 129, 0.22) !important;
+    border-color: rgba(52, 211, 153, 0.65) !important;
+    color: #a7f3d0 !important;
+}
+
+.hike-btn-cyan {
+    background: rgba(51, 204, 255, 0.18) !important;
+    border-color: rgba(51, 204, 255, 0.55) !important;
+    color: #bae6fd !important;
+}
+
+.hike-wp-quick-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.hike-wp-quick-label {
+    font-size: 11px;
+    font-weight: 800;
+    color: #94a3b8;
+}
+
+.hike-wp-chip {
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(30, 41, 59, 0.65);
+    color: #e2e8f0;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 5px 9px;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+}
+
+.hike-wp-chip:active {
+    transform: scale(0.95);
+    border-color: #34d399;
+}
+
+.hike-waypoints-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.hike-waypoints-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.hike-wp-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 13px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid var(--glass-border);
+}
+
+.hike-wp-item-main {
+    min-width: 0;
+    flex: 1;
+}
+
+.hike-wp-name {
+    font-size: 13px;
+    font-weight: 800;
+    color: #f8fafc;
+}
+
+.hike-wp-meta {
+    font-size: 11px;
+    color: #94a3b8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.hike-wp-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+/* Custom Map Markers for Hiking Mode */
+.hike-trailhead-marker {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #10b981, #047857);
+    border: 3px solid #ffffff;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+.hike-waypoint-marker {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #38bdf8, #0284c7);
+    border: 2.5px solid #ffffff;
+    box-shadow: 0 4px 14px rgba(56, 189, 248, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.hiker-beacon-marker {
+    width: 44px;
+    height: 44px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.hiker-beacon-cone {
+    position: absolute;
+    top: -26px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 46px;
+    height: 46px;
+    background: radial-gradient(ellipse at bottom, rgba(52, 211, 153, 0.65) 0%, transparent 78%);
+    clip-path: polygon(35% 100%, 65% 100%, 100% 0%, 0% 0%);
+}
+
+.hiker-beacon-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #10b981;
+    border: 3.5px solid #ffffff;
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.35), 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+@media (max-width: 640px) {
+    .hike-telemetry-strip { grid-template-columns: repeat(2, 1fr); }
+    .hike-coord-line { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .hike-coord-val { text-align: left; font-size: 11.5px; }
+}
+
+/* ============================================================================
+ * ULTRA-CLEAN 4-EDGE SWIPE COCKPIT & AUTO-HIDING SEARCH BAR (v1.5.0)
+ *   - Swipe Down Top Edge   → Search Bar, Voice Mic, Quick Chips & Coords
+ *   - Swipe Right Left Edge → AI Grok, Hike/GPS, Text HUD, Planner, History, Trip
+ *   - Swipe Left Right Edge → All Clear, Extend, 3D Cam, Car Studio, Layers, EV, Setup
+ *   - Swipe Up Bottom Edge  → Active Trip ETA Card & Quick Bottom Controls
+ * ============================================================================ */
+.hud-dock-left {
+    position: fixed;
+    left: 12px;
+    top: 52%;
+    transform: translateY(-50%);
+    z-index: 35;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+
+.hud-dock {
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+
+.dock-btn-danger {
+    background: rgba(153, 27, 27, 0.72);
+    border-color: rgba(255, 77, 109, 0.65);
+    color: #fecdd3;
+}
+
+.search-shell {
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+
+.status-cluster {
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+
+/* Bottom Swipe-Up Tray */
+.bottom-swipe-tray {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    flex: 1;
+    max-width: 560px;
+    pointer-events: auto;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+
+.bottom-quick-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 9px;
+    border-radius: 18px;
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+}
+
+.bottom-quick-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.btm-quick-btn {
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.72);
+    color: #f8fafc;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 7px 11px;
+    border-radius: var(--radius-pill);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.15s ease;
+}
+
+.btm-quick-btn:active {
+    transform: scale(0.95);
+}
+
+.btm-quick-accent {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(51, 204, 255, 0.32));
+    border-color: rgba(52, 211, 153, 0.65);
+    color: #ecfdf5;
+}
+
+/* Drag close grip bars inside Top & Bottom drawers */
+.drawer-drag-bar {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 5px 0 2px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+.drawer-drag-bar span {
+    width: 44px;
+    height: 4.5px;
+    border-radius: 99px;
+    background: rgba(203, 213, 225, 0.55);
+}
+
+body.gesture-hud .drawer-drag-bar {
+    display: flex;
+}
+
+/* ============================================================================
+ * GESTURE CLEAN COCKPIT STATE (DEFAULT: PANELS AUTO-HIDE UNTIL EDGE-SWIPED)
+ * ============================================================================ */
+body.gesture-hud:not(.drawer-top-open) .search-shell {
+    transform: translateY(calc(-100% - 36px));
+    opacity: 0;
+    pointer-events: none;
+}
+
+body.gesture-hud:not(.drawer-top-open) .status-cluster {
+    transform: translateY(-140%);
+    opacity: 0;
+    pointer-events: none;
+}
+
+body.gesture-hud:not(.drawer-left-open) .hud-dock-left {
+    transform: translate(-135%, -50%);
+    opacity: 0;
+    pointer-events: none;
+}
+
+body.gesture-hud:not(.drawer-right-open) .hud-dock {
+    transform: translate(135%, -50%);
+    opacity: 0;
+    pointer-events: none;
+}
+
+body.gesture-hud:not(.drawer-bottom-open) .bottom-swipe-tray {
+    transform: translateY(calc(100% + 42px));
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Keep Top Search drawer crisp and centered when swiped down in Gesture Mode */
+body.gesture-hud.drawer-top-open .search-shell {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 44;
+}
+
+/* Hide extra docks & handles in All Clear and Text-Only modes */
+body.all-clear-nav .hud-dock-left,
+body.all-clear-nav .bottom-swipe-tray,
+body.all-clear-full .hud-dock-left,
+body.all-clear-full .bottom-swipe-tray,
+body.text-only-mode .hud-dock-left,
+body.text-only-mode .bottom-swipe-tray,
+body.text-only-mode .edge-handle,
+body.all-clear-full .edge-handle {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    visibility: hidden !important;
+}
+
+/* ============================================================================
+ * 4 WHISPER-SUBTLE GLOWING EDGE SWIPE HANDLES
+ * ============================================================================ */
+.edge-handle {
+    display: none;
+    position: fixed;
+    z-index: 38;
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    background: rgba(9, 15, 29, 0.62);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: rgba(241, 245, 249, 0.9);
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+    transition: opacity 0.22s ease, transform 0.22s ease, border-color 0.2s ease, background 0.2s ease;
+    touch-action: none;
+}
+
+body.gesture-hud .edge-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+body.theme-light .edge-handle {
+    background: rgba(255, 255, 255, 0.78);
+    border-color: rgba(15, 23, 42, 0.16);
+    color: #0f172a;
+}
+
+.edge-handle:hover,
+.edge-handle:active {
+    border-color: var(--volt-cyan);
+    background: rgba(15, 23, 42, 0.85);
+}
+
+.edge-handle-top {
+    top: max(6px, var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%);
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 14px 6px;
+    border-radius: 999px;
+}
+
+body.gesture-hud.drawer-top-open .edge-handle-top {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -120%);
+}
+
+.edge-handle-bottom {
+    bottom: max(8px, var(--safe-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 14px 5px;
+    border-radius: 999px;
+}
+
+body.gesture-hud.drawer-bottom-open .edge-handle-bottom {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 120%);
+}
+
+.edge-handle-left {
+    left: 4px;
+    top: 52%;
+    transform: translateY(-50%);
+    padding: 16px 5px;
+    border-radius: 0 14px 14px 0;
+    border-left: none;
+}
+
+body.gesture-hud.drawer-left-open .edge-handle-left {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-120%, -50%);
+}
+
+.edge-handle-right {
+    right: 4px;
+    top: 52%;
+    transform: translateY(-50%);
+    padding: 16px 5px;
+    border-radius: 14px 0 0 14px;
+    border-right: none;
+}
+
+body.gesture-hud.drawer-right-open .edge-handle-right {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(120%, -50%);
+}
+
+.edge-grip-horiz {
+    width: 34px;
+    height: 3.5px;
+    border-radius: 99px;
+    background: rgba(56, 189, 248, 0.78);
+}
+
+.edge-grip-vert {
+    width: 4px;
+    height: 44px;
+    border-radius: 99px;
+    background: rgba(56, 189, 248, 0.78);
+}
+
+.edge-handle-left .edge-grip-vert {
+    background: rgba(52, 211, 153, 0.85);
+}
+
+.edge-handle-label {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+
+/* First-Launch Gesture Hint Pill */
+.gesture-hint-pill {
+    position: fixed;
+    top: max(54px, calc(var(--safe-top) + 46px));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 46;
+    padding: 8px 16px;
+    border-radius: var(--radius-pill);
+    background: rgba(9, 15, 29, 0.9);
+    border: 1.5px solid rgba(56, 189, 248, 0.55);
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    white-space: nowrap;
+    max-width: calc(100vw - 24px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gesture-hint-pill strong {
+    color: #38bdf8;
+    font-weight: 900;
+}
+
+@media (max-width: 780px) {
+    .hud-dock-left { left: 8px; top: 54%; gap: 5px; }
+    .bottom-swipe-tray { align-items: stretch; max-width: 100%; }
+    .edge-handle-bottom { bottom: max(6px, var(--safe-bottom)); }
+}
+
+
+
 
 
 

@@ -61,8 +61,8 @@
             <div id="nav-next-step" class="volt-nav-then">Then: Turn left onto The Embarcadero</div>
         </section>
 
-        <!-- Neon-Style Search, Voice Copilot & Multi-Stop Trigger Bar -->
-        <section id="search-shell" class="search-shell">
+        <!-- Neon-Style Search, Voice Copilot & Multi-Stop Trigger Bar (Swipe Down from Top Edge) -->
+        <section id="search-shell" class="search-shell" aria-label="Search and Quick Actions Drawer">
             <div class="glass-card search-bar">
                 <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
                     <circle cx="11" cy="11" r="7.5" />
@@ -99,6 +99,7 @@
 
             <!-- Quick Power-Nav Chips -->
             <div id="quick-chips" class="quick-chips">
+                <button id="chip-hike-mode" class="poi-chip poi-chip-hike" title="Hiking Mode: Live GPS Coordinates, Breadcrumbs, Waypoints &amp; Trailhead Return">🥾 Hike &amp; Coords</button>
                 <button id="chip-all-clear" class="poi-chip poi-chip-clear" title="All Clear Clean Mode (Nav-Only / Full Map)">✨ All Clear</button>
                 <button id="chip-extend-view" class="poi-chip poi-chip-cyan" title="Extend Full-Bleed Panoramic View">⛶ Extend View</button>
                 <button id="chip-grok-quick" class="poi-chip poi-chip-grok">🤖 Ask Grok AI</button>
@@ -112,8 +113,26 @@
                 <button class="poi-chip" data-poi="parking">🅿️ Parking</button>
             </div>
 
+            <!-- ALWAYS-VISIBLE LIVE GPS COORDINATES STRIP (FOR HIKERS & DRIVERS) -->
+            <div id="coords-hud-pill" class="coords-hud-pill" aria-live="polite" title="Live GPS Coordinates — Tap coordinates to cycle DD / DMS / UTM format">
+                <button id="btn-coords-format" class="coords-readout-btn" title="Tap to switch format: Decimal Degrees / DMS / UTM">
+                    <span class="coords-pin-dot" id="coords-gps-dot"></span>
+                    <span id="coords-hud-text" class="coords-hud-text">37.78950° N, 122.40180° W</span>
+                    <span id="coords-hud-format-tag" class="coords-fmt-tag">DD</span>
+                </button>
+                <span id="coords-hud-elev" class="coords-meta-chip" title="Elevation / Altitude">⛰️ —</span>
+                <span id="coords-hud-trailhead" class="coords-meta-chip coords-trailhead-chip hidden" title="Straight-line distance &amp; bearing back to Trailhead">⛺ 0.0 mi</span>
+                <button id="btn-coords-copy" class="coords-action-btn" title="Copy exact GPS coordinates">📋</button>
+                <button id="btn-coords-share" class="coords-action-btn coords-share-btn" title="Share / SOS exact GPS location">📤</button>
+            </div>
+
             <!-- Quick Search Autocomplete Dropdown -->
             <div id="search-results" class="glass-card search-results hidden"></div>
+
+            <!-- Subtle drag-up close pill for Top Drawer -->
+            <button id="btn-close-top-drawer" class="drawer-drag-bar top-drawer-bar" title="Swipe up or tap to hide Search &amp; Quick Actions" aria-label="Hide Search Panel">
+                <span></span>
+            </button>
         </section>
 
         <!-- Status & Clock (Wide EV Display) -->
@@ -130,32 +149,42 @@
         </aside>
     </header>
 
-    <!-- RIGHT FLOATING NEON-STYLE ACTION DOCK -->
-    <nav class="hud-dock" aria-label="Map Controls">
-        <button id="btn-all-clear" class="dock-btn dock-btn-clear" title="All Clear Mode: Nav-Only Clean → Pure Full Map → Full HUD">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-                <path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" stroke-linejoin="round" />
-                <path d="M5 17l1 2.2L8.2 20 6 20.8 5 23l-1-2.2L1.8 20 4 19.2 5 17z" stroke-linejoin="round" />
-                <path d="M19 14l.8 1.8 1.8.8-1.8.8L19 19.2l-.8-1.8-1.8-.8 1.8-.8.8-1.8z" stroke-linejoin="round" />
-            </svg>
-            <span>Clear</span>
-        </button>
+    <!-- 4-EDGE SWIPE PULL HANDLES (CLEAN GESTURE COCKPIT) -->
+    <button id="edge-handle-top" class="edge-handle edge-handle-top" title="Swipe down or tap for Search &amp; Quick Chips" aria-label="Open Top Search Panel">
+        <span class="edge-grip-horiz"></span>
+        <span class="edge-handle-label">🔍 Search</span>
+    </button>
+    <button id="edge-handle-left" class="edge-handle edge-handle-left" title="Swipe right or tap for AI, Hike, Route &amp; Trip Tools" aria-label="Open Left Navigation &amp; AI Dock">
+        <span class="edge-grip-vert"></span>
+    </button>
+    <button id="edge-handle-right" class="edge-handle edge-handle-right" title="Swipe left or tap for 3D Map, Car Studio &amp; View Controls" aria-label="Open Right Map Controls Dock">
+        <span class="edge-grip-vert"></span>
+    </button>
+    <button id="edge-handle-bottom" class="edge-handle edge-handle-bottom" title="Swipe up or tap for Trip Telemetry &amp; Quick Controls" aria-label="Open Bottom Trip Tray">
+        <span class="edge-handle-label">⌃ Trip</span>
+        <span class="edge-grip-horiz"></span>
+    </button>
 
-        <button id="btn-extend-view" class="dock-btn" title="Extend View: Full-Bleed Immersive Screen &amp; Wide 3D Horizon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="15 3 21 3 21 9" />
-                <polyline points="9 21 3 21 3 15" />
-                <line x1="21" y1="3" x2="14" y2="10" />
-                <line x1="3" y1="21" x2="10" y2="14" />
-            </svg>
-            <span id="extend-view-label">Extend</span>
-        </button>
+    <!-- FIRST-LAUNCH GESTURE HINT PILL (AUTO-FADES CLEANLY) -->
+    <div id="gesture-hint-pill" class="gesture-hint-pill hidden" role="status">
+        <span>Swipe edges: <strong>↓ Search</strong> • <strong>→ AI &amp; Hike</strong> • <strong>← Map &amp; 3D Car</strong> • <strong>↑ Trip</strong></span>
+    </div>
 
+    <!-- LEFT SWIPE-OUT DOCK: AI, HIKING, ROUTES, HISTORY & SAFETY -->
+    <nav id="hud-dock-left" class="hud-dock-left" aria-label="AI, Hiking and Navigation Tools">
         <button id="btn-grok" class="dock-btn dock-btn-grok" title="Grok AI Voice Co-Pilot (Speak to Grok &amp; Auto-Redirect)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                 <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" stroke-linejoin="round" />
             </svg>
             <span>Grok</span>
+        </button>
+
+        <button id="btn-hike-mode" class="dock-btn dock-btn-hike" title="Hiking &amp; Trail Mode — Live GPS Coordinates, Breadcrumb Trail, Waypoints &amp; SOS Share">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 19l6-11 4 6 3-4 5 9H3z" />
+                <circle cx="16.5" cy="5.5" r="1.5" />
+            </svg>
+            <span>Hike</span>
         </button>
 
         <button id="btn-text-hud-quick" class="dock-btn" title="Switch to Large Auto-Scrolling Text-Only Navigation HUD">
@@ -175,12 +204,51 @@
             <span>Route</span>
         </button>
 
-        <button id="btn-history" class="dock-btn" title="Navigation History (Dates, Times & Trips)">
+        <button id="btn-history" class="dock-btn" title="Navigation History (Dates, Times &amp; Trips)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                 <circle cx="12" cy="12" r="9" />
                 <polyline points="12 7 12 12 15.5 14" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
             <span>History</span>
+        </button>
+
+        <button id="btn-safety-hub" class="dock-btn" title="Live Trip Computer, GPS Telemetry &amp; Emergency Quick-Assist">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2l8 4v6c0 5-3.4 9.3-8 10-4.6-.7-8-5-8-10V6l8-4z" />
+                <path d="M12 8v4M12 16h.01" />
+            </svg>
+            <span>Trip</span>
+        </button>
+
+        <button id="btn-wrong-turn-dock" class="dock-btn dock-btn-danger" title="Test Wrong-Turn Screen Quake &amp; Auto-Reroute">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <span>Quake</span>
+        </button>
+    </nav>
+
+    <!-- RIGHT SWIPE-OUT DOCK: MAP, 3D CAR, VIEW & AUDIO CONTROLS -->
+    <nav id="hud-dock-right" class="hud-dock" aria-label="Map Controls">
+        <button id="btn-all-clear" class="dock-btn dock-btn-clear" title="All Clear Mode: Nav-Only Clean → Pure Full Map → Full HUD">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                <path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" stroke-linejoin="round" />
+                <path d="M5 17l1 2.2L8.2 20 6 20.8 5 23l-1-2.2L1.8 20 4 19.2 5 17z" stroke-linejoin="round" />
+                <path d="M19 14l.8 1.8 1.8.8-1.8.8L19 19.2l-.8-1.8-1.8-.8 1.8-.8.8-1.8z" stroke-linejoin="round" />
+            </svg>
+            <span>Clear</span>
+        </button>
+
+        <button id="btn-extend-view" class="dock-btn" title="Extend View: Full-Bleed Immersive Screen &amp; Wide 3D Horizon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 3 21 3 21 9" />
+                <polyline points="9 21 3 21 3 15" />
+                <line x1="21" y1="3" x2="14" y2="10" />
+                <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+            <span id="extend-view-label">Extend</span>
         </button>
 
         <button id="btn-camera-mode" class="dock-btn active" title="Camera Mode (3D Chase / Orbit / 2D)">
@@ -191,7 +259,7 @@
             <span id="camera-mode-label">3D</span>
         </button>
 
-        <button id="btn-car-studio" class="dock-btn" title="3D Car Scale & Paint Color (Pinch on Car to Scale)">
+        <button id="btn-car-studio" class="dock-btn" title="3D Car Scale &amp; Paint Color (Pinch on Car to Scale)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M5 14l1.6-4.4A2.5 2.5 0 0 1 9 8h6a2.5 2.5 0 0 1 2.4 1.6L19 14" stroke-linecap="round" />
                 <rect x="3" y="13.5" width="18" height="4.5" rx="1.8" />
@@ -201,7 +269,7 @@
             <span>Car</span>
         </button>
 
-        <button id="btn-layers" class="dock-btn" title="Map Style & Google Earth 3D">
+        <button id="btn-layers" class="dock-btn" title="Map Style &amp; Google Earth 3D">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polygon points="12 2 2 7 12 12 22 7 12 2" />
                 <polyline points="2 12 12 17 22 12" />
@@ -210,7 +278,7 @@
             <span id="style-short-label">Neon</span>
         </button>
 
-        <button id="btn-ev" class="dock-btn" title="Toggle EV Fast Chargers & Stations">
+        <button id="btn-ev" class="dock-btn" title="Toggle EV Fast Chargers &amp; Stations">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                 <path d="M13 2L4 14h7l-1 8 9-12h7l1-8z" />
             </svg>
@@ -237,14 +305,6 @@
                 <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
             </svg>
             <span>Lock</span>
-        </button>
-
-        <button id="btn-safety-hub" class="dock-btn" title="Live Trip Computer, GPS Telemetry &amp; Emergency Quick-Assist">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2l8 4v6c0 5-3.4 9.3-8 10-4.6-.7-8-5-8-10V6l8-4z" />
-                <path d="M12 8v4M12 16h.01" />
-            </svg>
-            <span>Trip</span>
         </button>
 
         <button id="btn-settings" class="dock-btn" title="Settings, Large Text Mode, Grok AI &amp; Google Earth 3D">
@@ -366,39 +426,55 @@
             </div>
         </section>
 
-        <!-- Neon-Style Rounded Bottom ETA Trip Bar + Low Battery Auto-Charger Guard -->
-        <section id="trip-bar" class="glass-card trip-bar hidden" aria-label="Active Trip">
-            <!-- Low EV Battery Arrival Guard -->
-            <div id="low-battery-banner" class="low-battery-banner hidden">
-                <span id="low-battery-text">⚡ Low arrival battery predicted — Add nearest Fast Charger?</span>
-                <button id="btn-insert-charger" class="pill-btn pill-btn-cyan">+ Insert Charger</button>
-            </div>
-            <div class="trip-dest-row">
-                <div class="trip-dest-info">
-                    <div class="trip-title-line">
-                        <span id="trip-dest-name" class="trip-dest-name">Ferry Building Marketplace</span>
-                        <span id="trip-stops-badge" class="trip-stops-badge hidden">2 stops</span>
+        <!-- BOTTOM SWIPE-UP TRAY: Active Trip ETA Bar + Quick Cockpit Controls -->
+        <div id="bottom-swipe-tray" class="bottom-swipe-tray" aria-label="Bottom Trip and Quick Controls Tray">
+            <button id="btn-close-bottom-drawer" class="drawer-drag-bar bottom-drawer-bar" title="Swipe down or tap to hide Bottom Tray" aria-label="Hide Bottom Tray">
+                <span></span>
+            </button>
+
+            <!-- Neon-Style Rounded Bottom ETA Trip Bar + Low Battery Auto-Charger Guard -->
+            <section id="trip-bar" class="glass-card trip-bar hidden" aria-label="Active Trip">
+                <!-- Low EV Battery Arrival Guard -->
+                <div id="low-battery-banner" class="low-battery-banner hidden">
+                    <span id="low-battery-text">⚡ Low arrival battery predicted — Add nearest Fast Charger?</span>
+                    <button id="btn-insert-charger" class="pill-btn pill-btn-cyan">+ Insert Charger</button>
+                </div>
+                <div class="trip-dest-row">
+                    <div class="trip-dest-info">
+                        <div class="trip-title-line">
+                            <span id="trip-dest-name" class="trip-dest-name">Ferry Building Marketplace</span>
+                            <span id="trip-stops-badge" class="trip-stops-badge hidden">2 stops</span>
+                        </div>
+                        <div class="trip-metrics">
+                            <span id="trip-eta" class="metric-strong">12 min</span>
+                            <span class="dot-sep">•</span>
+                            <span id="trip-arrival" class="metric-arrival">9:34 PM</span>
+                            <span class="dot-sep">•</span>
+                            <span id="trip-distance">3.2 mi</span>
+                            <span class="dot-sep">•</span>
+                            <span id="trip-battery" class="metric-ev">⚡ 82% → 78%</span>
+                        </div>
                     </div>
-                    <div class="trip-metrics">
-                        <span id="trip-eta" class="metric-strong">12 min</span>
-                        <span class="dot-sep">•</span>
-                        <span id="trip-arrival" class="metric-arrival">9:34 PM</span>
-                        <span class="dot-sep">•</span>
-                        <span id="trip-distance">3.2 mi</span>
-                        <span class="dot-sep">•</span>
-                        <span id="trip-battery" class="metric-ev">⚡ 82% → 78%</span>
+                    <div class="trip-actions">
+                        <button id="btn-trip-edit" class="pill-btn pill-btn-purple" title="Edit or Add Stops">Stops</button>
+                        <button id="btn-steps" class="pill-btn" title="View Turn List">Turns</button>
+                        <button id="btn-end-trip" class="pill-btn pill-btn-danger" title="End Navigation">End</button>
                     </div>
                 </div>
-                <div class="trip-actions">
-                    <button id="btn-trip-edit" class="pill-btn pill-btn-purple" title="Edit or Add Stops">Stops</button>
-                    <button id="btn-steps" class="pill-btn" title="View Turn List">Turns</button>
-                    <button id="btn-end-trip" class="pill-btn pill-btn-danger" title="End Navigation">End</button>
+                <div class="trip-progress-track">
+                    <div id="trip-progress-fill" class="trip-progress-fill" style="width: 12%"></div>
                 </div>
+            </section>
+
+            <!-- Bottom Quick-Action Command Strip -->
+            <div class="glass-card bottom-quick-strip" role="toolbar" aria-label="Quick Bottom Actions">
+                <button id="btn-btm-demo" class="btm-quick-btn">▶️ Demo</button>
+                <button id="btn-btm-park" class="btm-quick-btn">🅿️ Park Here</button>
+                <button id="btn-btm-coords" class="btm-quick-btn">📍 Copy GPS</button>
+                <button id="btn-btm-share" class="btm-quick-btn">🆘 SOS Share</button>
+                <button id="btn-btm-clear" class="btm-quick-btn btm-quick-accent">✨ All Clear</button>
             </div>
-            <div class="trip-progress-track">
-                <div id="trip-progress-fill" class="trip-progress-fill" style="width: 12%"></div>
-            </div>
-        </section>
+        </div>
     </footer>
 
     <!-- GROK AI VOICE CO-PILOT BRIDGE MODAL (SPEAK TO GROK -> TRANSCRIBE -> AUTO-REDIRECT) -->
@@ -670,6 +746,17 @@
 
                 <div class="setting-row">
                     <div>
+                        <div class="setting-label">Gesture Clean Cockpit (4-Edge Swipes)</div>
+                        <div class="setting-desc">Auto-hide Search &amp; side/bottom docks; swipe from Top, Left, Right, or Bottom edges to reveal</div>
+                    </div>
+                    <label class="switch">
+                        <input id="toggle-gesture-hud" type="checkbox" checked />
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="setting-row">
+                    <div>
                         <div class="setting-label">Auto Day / Night Map Theme</div>
                         <div class="setting-desc">Automatically switch Pulse Day (6:30 AM–6:30 PM) &amp; Neon Night</div>
                     </div>
@@ -715,6 +802,112 @@
             </div>
         </div>
     </div>
+
+    <!-- HIKER & OUTDOOR TRAIL HUB MODAL (LIVE COORDINATES, BREADCRUMBS, WAYPOINTS & SOS SHARE) -->
+    <section id="hike-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Hiking and GPS Coordinates Hub">
+        <div class="glass-card planner-card hike-card">
+            <div class="drawer-header">
+                <div class="planner-title-group">
+                    <span class="volt-badge-dot hike-dot"></span>
+                    <div>
+                        <h3>Hiker &amp; Trail GPS Hub</h3>
+                        <p class="planner-subtitle">Live GPS coordinates, breadcrumb trail, trailhead return &amp; SOS share</p>
+                    </div>
+                </div>
+                <button id="btn-close-hike" class="icon-mini" aria-label="Close">✕</button>
+            </div>
+
+            <!-- Hiking Mode Master Switch -->
+            <div class="hike-mode-toggle-row">
+                <div>
+                    <div class="setting-label">🥾 Hiking &amp; Foot-Trail Mode</div>
+                    <div class="setting-desc">Footpath routing, glowing breadcrumb trail recorder &amp; hiker compass beacon</div>
+                </div>
+                <label class="switch">
+                    <input id="toggle-hike-mode" type="checkbox" />
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <!-- Live Multi-Format Coordinates Panel -->
+            <div class="hike-coords-panel">
+                <div class="hike-coords-top">
+                    <span class="hike-section-tag">🛰️ YOUR EXACT GPS LOCATION</span>
+                    <span id="hike-gps-status" class="wakelock-pill">GPS Ready</span>
+                </div>
+                <div class="hike-coord-line">
+                    <span class="hike-coord-label">Decimal (DD)</span>
+                    <code id="hike-coord-dd" class="hike-coord-val">37.78950° N, 122.40180° W</code>
+                </div>
+                <div class="hike-coord-line">
+                    <span class="hike-coord-label">DMS</span>
+                    <code id="hike-coord-dms" class="hike-coord-val">37°47'22.2"N 122°24'06.5"W</code>
+                </div>
+                <div class="hike-coord-line">
+                    <span class="hike-coord-label">UTM Grid</span>
+                    <code id="hike-coord-utm" class="hike-coord-val">10S 552679E 4182572N</code>
+                </div>
+                <div class="hike-telemetry-strip">
+                    <div class="hike-mini-stat">
+                        <span>ELEVATION</span>
+                        <strong id="hike-elevation">—</strong>
+                    </div>
+                    <div class="hike-mini-stat">
+                        <span>HEADING</span>
+                        <strong id="hike-heading">NE 46°</strong>
+                    </div>
+                    <div class="hike-mini-stat">
+                        <span>ACCURACY</span>
+                        <strong id="hike-accuracy">Ready</strong>
+                    </div>
+                    <div class="hike-mini-stat">
+                        <span>BREADCRUMB</span>
+                        <strong id="hike-crumb-dist">0.0 mi</strong>
+                    </div>
+                </div>
+                <div class="hike-share-row">
+                    <button id="btn-hike-copy" class="secondary-btn">📋 Copy Coords</button>
+                    <button id="btn-hike-sos-share" class="volt-go-btn hike-sos-btn">🆘 Share Location / SOS</button>
+                </div>
+            </div>
+
+            <!-- Trailhead Return & Breadcrumb Controls -->
+            <div class="hike-trailhead-card">
+                <div class="hike-trailhead-info">
+                    <span class="hike-th-icon">⛺</span>
+                    <div>
+                        <div class="hike-th-title">Trailhead / Basecamp Return</div>
+                        <div id="hike-trailhead-status" class="hike-th-sub">Not set yet — tap "Set Trailhead" at your starting point</div>
+                    </div>
+                </div>
+                <div class="hike-tools-grid">
+                    <button id="btn-set-trailhead" class="secondary-btn">⛺ Set Trailhead</button>
+                    <button id="btn-backtrack-trailhead" class="secondary-btn hike-btn-emerald">↩️ Backtrack Home</button>
+                    <button id="btn-drop-waypoint" class="secondary-btn hike-btn-cyan">📍 Drop Waypoint</button>
+                    <button id="btn-clear-breadcrumbs" class="secondary-btn">🧹 Clear Trail</button>
+                </div>
+            </div>
+
+            <!-- Quick Waypoint Label Chips -->
+            <div class="hike-wp-quick-row">
+                <span class="hike-wp-quick-label">Quick Pin:</span>
+                <button class="hike-wp-chip" data-wp="💧 Water Source">💧 Water</button>
+                <button class="hike-wp-chip" data-wp="🌄 Scenic Overlook">🌄 View</button>
+                <button class="hike-wp-chip" data-wp="🔀 Trail Fork">🔀 Fork</button>
+                <button class="hike-wp-chip" data-wp="🏕️ Camp Site">🏕️ Camp</button>
+                <button class="hike-wp-chip" data-wp="🚗 Trailhead Car">🚗 Car</button>
+            </div>
+
+            <!-- Saved Trail Waypoints List -->
+            <div class="hike-waypoints-wrap">
+                <div class="hike-coords-top">
+                    <span class="hike-section-tag">📍 SAVED TRAIL WAYPOINTS</span>
+                    <button id="btn-clear-waypoints" class="pill-btn pill-btn-danger">Clear Pins</button>
+                </div>
+                <div id="hike-waypoints-list" class="hike-waypoints-list"></div>
+            </div>
+        </div>
+    </section>
 
     <!-- LIVE TRIP COMPUTER & EMERGENCY SAFETY HUB MODAL -->
     <section id="safety-hub-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Trip Computer and Safety Hub">
