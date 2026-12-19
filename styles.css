@@ -2214,3 +2214,35 @@ body.screen-quake {
     .missed-route-banner { padding: 12px; gap: 10px; }
 }
 
+/* 3D Vehicle Paint Swatch Picker */
+.car-paint-swatches {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.paint-swatch {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    padding: 0;
+}
+
+.paint-swatch:hover {
+    transform: scale(1.12);
+}
+
+.paint-swatch.active {
+    border-color: var(--volt-cyan);
+    box-shadow: 0 0 0 3px rgba(51, 204, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.45);
+    transform: scale(1.12);
+}
+
+.ev-car-marker.hidden-by-3d {
+    display: none !important;
+}
+
+

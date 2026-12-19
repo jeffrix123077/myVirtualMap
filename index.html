@@ -517,10 +517,24 @@
 
                 <div class="setting-row">
                     <div>
-                        <div class="setting-label">3D Camera Pitch</div>
-                        <div class="setting-desc">Horizon tilt angle (<span id="pitch-val">64°</span>)</div>
+                        <div class="setting-label">3D Vehicle Paint</div>
+                        <div class="setting-desc">Customize your 3D chase-cam EV finish</div>
                     </div>
-                    <input id="pitch-slider" type="range" min="35" max="72" value="64" />
+                    <div class="car-paint-swatches" id="car-paint-swatches" role="radiogroup" aria-label="3D Car Paint Color">
+                        <button class="paint-swatch active" data-color="pearl-white" title="Pearl White" style="background:linear-gradient(135deg,#ffffff,#cbd5e1);"></button>
+                        <button class="paint-swatch" data-color="midnight-silver" title="Midnight Silver" style="background:linear-gradient(135deg,#94a3b8,#334155);"></button>
+                        <button class="paint-swatch" data-color="deep-blue" title="Deep Blue" style="background:linear-gradient(135deg,#3b82f6,#1e3a8a);"></button>
+                        <button class="paint-swatch" data-color="ultra-red" title="Ultra Red" style="background:linear-gradient(135deg,#ef4444,#991b1b);"></button>
+                        <button class="paint-swatch" data-color="stealth-black" title="Stealth Black" style="background:linear-gradient(135deg,#334155,#020617);"></button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-label">3D Chase-Cam Pitch</div>
+                        <div class="setting-desc">Low-angle horizon tilt (<span id="pitch-val">70°</span>)</div>
+                    </div>
+                    <input id="pitch-slider" type="range" min="35" max="78" value="70" />
                 </div>
 
                 <div class="setting-row">
@@ -627,6 +641,7 @@
     <div id="toast" class="toast hidden" role="status"></div>
 
     <script src="lib/maplibre-gl.js"></script>
+    <script src="car3d.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 {
   "name": "VoltNav 3D",
   "short_name": "VoltNav 3D",
-  "description": "AI-Powered 3D EV Virtual Navigation Map with Auto-Scrolling Text-Only HUD, Wrong-Turn Quake Auto-Reroute, Grok AI Voice Co-Pilot Bridge, Dynamic Lane Guidance & EV Battery Guard.",
+  "description": "AI-Powered 3D EV Virtual Navigation Map featuring a real-time WebGL 3D Chase-Cam EV Sedan, Auto-Scrolling Text-Only HUD, Wrong-Turn Quake Auto-Reroute, Grok AI Voice Bridge, Dynamic Lane Guidance & EV Battery Guard.",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "any",

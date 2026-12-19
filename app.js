@@ -118,7 +118,8 @@
     const state = {
         styleId: localStorage.getItem('mtvm_style') || 'volt-dark',
         units: localStorage.getItem('mtvm_units') || 'imperial',
-        pitch: Number(localStorage.getItem('mtvm_pitch') || 64),
+        pitch: Number(localStorage.getItem('mtvm_pitch') || 70),
+        carColor: localStorage.getItem('mtvm_car_color') || 'pearl-white',
         buildings3d: localStorage.getItem('mtvm_3d_buildings') !== 'false',
         textOnlyMode: localStorage.getItem('mtvm_text_only_mode') === 'true',
         voiceEnabled: localStorage.getItem('mtvm_voice') !== 'false',
@@ -129,6 +130,13 @@
         cameraMode: 'chase',
         cameraLocked: true,
         evVisible: false,
+        car3dLayer: null,
+        carRollDeg: 0,
+        carAccelPitchDeg: 0,
+        prevSpeedMps: 0,
+        prevHeading: DEFAULT_POS.heading,
+        isBraking: false,
+        upcomingTurnDir: null,
 
         // Vehicle & Auto-Parking State
         pos: {
@@ -336,6 +344,7 @@
         unitToggle: document.getElementById('unit-toggle'),
         batterySlider: document.getElementById('battery-slider'),
         batteryVal: document.getElementById('battery-val'),
+        carPaintSwatches: document.getElementById('car-paint-swatches'),
         pitchSlider: document.getElementById('pitch-slider'),
         pitchVal: document.getElementById('pitch-val'),
         toggle3dBuildings: document.getElementById('toggle-3d-buildings'),
@@ -701,11 +710,11 @@
             container: 'map',
             style: buildVectorStyle(initialStyle),
             center: [state.pos.lng, state.pos.lat],
-            zoom: 16.4,
+            zoom: 17.1,
             pitch: state.pitch,
             bearing: state.pos.heading,
             antialias: true,
-            maxPitch: 75,
+            maxPitch: 78,
             attributionControl: true
         });
 
@@ -715,8 +724,10 @@
             state.mapReady = true;
             ensureRouteLayers();
             ensureCarMarker();
+            ensure3DCarLayer();
             renderParkedMarker();
             attachLivePlanetTilesIfOnline();
+            updateVehicleVisuals();
 
             if (state.evVisible) renderEvMarkers();
 
@@ -726,6 +737,7 @@
 
         state.map.on('style.load', () => {
             ensureRouteLayers();
+            ensure3DCarLayer();
             if (state.route) renderRouteOnMap();
             attachLivePlanetTilesIfOnline();
         });
@@ -821,6 +833,38 @@
             .setLngLat([state.pos.lng, state.pos.lat])
             .setRotation(state.pos.heading)
             .addTo(state.map);
+    }
+
+    // Attach True 3D Procedural WebGL EV Sedan (Unreal Chase-Cam Visualization!)
+    function ensure3DCarLayer() {
+        const m = state.map;
+        if (!m || !window.VoltNav3DCar) return;
+        try {
+            if (!m.getLayer('voltnav-3d-ev-car')) {
+                state.car3dLayer = window.VoltNav3DCar.createLayer(() => ({
+                    lat: state.pos.lat,
+                    lng: state.pos.lng,
+                    heading: state.pos.heading,
+                    speedMps: state.pos.speedMps,
+                    carColor: state.carColor,
+                    isNight: state.styleId === 'volt-dark',
+                    isBraking: state.isBraking,
+                    turnSignal: state.upcomingTurnDir,
+                    rollDeg: state.carRollDeg,
+                    accelPitchDeg: state.carAccelPitchDeg
+                }));
+                m.addLayer(state.car3dLayer);
+            }
+            // Hide flat 2D DOM marker whenever true 3D WebGL EV car is active
+            if (state.carMarker) {
+                state.carMarker.getElement()?.classList.add('hidden-by-3d');
+            }
+        } catch (err) {
+            console.warn('Fallback to 2D car marker:', err);
+            if (state.carMarker) {
+                state.carMarker.getElement()?.classList.remove('hidden-by-3d');
+            }
+        }
     }
 
     /* ========================================================================
@@ -1691,6 +1735,12 @@
         const nextStep = r.steps[stepIdx + 1];
         const totalVia = Math.max(0, (r.stops?.length || 2) - 2);
 
+        // Drive automatic 3D EV rear amber turn signals when within 220m of a turn
+        const mod = String(curStep.maneuver?.modifier || '').toLowerCase();
+        if (distToManeuver < 220 && mod.includes('left')) state.upcomingTurnDir = 'left';
+        else if (distToManeuver < 220 && mod.includes('right')) state.upcomingTurnDir = 'right';
+        else state.upcomingTurnDir = null;
+
         // Dynamic Speed Limit hint from road name
         const roadTxt = `${curStep.name || ''} ${curStep.instruction || ''}`;
         state.currentSpeedLimitMph = /\b(I-\d+|US-\d+|Hwy|Highway|Freeway|Expressway)\b/i.test(roadTxt)
@@ -1906,6 +1956,18 @@
     }
 
     function updateVehicleVisuals() {
+        // Compute realistic dynamic cornering body roll & braking squat/dive for the 3D EV sedan
+        let dHeading = ((state.pos.heading - state.prevHeading + 540) % 360) - 180;
+        state.prevHeading = state.pos.heading;
+        const targetRoll = Math.max(-5.5, Math.min(5.5, dHeading * 0.45));
+        state.carRollDeg = state.carRollDeg * 0.78 + targetRoll * 0.22;
+
+        const dSpeed = state.pos.speedMps - state.prevSpeedMps;
+        state.prevSpeedMps = state.pos.speedMps;
+        state.isBraking = dSpeed < -0.35 || (state.pos.speedMps < 0.4 && state.gear === 'D');
+        const targetPitch = Math.max(-2.5, Math.min(2.5, -dSpeed * 1.4));
+        state.carAccelPitchDeg = state.carAccelPitchDeg * 0.8 + targetPitch * 0.2;
+
         if (state.carMarker) {
             state.carMarker.setLngLat([state.pos.lng, state.pos.lat]);
             state.carMarker.setRotation(state.pos.heading);
@@ -1914,13 +1976,28 @@
             if (state.cameraLocked) syncGoogleEarthCamera();
         } else if (state.map && state.cameraLocked) {
             const speedMph = state.pos.speedMps * 2.23694;
-            const dynamicZoom = state.cameraMode === 'top2d' ? 15.2 : Math.max(15.2, Math.min(17.0, 16.8 - (speedMph / 85) * 1.4));
+            // Dramatic low-angle Unreal chase-cam framing: car in lower foreground looking down the road
+            const dynamicZoom = state.cameraMode === 'top2d'
+                ? 15.2
+                : Math.max(16.1, Math.min(17.5, 17.35 - (speedMph / 90) * 1.15));
             const bearing = state.cameraMode === 'top2d'
                 ? 0
                 : state.cameraMode === 'orbit'
                     ? (state.pos.heading + ((performance.now() * 0.008) % 360)) % 360
                     : state.pos.heading;
-            state.map.jumpTo({ center: [state.pos.lng, state.pos.lat], zoom: dynamicZoom, pitch: state.cameraMode === 'top2d' ? 0 : state.pitch, bearing });
+            const chasePadding = state.cameraMode === 'chase'
+                ? { top: Math.round(window.innerHeight * 0.34), bottom: 0, left: 0, right: 0 }
+                : { top: 0, bottom: 0, left: 0, right: 0 };
+            state.map.jumpTo({
+                center: [state.pos.lng, state.pos.lat],
+                zoom: dynamicZoom,
+                pitch: state.cameraMode === 'top2d' ? 0 : state.pitch,
+                bearing,
+                padding: chasePadding
+            });
+            state.map.triggerRepaint();
+        } else if (state.map) {
+            state.map.triggerRepaint();
         }
         updateTelemetryHud();
     }
@@ -3185,6 +3262,17 @@
             window.VoltNavAndroidBridge?.saveStartingBatteryPct?.(state.startingBatteryPct);
             if (state.route) updateNavHud(state.demoProgressMeters);
         });
+        el.carPaintSwatches?.querySelectorAll('.paint-swatch').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const color = btn.dataset.color || 'pearl-white';
+                state.carColor = color;
+                localStorage.setItem('mtvm_car_color', color);
+                el.carPaintSwatches.querySelectorAll('.paint-swatch').forEach((s) => s.classList.toggle('active', s.dataset.color === color));
+                state.map?.triggerRepaint();
+                const label = window.VoltNav3DCar?.PAINT_PRESETS?.[color]?.name || color;
+                showToast(`3D EV Paint: ${label}`);
+            });
+        });
         el.pitchSlider.addEventListener('input', () => {
             state.pitch = Number(el.pitchSlider.value);
             el.pitchVal.textContent = `${state.pitch}°`;
@@ -3240,6 +3328,9 @@
         if (el.batteryVal) el.batteryVal.textContent = `${state.startingBatteryPct}%`;
         el.pitchSlider.value = String(state.pitch);
         el.pitchVal.textContent = `${state.pitch}°`;
+        el.carPaintSwatches?.querySelectorAll('.paint-swatch').forEach((s) => {
+            s.classList.toggle('active', s.dataset.color === state.carColor);
+        });
         el.toggle3dBuildings.checked = state.buildings3d;
         el.toggleTextOnlyMode.checked = state.textOnlyMode;
         el.settingsModal.classList.remove('hidden');
