@@ -623,29 +623,33 @@
         uniform float u_tintAlpha;
         uniform float u_brakeGlow;
         uniform float u_headlightBoost;
-        uniform float u_turnSignal; // -1 left, +1 right, 2 hazards
+        uniform float u_turnSignal; // -1 right (-X), +1 left (+X), 2 hazards
         uniform float u_roadOffset;
         uniform float u_speedRatio;
+        uniform float u_steerCurve;
         uniform float u_time;
         uniform float u_roadAlpha;
 
         void main() {
             int mat = int(v_mat + 0.5);
 
-            // 9: Animated Cyber-Neon Moving Highway Turntable
+            // 9: Animated Cyber-Neon Moving Highway Turntable (curves smoothly with steering!)
             if (mat == 9) {
                 float radialFade = clamp(v_aux, 0.0, 1.0);
                 float r = length(v_localPos.xy);
                 float ringGlow = smoothstep(0.14, 0.0, abs(r - 4.45)) * 0.65;
 
+                // Bend road lanes in the direction the front wheels are steering
+                float curvedX = v_localPos.x + u_steerCurve * (v_localPos.y * v_localPos.y) * 0.065;
+
                 // Scrolling dashed center & side highway lines along Y
                 float scrollY = v_localPos.y - u_roadOffset;
                 float dash = step(0.42, fract(scrollY * 0.42));
-                float centerLane = smoothstep(0.08, 0.02, abs(v_localPos.x)) * dash * (0.28 + 0.45 * u_speedRatio);
-                float sideLines = (smoothstep(0.07, 0.015, abs(abs(v_localPos.x) - 1.52))) * 0.42;
+                float centerLane = smoothstep(0.08, 0.02, abs(curvedX)) * dash * (0.28 + 0.45 * u_speedRatio);
+                float sideLines = (smoothstep(0.07, 0.015, abs(abs(curvedX) - 1.52))) * 0.42;
 
                 // Subtle moving cyber grid
-                float gx = smoothstep(0.035, 0.0, abs(fract(v_localPos.x * 0.75 + 0.5) - 0.5));
+                float gx = smoothstep(0.035, 0.0, abs(fract(curvedX * 0.75 + 0.5) - 0.5));
                 float gy = smoothstep(0.035, 0.0, abs(fract(scrollY * 0.75 + 0.5) - 0.5));
                 float grid = max(gx, gy) * 0.14;
 
@@ -828,6 +832,7 @@
 
         // Driving & Toy Fun Animation State
         let wheelSpin = 0;
+        let wheelSteerDeg = 0; // + = steering right (-X), - = steering left (+X)
         let roadOffset = 0;
         let boostTimer = 0;
         let bounceTimer = 0;
@@ -871,6 +876,7 @@
                 u_turnSignal: gl.getUniformLocation(program, 'u_turnSignal'),
                 u_roadOffset: gl.getUniformLocation(program, 'u_roadOffset'),
                 u_speedRatio: gl.getUniformLocation(program, 'u_speedRatio'),
+                u_steerCurve: gl.getUniformLocation(program, 'u_steerCurve'),
                 u_time: gl.getUniformLocation(program, 'u_time'),
                 u_roadAlpha: gl.getUniformLocation(program, 'u_roadAlpha')
             };
@@ -981,12 +987,29 @@
             const effectiveSpeedMps = Math.max(liveSpeedMps, boostSpeedMps);
             const speedRatio = Math.min(1.0, effectiveSpeedMps / 28.0);
 
-            // Spin all 4 wheels & scroll moving 3D highway proportionally to real driving speed!
-            wheelSpin = (wheelSpin + effectiveSpeedMps * dt * 2.85) % (Math.PI * 2);
-            roadOffset = (roadOffset + effectiveSpeedMps * dt * 0.95) % 100.0;
+            // Automatic front-wheel steering!
+            // - While driving: steers automatically into the real turn direction (heading rate + upcoming turn)
+            // - During Turbo Rev: playful S-curve weave so steering is visible even while parked
+            // - While spinning toy when parked: subtle kinetic wheel turn into flick momentum
+            let targetSteerDeg = 0;
+            if (boostTimer > 0) {
+                targetSteerDeg = Math.sin(((2.2 - boostTimer) / 2.2) * Math.PI * 2.5) * 24;
+            } else if (config.driveSync && (liveSpeedMps > 0.25 || Math.abs(Number(v.steerDeg) || 0) > 0.5)) {
+                targetSteerDeg = Math.max(-32, Math.min(32, Number(v.steerDeg) || 0));
+            } else if (Math.abs(velYaw) > 0.25) {
+                targetSteerDeg = Math.max(-26, Math.min(26, velYaw * 3.4));
+            }
+            wheelSteerDeg += (targetSteerDeg - wheelSteerDeg) * Math.min(1, dt * 10.5);
+
+            // Spin all 4 wheels forward & scroll moving 3D highway proportionally to real driving speed!
+            const dirSign = v.gear === 'R' && boostTimer <= 0 ? -1 : 1;
+            wheelSpin = (wheelSpin + dirSign * effectiveSpeedMps * dt * 2.85) % (Math.PI * 2);
+            roadOffset = (roadOffset + dirSign * effectiveSpeedMps * dt * 0.95) % 100.0;
 
             const hopZ = bounceTimer > 0 ? Math.sin((bounceTimer / 0.42) * Math.PI) * 0.36 : 0;
-            const driveRollRad = config.driveSync ? ((Number(v.rollDeg) || 0) * Math.PI / 180) : 0;
+            const driveRollRad = config.driveSync
+                ? ((Number(v.rollDeg) || 0) * Math.PI / 180)
+                : (wheelSteerDeg * 0.0022);
             const drivePitchRad = (config.driveSync ? ((Number(v.accelPitchDeg) || 0) * Math.PI / 180) : 0) + (boostTimer > 0 ? -0.045 : 0);
 
             // Camera projection & view
@@ -1027,12 +1050,13 @@
             const brakeGlow = isBraking ? 1.62 : (config.lightsMode === 'highbeam' ? 1.35 : 0.98);
             const headlightBoost = (config.lightsMode === 'highbeam' || flashTimer > 0 || boostTimer > 0) ? 1.45 : 1.02;
 
+            // Match rear turn signal side in right-handed toy coords (-X = right, +X = left)
             let turnSignalVal = 0.0;
             const blinkOn = Math.floor(now / 360) % 2 === 0;
             if (config.lightsMode === 'hazards') {
                 if (blinkOn) turnSignalVal = 2.0;
             } else if (config.driveSync && (v.turnSignal === 'left' || v.turnSignal === 'right')) {
-                if (blinkOn) turnSignalVal = v.turnSignal === 'left' ? -1.0 : 1.0;
+                if (blinkOn) turnSignalVal = v.turnSignal === 'right' ? -1.0 : 1.0;
             }
 
             // Clear & Render
@@ -1057,6 +1081,7 @@
             gl.uniform1f(locs.u_turnSignal, turnSignalVal);
             gl.uniform1f(locs.u_roadOffset, roadOffset);
             gl.uniform1f(locs.u_speedRatio, speedRatio);
+            gl.uniform1f(locs.u_steerCurve, wheelSteerDeg / 30.0);
             gl.uniform1f(locs.u_time, now * 0.001);
             gl.uniform1f(locs.u_roadAlpha, roadAlpha);
 
@@ -1076,23 +1101,35 @@
             else if (config.topper === 'crown') drawPart('crown', projView, carBodyMat);
             else if (config.topper === 'lightbar') drawPart('lightbar', projView, carBodyMat);
 
-            // Pass 3: Four Physically Spinning 3D Aero Wheels!
+            // Pass 3: Four Physically Spinning & Auto-Steering 3D Aero Wheels (Ackermann + Subtle Rear-Axle Steer!)
+            const baseSteerRad = (wheelSteerDeg * Math.PI) / 180;
+            // In right-handed car coords (-Y forward, +Z up): -X is car's RIGHT, +X is car's LEFT
+            // Turning RIGHT (+steerDeg) pivots wheel fronts toward -X via mat4RotateZ(-rad)
+            const frontRightRad = -baseSteerRad * (wheelSteerDeg > 0 ? 1.12 : 0.90);
+            const frontLeftRad  = -baseSteerRad * (wheelSteerDeg < 0 ? 1.12 : 0.90);
+            const rearCounterRad = baseSteerRad * 0.12 * (1 - speedRatio * 0.65);
+
             const wheelSpecs = [
-                { x: -0.87, y: -1.42, z: 0.35, key: 'wheelL' },
-                { x:  0.87, y: -1.42, z: 0.35, key: 'wheelR' },
-                { x: -0.89, y:  1.42, z: 0.35, key: 'wheelL' },
-                { x:  0.89, y:  1.42, z: 0.35, key: 'wheelR' }
+                { x: -0.87, y: -1.42, z: 0.35, key: 'wheelL', steerRad: frontRightRad }, // Front-Right (-X)
+                { x:  0.87, y: -1.42, z: 0.35, key: 'wheelR', steerRad: frontLeftRad  }, // Front-Left  (+X)
+                { x: -0.89, y:  1.42, z: 0.35, key: 'wheelL', steerRad: rearCounterRad }, // Rear-Right
+                { x:  0.89, y:  1.42, z: 0.35, key: 'wheelR', steerRad: rearCounterRad }  // Rear-Left
             ];
-            const spinMat = mat4RotateX(-wheelSpin);
+            const spinMat = mat4RotateX(wheelSpin);
             for (const w of wheelSpecs) {
-                const wm = mat4Mul(mat4Mul(carBodyMat, mat4Translate(w.x, w.y, w.z)), spinMat);
+                let wm = mat4Mul(carBodyMat, mat4Translate(w.x, w.y, w.z));
+                if (Math.abs(w.steerRad) > 0.001) {
+                    wm = mat4Mul(wm, mat4RotateZ(w.steerRad));
+                }
+                wm = mat4Mul(wm, spinMat);
                 drawPart(w.key, projView, wm);
             }
 
-            // Notify live speed callback if provided
+            // Notify live speed & steering telemetry callback if provided
             if (typeof options.onFrameTelemetry === 'function') {
                 options.onFrameTelemetry({
                     speedMps: effectiveSpeedMps,
+                    steerDeg: wheelSteerDeg,
                     zoom,
                     gear: boostTimer > 0 ? 'S+' : (v.gear || 'P'),
                     isBoosting: boostTimer > 0

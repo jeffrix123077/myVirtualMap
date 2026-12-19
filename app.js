@@ -158,6 +158,7 @@
         waypointMarkers: [],
         car3dLayer: null,
         carRollDeg: 0,
+        carSteerDeg: 0,
         carAccelPitchDeg: 0,
         prevSpeedMps: 0,
         prevHeading: DEFAULT_POS.heading,
@@ -2343,11 +2344,19 @@
     }
 
     function updateVehicleVisuals() {
-        // Compute realistic dynamic cornering body roll & braking squat/dive for the 3D EV sedan
+        // Compute realistic dynamic cornering body roll, automatic front-wheel steering & braking pitch
         let dHeading = ((state.pos.heading - state.prevHeading + 540) % 360) - 180;
         state.prevHeading = state.pos.heading;
         const targetRoll = Math.max(-5.5, Math.min(5.5, dHeading * 0.45));
         state.carRollDeg = state.carRollDeg * 0.78 + targetRoll * 0.22;
+
+        // Automatic front-wheel steering angle (degrees): follows real heading changes + upcoming turn direction
+        let targetSteer = Math.max(-32, Math.min(32, dHeading * 6.2));
+        if (Math.abs(targetSteer) < 4 && state.pos.speedMps > 0.6 && state.upcomingTurnDir) {
+            targetSteer += state.upcomingTurnDir === 'right' ? 9 : -9;
+        }
+        state.carSteerDeg = state.carSteerDeg * 0.74 + targetSteer * 0.26;
+        if (Math.abs(state.carSteerDeg) < 0.15) state.carSteerDeg = 0;
 
         const dSpeed = state.pos.speedMps - state.prevSpeedMps;
         state.prevSpeedMps = state.pos.speedMps;
@@ -5386,6 +5395,7 @@
                 () => ({
                     speedMps: state.pos.speedMps,
                     rollDeg: state.carRollDeg,
+                    steerDeg: state.carSteerDeg,
                     accelPitchDeg: state.carAccelPitchDeg,
                     isBraking: state.isBraking,
                     turnSignal: state.upcomingTurnDir,
@@ -5404,10 +5414,14 @@
                             const spd = state.units === 'metric'
                                 ? `${Math.round(t.speedMps * 3.6)} KM/H`
                                 : `${Math.round(t.speedMps * 2.23694)} MPH`;
+                            const absSteer = Math.round(Math.abs(t.steerDeg || 0));
+                            const steerTxt = absSteer >= 3
+                                ? (t.steerDeg > 0 ? ` • ↪ ${absSteer}°` : ` • ↩ ${absSteer}°`)
+                                : '';
                             const syncTxt = t.isBoosting
                                 ? 'TURBO BOOST'
                                 : (state.carToy?.getConfig().driveSync ? 'Live Sync' : 'Free Play');
-                            el.toyDrivePill.textContent = `${spd} • ${t.gear} • ${syncTxt}`;
+                            el.toyDrivePill.textContent = `${spd} • ${t.gear}${steerTxt} • ${syncTxt}`;
                         }
                         if (el.toyLiveDot) {
                             el.toyLiveDot.classList.toggle('driving', t.speedMps > 0.4);
