@@ -18,8 +18,23 @@
     --radius-md: 14px;
     --radius-pill: 999px;
     --shadow-hud: 0 12px 34px rgba(0, 0, 0, 0.45);
-    --safe-top: env(safe-area-inset-top, 12px);
-    --safe-bottom: env(safe-area-inset-bottom, 12px);
+    --android-safe-top: 0px;
+    --android-safe-right: 0px;
+    --android-safe-bottom: 0px;
+    --android-safe-left: 0px;
+    --safe-top: max(env(safe-area-inset-top, 0px), var(--android-safe-top));
+    --safe-right: max(env(safe-area-inset-right, 0px), var(--android-safe-right));
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom));
+    --safe-left: max(env(safe-area-inset-left, 0px), var(--android-safe-left));
+    --border-x: 12px;
+    --border-y: 12px;
+    --smart-top: calc(var(--safe-top) + var(--border-y));
+    --smart-right: calc(var(--safe-right) + var(--border-x));
+    --smart-bottom: calc(var(--safe-bottom) + var(--border-y));
+    --smart-left: calc(var(--safe-left) + var(--border-x));
+    --smart-frame-radius: 22px;
+    --app-vw: 100vw;
+    --app-vh: 100vh;
 }
 
 body.theme-light {
@@ -43,6 +58,7 @@ html, body {
     padding: 0;
     width: 100%;
     height: 100%;
+    height: 100dvh;
     overflow: hidden;
     background: var(--bg);
     color: var(--text-primary);
@@ -4092,13 +4108,446 @@ body.gesture-hud.drawer-right-open .edge-handle-right {
 @media (max-width: 640px) {
     .seasons-grid { grid-template-columns: repeat(2, 1fr); }
     .car-toy-shell:not(.maximized) {
-        right: 12px;
-        left: 12px;
+        right: var(--smart-right);
+        left: var(--smart-left);
         width: auto;
-        height: min(520px, calc(100vh - 96px));
+        height: min(520px, calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 12px));
     }
     .toy-hdr-btn { padding: 5px 8px; font-size: 11px; }
 }
+
+/* ============================================================================
+ * 18. ALL-DEVICE ADAPTIVE DISPLAY & SMART BORDERS ENGINE (v1.8.0)
+ *     Automatically fits every control, dock, modal & 3D Toy cleanly inside
+ *     smart safe-area borders across phones, foldables, tablets, landscape
+ *     screens, Tesla browsers & desktop monitors with ZERO clipped controls.
+ * ============================================================================ */
+
+/* Adaptive Border Profiles */
+body.vp-compact-phone { --border-x: 8px; --border-y: 8px; --smart-frame-radius: 16px; }
+body.vp-phone { --border-x: 11px; --border-y: 11px; --smart-frame-radius: 20px; }
+body.vp-landscape-compact { --border-x: 12px; --border-y: 8px; --smart-frame-radius: 18px; }
+body.vp-tablet { --border-x: 16px; --border-y: 14px; --smart-frame-radius: 24px; }
+body.vp-car-wide { --border-x: 20px; --border-y: 16px; --smart-frame-radius: 26px; }
+
+/* User-Selectable Smart Border Comfort Presets */
+body.border-mode-comfort {
+    --border-x: 20px;
+    --border-y: 16px;
+}
+body.border-mode-comfort.vp-car-wide,
+body.border-mode-comfort.vp-tablet {
+    --border-x: 26px;
+    --border-y: 20px;
+}
+body.border-mode-compact {
+    --border-x: 5px;
+    --border-y: 5px;
+    --smart-frame-radius: 12px;
+}
+
+/* Subtle Luminous Smart Cockpit Border Frame (defines the safe interactive zone) */
+.smart-border-frame {
+    position: fixed;
+    top: max(4px, calc(var(--safe-top) + 4px));
+    right: max(4px, calc(var(--safe-right) + 4px));
+    bottom: max(4px, calc(var(--safe-bottom) + 4px));
+    left: max(4px, calc(var(--safe-left) + 4px));
+    border-radius: var(--smart-frame-radius);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+        inset 0 0 22px rgba(56, 189, 248, 0.05),
+        0 0 0 1px rgba(8, 12, 20, 0.45);
+    pointer-events: none;
+    z-index: 3;
+    transition: inset 0.22s ease, border-radius 0.22s ease, opacity 0.25s ease;
+}
+
+body.theme-light .smart-border-frame {
+    border-color: rgba(15, 23, 42, 0.14);
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+        inset 0 0 18px rgba(15, 23, 42, 0.04);
+}
+
+body.border-mode-comfort .smart-border-frame {
+    top: max(8px, calc(var(--safe-top) + 8px));
+    right: max(8px, calc(var(--safe-right) + 8px));
+    bottom: max(8px, calc(var(--safe-bottom) + 8px));
+    left: max(8px, calc(var(--safe-left) + 8px));
+    border-color: rgba(56, 189, 248, 0.34);
+}
+
+body.border-mode-compact .smart-border-frame,
+body.all-clear-full .smart-border-frame,
+body.text-only-mode .smart-border-frame {
+    opacity: 0;
+}
+
+/* Safe-Border Anchoring for Primary HUD Containers */
+.hud-top {
+    top: var(--smart-top);
+    left: var(--smart-left);
+    right: var(--smart-right);
+}
+
+.hud-bottom {
+    left: var(--smart-left);
+    right: var(--smart-right);
+    bottom: var(--smart-bottom);
+}
+
+.hud-dock {
+    right: var(--smart-right);
+    max-height: calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 96px);
+    overflow-y: auto;
+    overflow-x: visible;
+    scrollbar-width: none;
+    padding: 4px 2px;
+    overscroll-behavior: contain;
+}
+.hud-dock::-webkit-scrollbar,
+.hud-dock-left::-webkit-scrollbar {
+    display: none;
+}
+
+.hud-dock-left {
+    left: var(--smart-left);
+    max-height: calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 96px);
+    overflow-y: auto;
+    overflow-x: visible;
+    scrollbar-width: none;
+    padding: 4px 2px;
+    overscroll-behavior: contain;
+}
+
+.dock-btn {
+    flex-shrink: 0;
+}
+
+/* 4-Edge Swipe Handles Respect All Hardware Cutouts & Smart Borders */
+.edge-handle-top {
+    top: max(6px, var(--safe-top));
+}
+.edge-handle-bottom {
+    bottom: max(6px, var(--safe-bottom));
+}
+.edge-handle-left {
+    left: max(4px, var(--safe-left));
+}
+.edge-handle-right {
+    right: max(4px, var(--safe-right));
+}
+
+.gesture-hint-pill {
+    top: calc(var(--smart-top) + 42px);
+    max-width: calc(var(--app-vw) - var(--smart-left) - var(--smart-right) - 16px);
+}
+
+/* Alerts, Toasts & All-Clear Pill Bounded Safely Inside Smart Borders */
+.all-clear-bar {
+    bottom: var(--smart-bottom);
+    max-width: calc(var(--app-vw) - var(--smart-left) - var(--smart-right));
+}
+
+.missed-route-banner {
+    top: var(--smart-top);
+    max-width: calc(var(--app-vw) - var(--smart-left) - var(--smart-right));
+}
+
+.curve-warning-banner {
+    max-width: calc(var(--app-vw) - var(--smart-left) - var(--smart-right));
+}
+
+.toast {
+    bottom: calc(var(--smart-bottom) + 68px);
+    max-width: calc(var(--app-vw) - var(--smart-left) - var(--smart-right) - 12px);
+}
+
+/* Search Shell, Chips & Bottom Strip Never Overflow Off-Screen */
+.search-shell {
+    max-width: min(460px, calc(var(--app-vw) - var(--smart-left) - var(--smart-right)));
+    max-height: calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 16px);
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+.search-shell::-webkit-scrollbar { display: none; }
+
+.search-results {
+    max-height: min(320px, calc(var(--app-vh) * 0.42));
+}
+
+.bottom-quick-strip {
+    max-width: calc(var(--app-vw) - var(--smart-left) - var(--smart-right));
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+}
+.bottom-quick-strip::-webkit-scrollbar { display: none; }
+.btm-quick-btn { flex-shrink: 0; }
+
+/* Popovers, Place Card & Steps Drawer Never Clip Past Screen Borders */
+.car-studio-popover,
+.style-popover {
+    right: calc(var(--smart-right) + 58px);
+    max-width: calc(var(--app-vw) - var(--smart-left) - var(--smart-right) - 66px);
+    max-height: calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.place-card,
+.steps-drawer {
+    max-width: min(440px, calc(var(--app-vw) - var(--smart-left) - var(--smart-right)));
+    max-height: calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 90px);
+    overflow-y: auto;
+}
+
+/* All Modals Stay Framed Cleanly Inside Smart Borders */
+.modal-backdrop {
+    padding: var(--smart-top) var(--smart-right) var(--smart-bottom) var(--smart-left);
+}
+
+.modal-card,
+.planner-card,
+.disclaimer-card {
+    max-width: min(580px, calc(var(--app-vw) - var(--smart-left) - var(--smart-right)));
+    max-height: calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 8px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* Text-Only HUD & 3D Car Toy Respect All 4 Safe Insets + Dynamic Viewport Height */
+.text-only-hud {
+    padding: var(--smart-top) var(--smart-right) var(--smart-bottom) var(--smart-left);
+    height: var(--app-vh);
+}
+
+.car-toy-shell {
+    right: var(--smart-right);
+    bottom: var(--smart-bottom);
+    width: min(440px, calc(var(--app-vw) - var(--smart-left) - var(--smart-right)));
+    height: min(560px, calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 12px));
+}
+
+.car-toy-shell.maximized {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--app-vw);
+    height: var(--app-vh);
+    padding: var(--smart-top) var(--smart-right) var(--smart-bottom) var(--smart-left);
+}
+
+.car-toy-topbar {
+    flex-wrap: wrap;
+}
+
+/* ============================================================================
+ * DEVICE PROFILE 1: COMPACT PHONE / FOLDED COVER SCREEN (< 390px wide)
+ * ============================================================================ */
+body.vp-compact-phone .dock-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+}
+body.vp-compact-phone .dock-btn svg {
+    width: 15px;
+    height: 15px;
+}
+body.vp-compact-phone .dock-btn span {
+    font-size: 7.5px;
+}
+body.vp-compact-phone .hud-dock,
+body.vp-compact-phone .hud-dock-left {
+    gap: 4px;
+}
+body.vp-compact-phone .poi-chips-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+}
+body.vp-compact-phone .poi-chips-row::-webkit-scrollbar { display: none; }
+body.vp-compact-phone .poi-chip { flex-shrink: 0; font-size: 11px; padding: 6px 9px; }
+body.vp-compact-phone .volt-speed-ring { width: 60px; height: 60px; }
+body.vp-compact-phone .speed-value { font-size: 22px; }
+body.vp-compact-phone .volt-limit-circle { width: 34px; height: 34px; font-size: 12px; }
+body.vp-compact-phone .car-toy-topbar { padding: 8px 10px; gap: 6px; }
+body.vp-compact-phone .toy-hdr-btn { padding: 4px 7px; font-size: 10.5px; }
+body.vp-compact-phone .toy-play-btn { padding: 5px 8px; font-size: 10.5px; }
+body.vp-compact-phone .car-studio-popover,
+body.vp-compact-phone .style-popover {
+    right: var(--smart-right);
+    left: var(--smart-left);
+    width: auto;
+    max-width: none;
+    bottom: calc(var(--smart-bottom) + 10px);
+    top: auto;
+    transform: none;
+}
+
+/* Portrait Phone Horizontal Chip Strip for Cleaner Vertical Fit */
+body.vp-phone .poi-chips-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+}
+body.vp-phone .poi-chips-row::-webkit-scrollbar { display: none; }
+body.vp-phone .poi-chip { flex-shrink: 0; }
+
+/* ============================================================================
+ * DEVICE PROFILE 2: LANDSCAPE COMPACT (Phone Landscape, Split-Screen, Short Dash)
+ * Switches vertical docks to 2-column grids & side-by-side 3D Toy so EVERY
+ * button is 100% visible simultaneously with ZERO vertical overflow!
+ * ============================================================================ */
+body.vp-landscape-compact .hud-top {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+}
+body.vp-landscape-compact .volt-nav-card {
+    max-width: min(360px, 46vw);
+    min-width: 0;
+}
+body.vp-landscape-compact .volt-nav-main {
+    padding: 8px 10px;
+    gap: 8px;
+}
+body.vp-landscape-compact .nav-maneuver-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+}
+body.vp-landscape-compact .nav-distance { font-size: 18px; }
+body.vp-landscape-compact .nav-instruction { font-size: 12.5px; }
+
+body.vp-landscape-compact .search-shell {
+    max-width: min(420px, 52vw);
+}
+body.vp-landscape-compact .poi-chips-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+body.vp-landscape-compact .poi-chips-row::-webkit-scrollbar { display: none; }
+body.vp-landscape-compact .poi-chip { flex-shrink: 0; padding: 5px 9px; font-size: 11px; }
+
+/* 2-Column Smart Docks in Short Landscape — All 8–10 Buttons Visible at Once! */
+body.vp-landscape-compact .hud-dock,
+body.vp-landscape-compact .hud-dock-left {
+    display: grid;
+    grid-template-columns: repeat(2, 42px);
+    gap: 5px;
+    top: 50%;
+    max-height: calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 16px);
+    padding: 6px;
+    border-radius: 18px;
+    background: rgba(10, 15, 28, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+body.vp-landscape-compact .dock-btn {
+    width: 42px;
+    height: 40px;
+    border-radius: 11px;
+}
+body.vp-landscape-compact .dock-btn svg { width: 15px; height: 15px; }
+body.vp-landscape-compact .dock-btn span { font-size: 8px; }
+
+body.vp-landscape-compact .hud-bottom {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+}
+body.vp-landscape-compact .volt-speed-ring { width: 58px; height: 58px; }
+body.vp-landscape-compact .speed-value { font-size: 22px; }
+body.vp-landscape-compact .volt-limit-circle { width: 34px; height: 34px; font-size: 12px; }
+body.vp-landscape-compact .bottom-swipe-tray {
+    max-width: min(560px, calc(var(--app-vw) - var(--smart-left) - var(--smart-right) - 160px));
+    align-items: flex-end;
+}
+body.vp-landscape-compact .trip-bar { padding: 8px 12px; }
+
+body.vp-landscape-compact .car-studio-popover,
+body.vp-landscape-compact .style-popover {
+    right: calc(var(--smart-right) + 106px);
+    max-width: calc(var(--app-vw) - var(--smart-left) - var(--smart-right) - 116px);
+}
+
+/* Landscape 3D Car Toy: Side-by-Side Stage + Customizer */
+body.vp-landscape-compact .car-toy-shell:not(.maximized) {
+    left: auto;
+    right: var(--smart-right);
+    width: min(440px, calc(var(--app-vw) * 0.56));
+    height: calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 8px);
+}
+body.vp-landscape-compact .car-toy-shell.maximized {
+    display: grid;
+    grid-template-columns: 1fr minmax(245px, 39%);
+    grid-template-rows: auto 1fr;
+}
+body.vp-landscape-compact .car-toy-shell.maximized.customizer-hidden {
+    grid-template-columns: 1fr;
+}
+body.vp-landscape-compact .car-toy-shell.maximized .car-toy-topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding: 7px 12px;
+}
+body.vp-landscape-compact .car-toy-shell.maximized .car-toy-stage {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 0;
+}
+body.vp-landscape-compact .car-toy-shell.maximized .toy-customizer {
+    grid-column: 2;
+    grid-row: 2;
+    max-height: 100%;
+    overflow-y: auto;
+    border-top: none;
+    border-left: 1px solid rgba(148, 163, 184, 0.22);
+    padding: 8px 10px;
+}
+body.vp-landscape-compact .text-hud-footer {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+body.vp-landscape-compact .seasons-grid {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+/* ============================================================================
+ * DEVICE PROFILE 3: WIDE CAR DISPLAY (Tesla 15"-17" Browser, Dash Tablet, Desktop)
+ * ============================================================================ */
+body.vp-car-wide .dock-btn {
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+}
+body.vp-car-wide .dock-btn svg { width: 20px; height: 20px; }
+body.vp-car-wide .dock-btn span { font-size: 9.5px; }
+body.vp-car-wide .search-shell {
+    max-width: 500px;
+}
+body.vp-car-wide .car-studio-popover,
+body.vp-car-wide .style-popover {
+    right: calc(var(--smart-right) + 66px);
+}
+body.vp-car-wide .modal-card,
+body.vp-car-wide .planner-card {
+    max-width: 640px;
+}
+body.vp-car-wide .car-toy-shell:not(.maximized) {
+    width: 480px;
+    height: min(600px, calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 24px));
+}
+
 
 
 

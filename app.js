@@ -303,6 +303,8 @@
         btnBtmShare: document.getElementById('btn-btm-share'),
         btnBtmClear: document.getElementById('btn-btm-clear'),
         toggleGestureHud: document.getElementById('toggle-gesture-hud'),
+        smartBorderToggle: document.getElementById('smart-border-toggle'),
+        screenProfileVal: document.getElementById('screen-profile-val'),
         toggleSfx: document.getElementById('toggle-sfx'),
         sfxVolumeSlider: document.getElementById('sfx-volume-slider'),
         sfxVolumeVal: document.getElementById('sfx-volume-val'),
@@ -3567,6 +3569,8 @@
             syncSfxUi();
         },
         playHorn: () => window.VoltNavSfx?.playHorn(true),
+        setSmartBorderMode: (mode) => window.VoltNavViewport?.setBorderMode(mode, true),
+        getViewportProfile: () => window.VoltNavViewport?.getProfile() || null,
         setHikingMode: (enabled) => setHikingMode(Boolean(enabled)),
         openHikeHub: openHikeModal,
         copyCoordinates: copyCurrentCoordinates,
@@ -3986,6 +3990,7 @@
         el.btnToyToggleCustom?.addEventListener('click', () => {
             if (!el.toyCustomizer) return;
             const hidden = el.toyCustomizer.classList.toggle('hidden');
+            el.carToyShell?.classList.toggle('customizer-hidden', hidden);
             el.btnToyToggleCustom.classList.toggle('active', !hidden);
             window.VoltNavSfx?.playDrawerSlide(!hidden);
         });
@@ -4091,6 +4096,12 @@
             if (on) window.VoltNavSfx?.playNavChime();
             showToast(on ? '🔊 Sound Effects Enabled' : '🔇 Sound Effects Muted');
         });
+        el.smartBorderToggle?.querySelectorAll('.seg-btn[data-border]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                window.VoltNavViewport?.setBorderMode(btn.dataset.border, true);
+                window.VoltNavSfx?.playCustomizePop(1.06);
+            });
+        });
         el.sfxVolumeSlider?.addEventListener('input', () => {
             const pct = Number(el.sfxVolumeSlider.value);
             window.VoltNavSfx?.setVolume(pct / 100);
@@ -4171,6 +4182,7 @@
         if (el.toggleGestureHud) el.toggleGestureHud.checked = state.gestureHud;
         if (el.toggleAutoTheme) el.toggleAutoTheme.checked = state.autoTheme;
         syncSfxUi();
+        window.VoltNavViewport?.syncUi();
         el.settingsModal.classList.remove('hidden');
         if (focusGoogleKey) setTimeout(() => el.googleApiKeyInput.focus(), 100);
     }
@@ -5644,7 +5656,154 @@
         el.seasonsModal?.classList.remove('hidden');
     }
 
+    /* ========================================================================
+     * 16. ALL-DEVICE ADAPTIVE VIEWPORT & SMART BORDERS ENGINE (v1.8.0)
+     *     Automatically detects screen class, merges native Android cutout &
+     *     system bar insets with CSS safe areas, and keeps 100% of HUD controls
+     *     visible across phones, foldables, tablets, landscape & Tesla screens.
+     * ======================================================================== */
+    const adaptiveViewport = (() => {
+        const VALID_MODES = ['auto', 'comfort', 'compact'];
+        const PROFILE_CLASSES = [
+            'vp-compact-phone',
+            'vp-phone',
+            'vp-landscape-compact',
+            'vp-tablet',
+            'vp-car-wide'
+        ];
+        const PROFILE_LABELS = {
+            'vp-compact-phone': 'Compact Phone',
+            'vp-phone': 'Phone Portrait',
+            'vp-landscape-compact': 'Landscape Compact',
+            'vp-tablet': 'Tablet / Foldable',
+            'vp-car-wide': 'Wide Car Display'
+        };
+
+        let borderMode = localStorage.getItem('mtvm_smart_border_mode') || 'auto';
+        if (!VALID_MODES.includes(borderMode)) borderMode = 'auto';
+
+        let nativeInsets = { top: 0, right: 0, bottom: 0, left: 0, fullBleed: false };
+        let currentProfile = 'vp-phone';
+        let currentW = window.innerWidth;
+        let currentH = window.innerHeight;
+        let resizeDebounce = null;
+
+        function classifyViewport(w, h) {
+            if (h <= 540 && w > h) return 'vp-landscape-compact';
+            if (w < 390) return 'vp-compact-phone';
+            if (w <= 780) return 'vp-phone';
+            if (w < 1280) return 'vp-tablet';
+            return 'vp-car-wide';
+        }
+
+        function syncUi() {
+            el.smartBorderToggle?.querySelectorAll('.seg-btn[data-border]').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.border === borderMode);
+            });
+            if (el.screenProfileVal) {
+                const label = PROFILE_LABELS[currentProfile] || 'Adaptive';
+                el.screenProfileVal.textContent = `${label} • ${Math.round(currentW)}×${Math.round(currentH)}`;
+            }
+        }
+
+        function applyBorderClasses() {
+            document.body.classList.remove('border-mode-auto', 'border-mode-comfort', 'border-mode-compact');
+            document.body.classList.add(`border-mode-${borderMode}`);
+        }
+
+        function recompute(triggerMapResize = false) {
+            const vv = window.visualViewport;
+            const w = Math.max(240, Math.round(vv ? vv.width : window.innerWidth));
+            const h = Math.max(240, Math.round(vv ? vv.height : window.innerHeight));
+            currentW = w;
+            currentH = h;
+
+            const root = document.documentElement.style;
+            root.setProperty('--app-vw', `${w}px`);
+            root.setProperty('--app-vh', `${h}px`);
+            root.setProperty('--android-safe-top', `${Math.max(0, Math.round(nativeInsets.top))}px`);
+            root.setProperty('--android-safe-right', `${Math.max(0, Math.round(nativeInsets.right))}px`);
+            root.setProperty('--android-safe-bottom', `${Math.max(0, Math.round(nativeInsets.bottom))}px`);
+            root.setProperty('--android-safe-left', `${Math.max(0, Math.round(nativeInsets.left))}px`);
+
+            const nextProfile = classifyViewport(w, h);
+            if (nextProfile !== currentProfile || !document.body.classList.contains(nextProfile)) {
+                PROFILE_CLASSES.forEach((cls) => document.body.classList.remove(cls));
+                document.body.classList.add(nextProfile);
+                currentProfile = nextProfile;
+            }
+            applyBorderClasses();
+            syncUi();
+
+            if (triggerMapResize) {
+                clearTimeout(resizeDebounce);
+                resizeDebounce = setTimeout(() => {
+                    try { state.map?.resize(); } catch (_) {}
+                }, 120);
+            }
+        }
+
+        function setNativeInsets(top = 0, right = 0, bottom = 0, left = 0, fullBleed = false) {
+            nativeInsets = {
+                top: Number(top) || 0,
+                right: Number(right) || 0,
+                bottom: Number(bottom) || 0,
+                left: Number(left) || 0,
+                fullBleed: Boolean(fullBleed)
+            };
+            recompute(true);
+        }
+
+        function setBorderMode(mode, announce = false) {
+            if (!VALID_MODES.includes(mode)) return;
+            borderMode = mode;
+            localStorage.setItem('mtvm_smart_border_mode', borderMode);
+            applyBorderClasses();
+            syncUi();
+            clearTimeout(resizeDebounce);
+            resizeDebounce = setTimeout(() => {
+                try { state.map?.resize(); } catch (_) {}
+            }, 140);
+            if (announce) {
+                const names = {
+                    auto: '✨ Smart Borders: Auto-Fit All Devices',
+                    comfort: '🖼️ Smart Borders: Extra Comfort Safe Frame',
+                    compact: '⛶ Smart Borders: Compact Edge-to-Edge'
+                };
+                showToast(names[borderMode]);
+            }
+        }
+
+        function init() {
+            recompute(false);
+            window.addEventListener('resize', () => recompute(true), { passive: true });
+            window.addEventListener('orientationchange', () => {
+                setTimeout(() => recompute(true), 120);
+                setTimeout(() => recompute(true), 380);
+            }, { passive: true });
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', () => recompute(true), { passive: true });
+            }
+        }
+
+        function getProfile() {
+            return {
+                profile: currentProfile,
+                label: PROFILE_LABELS[currentProfile] || 'Adaptive',
+                borderMode,
+                width: currentW,
+                height: currentH,
+                nativeInsets: { ...nativeInsets }
+            };
+        }
+
+        const api = { init, recompute, setNativeInsets, setBorderMode, syncUi, getProfile };
+        window.VoltNavViewport = api;
+        return api;
+    })();
+
     function boot() {
+        adaptiveViewport.init();
         updateClock();
         setInterval(updateClock, 15000);
         setInterval(() => {

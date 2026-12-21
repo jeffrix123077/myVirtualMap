@@ -25,6 +25,9 @@
     <!-- Subtle top/bottom atmospheric vignette -->
     <div class="hud-vignette" aria-hidden="true"></div>
 
+    <!-- Adaptive Smart Safe-Area Cockpit Border Frame (Auto-scales across all devices) -->
+    <div id="smart-border-frame" class="smart-border-frame" aria-hidden="true"></div>
+
     <!-- SCREEN QUAKE EDGE FLASH OVERLAY (MISSED ROUTE / WRONG TURN) -->
     <div id="quake-flash-overlay" class="quake-flash-overlay hidden" aria-hidden="true"></div>
 
@@ -801,6 +804,18 @@
                         <input id="toggle-gesture-hud" type="checkbox" checked />
                         <span class="slider"></span>
                     </label>
+                </div>
+
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-label">Smart Borders &amp; All-Device Fit</div>
+                        <div class="setting-desc">Auto-fits every control safely inside notches &amp; bezels (<span id="screen-profile-val">Auto</span>)</div>
+                    </div>
+                    <div class="segmented" id="smart-border-toggle">
+                        <button class="seg-btn active" data-border="auto">Auto</button>
+                        <button class="seg-btn" data-border="comfort">Comfort</button>
+                        <button class="seg-btn" data-border="compact">Compact</button>
+                    </div>
                 </div>
 
                 <div class="setting-row">
