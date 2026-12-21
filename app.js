@@ -4568,9 +4568,8 @@
         } catch (_) {}
         el.safetyDisclaimerModal?.classList.add('hidden');
         acquireWakeLock();
-        showToast('Drive safely — Always keep your eyes on the road');
         if (state.gestureHud) {
-            showGestureHint(5500);
+            showGestureHint(4200);
         }
     }
 
