@@ -301,9 +301,11 @@
         btnBtmPark: document.getElementById('btn-btm-park'),
         btnBtmCoords: document.getElementById('btn-btm-coords'),
         btnBtmShare: document.getElementById('btn-btm-share'),
+        btnBtmRotate: document.getElementById('btn-btm-rotate'),
         btnBtmClear: document.getElementById('btn-btm-clear'),
         toggleGestureHud: document.getElementById('toggle-gesture-hud'),
         smartBorderToggle: document.getElementById('smart-border-toggle'),
+        orientationModeToggle: document.getElementById('orientation-mode-toggle'),
         screenProfileVal: document.getElementById('screen-profile-val'),
         toggleSfx: document.getElementById('toggle-sfx'),
         sfxVolumeSlider: document.getElementById('sfx-volume-slider'),
@@ -3550,6 +3552,7 @@
         }
         if (cfg.styleId && cfg.styleId !== state.styleId) setMapStyle(cfg.styleId);
         if (typeof cfg.textOnlyMode === 'boolean' && cfg.textOnlyMode !== state.textOnlyMode) setTextOnlyMode(cfg.textOnlyMode, false);
+        if (typeof cfg.orientationMode === 'string') window.VoltNavViewport?.setOrientationMode(cfg.orientationMode, false, false);
     }
 
     window.VoltNavMap = {
@@ -3570,6 +3573,8 @@
         },
         playHorn: () => window.VoltNavSfx?.playHorn(true),
         setSmartBorderMode: (mode) => window.VoltNavViewport?.setBorderMode(mode, true),
+        setOrientationMode: (mode) => window.VoltNavViewport?.setOrientationMode(mode, true, true),
+        cycleOrientationMode: () => window.VoltNavViewport?.cycleOrientationMode(),
         getViewportProfile: () => window.VoltNavViewport?.getProfile() || null,
         setHikingMode: (enabled) => setHikingMode(Boolean(enabled)),
         openHikeHub: openHikeModal,
@@ -3950,6 +3955,10 @@
         el.btnBtmShare?.addEventListener('click', () => {
             shareCurrentCoordinates();
         });
+        el.btnBtmRotate?.addEventListener('click', () => {
+            window.VoltNavViewport?.cycleOrientationMode();
+            window.VoltNavSfx?.playCustomizePop(1.08);
+        });
         el.btnBtmClear?.addEventListener('click', () => {
             setEdgeDrawer('bottom', false);
             cycleAllClearMode();
@@ -4100,6 +4109,12 @@
             btn.addEventListener('click', () => {
                 window.VoltNavViewport?.setBorderMode(btn.dataset.border, true);
                 window.VoltNavSfx?.playCustomizePop(1.06);
+            });
+        });
+        el.orientationModeToggle?.querySelectorAll('.seg-btn[data-orient]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                window.VoltNavViewport?.setOrientationMode(btn.dataset.orient, true, true);
+                window.VoltNavSfx?.playCustomizePop(1.1);
             });
         });
         el.sfxVolumeSlider?.addEventListener('input', () => {
@@ -5664,6 +5679,7 @@
      * ======================================================================== */
     const adaptiveViewport = (() => {
         const VALID_MODES = ['auto', 'comfort', 'compact'];
+        const VALID_ORIENTS = ['auto', 'portrait', 'landscape'];
         const PROFILE_CLASSES = [
             'vp-compact-phone',
             'vp-phone',
@@ -5673,7 +5689,7 @@
         ];
         const PROFILE_LABELS = {
             'vp-compact-phone': 'Compact Phone',
-            'vp-phone': 'Phone Portrait',
+            'vp-phone': 'Phone',
             'vp-landscape-compact': 'Landscape Compact',
             'vp-tablet': 'Tablet / Foldable',
             'vp-car-wide': 'Wide Car Display'
@@ -5682,8 +5698,12 @@
         let borderMode = localStorage.getItem('mtvm_smart_border_mode') || 'auto';
         if (!VALID_MODES.includes(borderMode)) borderMode = 'auto';
 
+        let orientationMode = localStorage.getItem('mtvm_orientation_mode') || 'auto';
+        if (!VALID_ORIENTS.includes(orientationMode)) orientationMode = 'auto';
+
         let nativeInsets = { top: 0, right: 0, bottom: 0, left: 0, fullBleed: false };
         let currentProfile = 'vp-phone';
+        let currentOrientation = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
         let currentW = window.innerWidth;
         let currentH = window.innerHeight;
         let resizeDebounce = null;
@@ -5700,15 +5720,32 @@
             el.smartBorderToggle?.querySelectorAll('.seg-btn[data-border]').forEach((btn) => {
                 btn.classList.toggle('active', btn.dataset.border === borderMode);
             });
+            el.orientationModeToggle?.querySelectorAll('.seg-btn[data-orient]').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.orient === orientationMode);
+            });
+            if (el.btnBtmRotate) {
+                const labels = {
+                    auto: currentOrientation === 'landscape' ? '🔄 Auto (Land)' : '🔄 Auto (Port)',
+                    landscape: '🖥️ Landscape',
+                    portrait: '📱 Portrait'
+                };
+                el.btnBtmRotate.textContent = labels[orientationMode] || '🔄 Auto';
+            }
             if (el.screenProfileVal) {
+                const orientTxt = currentOrientation === 'landscape' ? 'Landscape' : 'Portrait';
                 const label = PROFILE_LABELS[currentProfile] || 'Adaptive';
-                el.screenProfileVal.textContent = `${label} • ${Math.round(currentW)}×${Math.round(currentH)}`;
+                el.screenProfileVal.textContent = `${orientTxt} • ${label} • ${Math.round(currentW)}×${Math.round(currentH)}`;
             }
         }
 
         function applyBorderClasses() {
             document.body.classList.remove('border-mode-auto', 'border-mode-comfort', 'border-mode-compact');
             document.body.classList.add(`border-mode-${borderMode}`);
+        }
+
+        function applyOrientationClasses(orient) {
+            document.body.classList.toggle('orient-landscape', orient === 'landscape');
+            document.body.classList.toggle('orient-portrait', orient === 'portrait');
         }
 
         function recompute(triggerMapResize = false) {
@@ -5726,6 +5763,11 @@
             root.setProperty('--android-safe-bottom', `${Math.max(0, Math.round(nativeInsets.bottom))}px`);
             root.setProperty('--android-safe-left', `${Math.max(0, Math.round(nativeInsets.left))}px`);
 
+            const nextOrient = w > h ? 'landscape' : 'portrait';
+            const orientChanged = nextOrient !== currentOrientation;
+            currentOrientation = nextOrient;
+            applyOrientationClasses(currentOrientation);
+
             const nextProfile = classifyViewport(w, h);
             if (nextProfile !== currentProfile || !document.body.classList.contains(nextProfile)) {
                 PROFILE_CLASSES.forEach((cls) => document.body.classList.remove(cls));
@@ -5735,11 +5777,14 @@
             applyBorderClasses();
             syncUi();
 
-            if (triggerMapResize) {
+            if (triggerMapResize || orientChanged) {
                 clearTimeout(resizeDebounce);
                 resizeDebounce = setTimeout(() => {
-                    try { state.map?.resize(); } catch (_) {}
-                }, 120);
+                    try {
+                        state.map?.resize();
+                        updateVehicleVisuals();
+                    } catch (_) {}
+                }, orientChanged ? 160 : 120);
             }
         }
 
@@ -5774,6 +5819,47 @@
             }
         }
 
+        function applyWebScreenOrientationLock(mode) {
+            try {
+                if (!window.screen?.orientation) return;
+                if (mode === 'auto') {
+                    if (typeof window.screen.orientation.unlock === 'function') {
+                        window.screen.orientation.unlock();
+                    }
+                } else if (typeof window.screen.orientation.lock === 'function') {
+                    const p = window.screen.orientation.lock(mode);
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                }
+            } catch (_) {}
+        }
+
+        function setOrientationMode(mode, announce = false, notifyBridge = true) {
+            const clean = VALID_ORIENTS.includes(mode) ? mode : 'auto';
+            orientationMode = clean;
+            localStorage.setItem('mtvm_orientation_mode', orientationMode);
+            if (notifyBridge) {
+                window.VoltNavAndroidBridge?.setOrientationMode?.(orientationMode);
+            }
+            applyWebScreenOrientationLock(orientationMode);
+            syncUi();
+            setTimeout(() => recompute(true), 140);
+            setTimeout(() => recompute(true), 420);
+            if (announce) {
+                const names = {
+                    auto: '🔄 Orientation: Auto (Portrait & Landscape on All Devices)',
+                    landscape: '🖥️ Orientation: Landscape Mode',
+                    portrait: '📱 Orientation: Portrait Mode'
+                };
+                showToast(names[orientationMode]);
+            }
+        }
+
+        function cycleOrientationMode() {
+            const order = ['auto', 'landscape', 'portrait'];
+            const next = order[(order.indexOf(orientationMode) + 1) % order.length];
+            setOrientationMode(next, true, true);
+        }
+
         function init() {
             recompute(false);
             window.addEventListener('resize', () => recompute(true), { passive: true });
@@ -5781,6 +5867,18 @@
                 setTimeout(() => recompute(true), 120);
                 setTimeout(() => recompute(true), 380);
             }, { passive: true });
+            try {
+                window.screen?.orientation?.addEventListener?.('change', () => {
+                    setTimeout(() => recompute(true), 100);
+                    setTimeout(() => recompute(true), 340);
+                });
+            } catch (_) {}
+            try {
+                const mq = window.matchMedia('(orientation: landscape)');
+                const onMq = () => setTimeout(() => recompute(true), 90);
+                if (mq.addEventListener) mq.addEventListener('change', onMq);
+                else if (mq.addListener) mq.addListener(onMq);
+            } catch (_) {}
             if (window.visualViewport) {
                 window.visualViewport.addEventListener('resize', () => recompute(true), { passive: true });
             }
@@ -5789,6 +5887,8 @@
         function getProfile() {
             return {
                 profile: currentProfile,
+                orientation: currentOrientation,
+                orientationMode,
                 label: PROFILE_LABELS[currentProfile] || 'Adaptive',
                 borderMode,
                 width: currentW,
@@ -5797,7 +5897,16 @@
             };
         }
 
-        const api = { init, recompute, setNativeInsets, setBorderMode, syncUi, getProfile };
+        const api = {
+            init,
+            recompute,
+            setNativeInsets,
+            setBorderMode,
+            setOrientationMode,
+            cycleOrientationMode,
+            syncUi,
+            getProfile
+        };
         window.VoltNavViewport = api;
         return api;
     })();

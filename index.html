@@ -504,6 +504,7 @@
                 <button id="btn-btm-park" class="btm-quick-btn">🅿️ Park Here</button>
                 <button id="btn-btm-coords" class="btm-quick-btn">📍 Copy GPS</button>
                 <button id="btn-btm-share" class="btm-quick-btn">🆘 SOS Share</button>
+                <button id="btn-btm-rotate" class="btm-quick-btn" title="Switch Orientation: Auto / Landscape / Portrait">🔄 Auto</button>
                 <button id="btn-btm-clear" class="btm-quick-btn btm-quick-accent">✨ All Clear</button>
             </div>
         </div>
@@ -815,6 +816,18 @@
                         <button class="seg-btn active" data-border="auto">Auto</button>
                         <button class="seg-btn" data-border="comfort">Comfort</button>
                         <button class="seg-btn" data-border="compact">Compact</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-label">Screen Orientation (Portrait &amp; Landscape)</div>
+                        <div class="setting-desc">Auto rotates smoothly on all devices &amp; adjusts layout automatically</div>
+                    </div>
+                    <div class="segmented" id="orientation-mode-toggle">
+                        <button class="seg-btn active" data-orient="auto">Auto</button>
+                        <button class="seg-btn" data-orient="portrait">Portrait</button>
+                        <button class="seg-btn" data-orient="landscape">Landscape</button>
                     </div>
                 </div>
 

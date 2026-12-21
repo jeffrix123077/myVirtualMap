@@ -4548,6 +4548,115 @@ body.vp-car-wide .car-toy-shell:not(.maximized) {
     height: min(600px, calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 24px));
 }
 
+/* ============================================================================
+ * 19. AUTOMATIC PORTRAIT & LANDSCAPE MODE LAYOUTS (v1.9.0)
+ *     Explicit orientation-driven auto-layout rules for EVERY device class
+ *     (compact phone, phone, tablet, foldable, car screen, desktop).
+ * ============================================================================ */
+
+/* PORTRAIT MODE (Height >= Width) */
+body.orient-portrait .hud-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+}
+body.orient-portrait .volt-nav-card {
+    max-width: 100%;
+    min-width: 0;
+}
+body.orient-portrait .search-shell {
+    max-width: 100%;
+}
+body.orient-portrait.vp-phone .hud-bottom,
+body.orient-portrait.vp-compact-phone .hud-bottom {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+}
+body.orient-portrait.vp-tablet .hud-bottom {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+}
+body.orient-portrait .car-toy-shell.maximized {
+    display: flex;
+    flex-direction: column;
+}
+body.orient-portrait .car-toy-shell.maximized .toy-customizer {
+    max-height: 44%;
+    overflow-y: auto;
+    border-left: none;
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+body.orient-portrait.vp-phone .seasons-grid,
+body.orient-portrait.vp-compact-phone .seasons-grid {
+    grid-template-columns: repeat(2, 1fr);
+}
+body.orient-portrait.vp-tablet .seasons-grid {
+    grid-template-columns: repeat(4, 1fr);
+}
+body.orient-portrait.vp-tablet .text-hud-footer {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+/* LANDSCAPE MODE (Width > Height — ALL Devices: Phones, Foldables, Tablets, Cars) */
+body.orient-landscape .hud-top {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+body.orient-landscape .volt-nav-card {
+    max-width: min(440px, 46vw);
+    min-width: 0;
+}
+body.orient-landscape .search-shell {
+    max-width: min(460px, 48vw);
+}
+body.orient-landscape .hud-bottom {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+}
+body.orient-landscape .bottom-swipe-tray {
+    align-items: flex-end;
+    max-width: min(620px, calc(var(--app-vw) - var(--smart-left) - var(--smart-right) - 170px));
+}
+body.orient-landscape .seasons-grid {
+    grid-template-columns: repeat(4, 1fr);
+}
+body.orient-landscape .text-hud-footer {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+}
+body.orient-landscape .car-toy-shell.maximized {
+    display: grid;
+    grid-template-columns: 1fr minmax(260px, 36%);
+    grid-template-rows: auto 1fr;
+}
+body.orient-landscape .car-toy-shell.maximized.customizer-hidden {
+    grid-template-columns: 1fr;
+}
+body.orient-landscape .car-toy-shell.maximized .car-toy-topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+}
+body.orient-landscape .car-toy-shell.maximized .car-toy-stage {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 0;
+}
+body.orient-landscape .car-toy-shell.maximized .toy-customizer {
+    grid-column: 2;
+    grid-row: 2;
+    max-height: 100%;
+    overflow-y: auto;
+    border-top: none;
+    border-left: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+
 
 
 
