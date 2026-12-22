@@ -803,7 +803,7 @@ body.theme-light .hud-vignette {
 .modal-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 40;
+    z-index: 700;
     background: rgba(6, 10, 20, 0.72);
     backdrop-filter: blur(8px);
     display: flex;
@@ -1395,7 +1395,7 @@ body.theme-light .hud-vignette {
     bottom: calc(var(--smart-bottom, 16px) + 64px);
     left: 50%;
     transform: translateX(-50%);
-    z-index: 60;
+    z-index: 760;
     width: fit-content;
     height: auto;
     max-width: calc(var(--app-vw, 100vw) - 32px);
@@ -3675,7 +3675,7 @@ body.gesture-hud.drawer-right-open .edge-handle-right {
     inset: 0;
     width: 100%;
     height: 100%;
-    z-index: 620;
+    z-index: 540;
     pointer-events: none;
 }
 
@@ -4668,6 +4668,789 @@ body.orient-landscape .car-toy-shell.maximized .toy-customizer {
     border-top: none;
     border-left: 1px solid rgba(148, 163, 184, 0.22);
 }
+
+/* ============================================================================
+ * 19. SEASONAL DRIVING-TIME ACCUMULATION HUD, HISTORY GALLERY & SOCIAL SHARE
+ * ============================================================================ */
+.season-accum-pill {
+    position: fixed;
+    left: var(--smart-left, 12px);
+    bottom: calc(var(--smart-bottom, 12px) + 56px);
+    z-index: 650;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 7px;
+    border-radius: 999px;
+    background: rgba(10, 16, 30, 0.90);
+    border: 1.5px solid rgba(56, 189, 248, 0.58);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), 0 0 18px rgba(56, 189, 248, 0.18);
+    backdrop-filter: blur(12px);
+    max-width: calc(var(--app-vw, 100vw) - var(--smart-left, 12px) - var(--smart-right, 12px) - 8px);
+}
+
+.season-accum-pill.car-buried {
+    border-color: #facc15;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.6), 0 0 22px rgba(250, 204, 21, 0.32);
+}
+
+.season-accum-pill.full-screen {
+    border-color: #4ade80;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 0 24px rgba(74, 222, 128, 0.42);
+}
+
+.accum-pill-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 8px 3px 4px;
+    border: none;
+    background: transparent;
+    color: #f8fafc;
+    cursor: pointer;
+    text-align: left;
+}
+
+.accum-pill-icon {
+    font-size: 18px;
+    line-height: 1;
+}
+
+.accum-pill-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 74px;
+}
+
+.accum-pill-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 7px;
+    font-size: 11.5px;
+    line-height: 1;
+}
+
+.accum-pill-pct {
+    font-weight: 900;
+    color: #38bdf8;
+}
+
+.accum-pill-mins {
+    font-weight: 700;
+    color: #cbd5e1;
+    font-size: 10.5px;
+}
+
+.accum-pill-bar-track {
+    display: block;
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.25);
+    overflow: hidden;
+}
+
+.accum-pill-bar-fill {
+    display: block;
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #38bdf8, #a855f7, #4ade80);
+    transition: width 0.25s ease;
+}
+
+.accum-pill-btn {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(30, 41, 59, 0.85);
+    color: #f8fafc;
+    font-size: 13.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.14s ease, border-color 0.16s ease;
+}
+
+.accum-pill-btn:active {
+    transform: scale(0.92);
+}
+
+.accum-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #38bdf8;
+    color: #082f49;
+    font-size: 9.5px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Seasons Modal — Driving Ground Accumulation Controls */
+.season-accum-box {
+    margin-top: 12px;
+    padding: 11px 12px;
+    border-radius: 16px;
+    background: linear-gradient(155deg, rgba(14, 24, 46, 0.86), rgba(15, 23, 42, 0.72));
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.season-accum-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.season-goal-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.season-goal-seg {
+    display: inline-flex;
+    flex-wrap: nowrap;
+}
+
+.season-goal-seg .seg-btn {
+    padding: 5px 8px;
+    font-size: 11px;
+}
+
+.season-accum-meter {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.season-accum-meter-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #e2e8f0;
+}
+
+.accum-stage-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 800;
+    background: rgba(56, 189, 248, 0.18);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+    white-space: nowrap;
+}
+
+.accum-stage-badge.buried {
+    background: rgba(250, 204, 21, 0.18);
+    border-color: rgba(250, 204, 21, 0.55);
+    color: #fde047;
+}
+
+.accum-stage-badge.full {
+    background: rgba(74, 222, 128, 0.20);
+    border-color: rgba(74, 222, 128, 0.6);
+    color: #86efac;
+}
+
+.season-accum-track {
+    position: relative;
+    height: 11px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.20);
+    overflow: visible;
+}
+
+.season-accum-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #38bdf8, #818cf8, #4ade80);
+    transition: width 0.28s ease;
+}
+
+.season-accum-car-mark {
+    position: absolute;
+    left: 56%;
+    top: 50%;
+    transform: translate(-50%, -52%);
+    font-size: 12px;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+}
+
+.season-accum-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.pill-btn-mini {
+    padding: 6px 11px;
+    font-size: 11.5px;
+}
+
+/* Drive FX History Gallery & Social Share Modal */
+.fx-history-card {
+    max-width: 640px;
+}
+
+.fx-history-viewer {
+    margin-top: 8px;
+    padding: 12px;
+    border-radius: 18px;
+    background: rgba(10, 16, 30, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.34);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.fx-viewer-img-wrap {
+    position: relative;
+    width: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #060a14;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    max-height: 320px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.fx-viewer-img {
+    width: 100%;
+    height: auto;
+    max-height: 320px;
+    object-fit: contain;
+    display: block;
+}
+
+.fx-viewer-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(8, 12, 24, 0.86);
+    border: 1px solid rgba(56, 189, 248, 0.6);
+    color: #f8fafc;
+    font-size: 11.5px;
+    font-weight: 800;
+}
+
+.fx-viewer-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #94a3b8;
+}
+
+.fx-viewer-summary {
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: rgba(30, 41, 59, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    color: #e2e8f0;
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-line;
+}
+
+.fx-viewer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.pill-btn-fb {
+    background: linear-gradient(135deg, #1877f2, #0d5bd9);
+    border-color: rgba(147, 197, 253, 0.65);
+    color: #ffffff;
+    font-weight: 800;
+    box-shadow: 0 6px 18px rgba(24, 119, 242, 0.36);
+}
+
+.pill-btn-danger {
+    background: rgba(220, 38, 38, 0.22);
+    border-color: rgba(248, 113, 113, 0.55);
+    color: #fecaca;
+}
+
+.fx-history-empty {
+    margin: 14px 0;
+    padding: 22px 16px;
+    border-radius: 18px;
+    background: rgba(15, 23, 42, 0.62);
+    border: 1px dashed rgba(148, 163, 184, 0.32);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    color: #cbd5e1;
+}
+
+.fx-empty-ico {
+    font-size: 32px;
+    line-height: 1;
+}
+
+.fx-history-empty p {
+    margin: 0;
+    font-size: 12px;
+    color: #94a3b8;
+    max-width: 420px;
+    line-height: 1.45;
+}
+
+.fx-history-list {
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 9px;
+}
+
+.fx-hist-item {
+    border-radius: 14px;
+    overflow: hidden;
+    background: rgba(15, 23, 42, 0.84);
+    border: 1.5px solid rgba(148, 163, 184, 0.22);
+    cursor: pointer;
+    text-align: left;
+    padding: 0;
+    color: #f1f5f9;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.14s ease, border-color 0.16s ease;
+}
+
+.fx-hist-item.active {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+}
+
+.fx-hist-item:active {
+    transform: scale(0.97);
+}
+
+.fx-hist-thumb {
+    width: 100%;
+    height: 92px;
+    object-fit: cover;
+    display: block;
+    background: #060a14;
+}
+
+.fx-hist-body {
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.fx-hist-title {
+    font-size: 11.5px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+}
+
+.fx-hist-sub {
+    font-size: 10px;
+    color: #94a3b8;
+}
+
+.fx-history-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+body.vp-compact-phone .season-accum-pill {
+    padding: 4px 5px;
+    gap: 4px;
+}
+
+body.vp-compact-phone .accum-pill-info {
+    min-width: 60px;
+}
+
+body.vp-landscape-compact .season-accum-pill {
+    bottom: calc(var(--smart-bottom, 8px) + 46px);
+}
+
+/* ============================================================================
+ * 20. ROAD SAFETY SHARE GATE, FACEBOOK LOGIN & SCROLLABLE FUN POST PICKER
+ * ============================================================================ */
+.season-drive-only-row {
+    padding-top: 8px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.fx-share-card {
+    max-width: 600px;
+}
+
+.fb-dot {
+    background: linear-gradient(135deg, #1877f2, #60a5fa);
+    box-shadow: 0 0 12px rgba(24, 119, 242, 0.8);
+}
+
+/* Prominent Road Safety Warning Banner */
+.fx-safety-warning-box {
+    margin-top: 8px;
+    padding: 11px 13px;
+    border-radius: 16px;
+    background: linear-gradient(145deg, rgba(120, 53, 15, 0.42), rgba(127, 29, 29, 0.34));
+    border: 1.5px solid rgba(251, 191, 36, 0.72);
+    box-shadow: 0 6px 20px rgba(245, 158, 11, 0.14);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.fx-safety-warning-box.confirmed {
+    border-color: rgba(74, 222, 128, 0.65);
+    background: linear-gradient(145deg, rgba(20, 83, 45, 0.34), rgba(15, 23, 42, 0.68));
+}
+
+.fx-safety-title {
+    font-size: 12.5px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    color: #fde047;
+}
+
+.fx-safety-text {
+    margin: 0;
+    font-size: 11.8px;
+    line-height: 1.4;
+    color: #fef3c7;
+}
+
+.fx-motion-alert {
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(220, 38, 38, 0.32);
+    border: 1px solid rgba(248, 113, 113, 0.75);
+    color: #fecaca;
+    font-size: 11.5px;
+    font-weight: 800;
+}
+
+.fx-safety-confirm-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(8, 12, 24, 0.55);
+    border: 1px solid rgba(251, 191, 36, 0.38);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    color: #f8fafc;
+    line-height: 1.35;
+}
+
+.fx-safety-confirm-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    accent-color: #22c55e;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+/* Facebook Account Login / Connect Bar */
+.fx-fb-bar {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 15px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(24, 119, 242, 0.42);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.fx-fb-bar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.fx-fb-identity {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.fb-logo-pill {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #1877f2, #0d5bd9);
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 900;
+    font-family: Georgia, serif;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(24, 119, 242, 0.45);
+}
+
+.fx-fb-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #f8fafc;
+}
+
+.fx-fb-status {
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.fx-fb-status.connected {
+    color: #86efac;
+    font-weight: 700;
+}
+
+.fx-fb-btn-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.fx-fb-profile-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.fx-fb-name-input {
+    flex: 1;
+    min-width: 120px;
+    padding: 7px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(8, 13, 25, 0.86);
+    color: #f8fafc;
+    font-size: 12.5px;
+}
+
+/* Photo Preview Strip inside Share Composer */
+.fx-share-photo-strip {
+    margin-top: 10px;
+    padding: 8px;
+    border-radius: 14px;
+    background: rgba(10, 16, 30, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.20);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fx-share-thumb {
+    width: 72px;
+    height: 72px;
+    border-radius: 10px;
+    object-fit: cover;
+    background: #060a14;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    flex-shrink: 0;
+}
+
+.fx-share-photo-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11.5px;
+    color: #cbd5e1;
+    line-height: 1.35;
+}
+
+/* Vertically Scrollable Pre-Written Fun Post Picker */
+.fx-fun-posts-section {
+    margin-top: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.fx-fun-posts-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.fx-scroll-hint {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #38bdf8;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+}
+
+.fx-fun-posts-list {
+    max-height: 205px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 4px 4px 4px 2px;
+    border-radius: 14px;
+    background: rgba(6, 10, 20, 0.56);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(56, 189, 248, 0.65) rgba(15, 23, 42, 0.5);
+}
+
+.fx-fun-posts-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.fx-fun-posts-list::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.5);
+    border-radius: 999px;
+}
+
+.fx-fun-posts-list::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.65);
+    border-radius: 999px;
+}
+
+.fx-fun-post-option {
+    width: 100%;
+    text-align: left;
+    padding: 9px 11px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(148, 163, 184, 0.22);
+    background: rgba(15, 23, 42, 0.88);
+    color: #e2e8f0;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+    flex-shrink: 0;
+}
+
+.fx-fun-post-option:active {
+    transform: scale(0.985);
+}
+
+.fx-fun-post-option.active {
+    border-color: #38bdf8;
+    background: linear-gradient(145deg, rgba(24, 119, 242, 0.26), rgba(56, 189, 248, 0.20));
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+
+.fx-fun-post-tag {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 800;
+    color: #7dd3fc;
+}
+
+.fx-fun-post-body {
+    font-size: 12px;
+    line-height: 1.38;
+    color: #f1f5f9;
+    white-space: pre-line;
+}
+
+/* Editable Caption Box */
+.fx-caption-wrap {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.fx-caption-textarea {
+    width: 100%;
+    resize: vertical;
+    min-height: 68px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.30);
+    background: rgba(8, 13, 25, 0.88);
+    color: #f8fafc;
+    font-family: inherit;
+    font-size: 12.2px;
+    line-height: 1.4;
+}
+
+.fx-caption-textarea:focus {
+    outline: none;
+    border-color: #38bdf8;
+}
+
+.fx-share-footer {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.fx-share-footer button:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    filter: grayscale(0.45);
+}
+
+
 
 
 

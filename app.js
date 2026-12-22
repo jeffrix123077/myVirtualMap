@@ -345,6 +345,61 @@
         seasonIntensityToggle: document.getElementById('season-intensity-toggle'),
         toggleSeasonAudio: document.getElementById('toggle-season-audio'),
         btnSeasonLaunchToy: document.getElementById('btn-season-launch-toy'),
+        seasonAccumPill: document.getElementById('season-accum-pill'),
+        btnAccumOpenSeasons: document.getElementById('btn-accum-open-seasons'),
+        accumPillIcon: document.getElementById('accum-pill-icon'),
+        accumPillPct: document.getElementById('accum-pill-pct'),
+        accumPillMins: document.getElementById('accum-pill-mins'),
+        accumPillBarFill: document.getElementById('accum-pill-bar-fill'),
+        btnAccumSnap: document.getElementById('btn-accum-snap'),
+        btnAccumHistory: document.getElementById('btn-accum-history'),
+        accumHistoryCount: document.getElementById('accum-history-count'),
+        btnAccumClear: document.getElementById('btn-accum-clear'),
+        toggleSeasonAccum: document.getElementById('toggle-season-accum'),
+        toggleSeasonDriveOnly: document.getElementById('toggle-season-drive-only'),
+        seasonGoalToggle: document.getElementById('season-goal-toggle'),
+        seasonAccumStatusTxt: document.getElementById('season-accum-status-txt'),
+        seasonAccumStageBadge: document.getElementById('season-accum-stage-badge'),
+        seasonAccumFill: document.getElementById('season-accum-fill'),
+        btnSeasonBoost: document.getElementById('btn-season-boost'),
+        btnSeasonSnapNow: document.getElementById('btn-season-snap-now'),
+        btnSeasonResetAccum: document.getElementById('btn-season-reset-accum'),
+        btnOpenFxHistory: document.getElementById('btn-open-fx-history'),
+        seasonHistoryCount: document.getElementById('season-history-count'),
+        fxHistoryModal: document.getElementById('fx-history-modal'),
+        btnCloseFxHistory: document.getElementById('btn-close-fx-history'),
+        fxHistoryViewer: document.getElementById('fx-history-viewer'),
+        fxViewerImg: document.getElementById('fx-viewer-img'),
+        fxViewerBadge: document.getElementById('fx-viewer-badge'),
+        fxViewerMeta: document.getElementById('fx-viewer-meta'),
+        fxViewerSummary: document.getElementById('fx-viewer-summary'),
+        btnFxShareSocial: document.getElementById('btn-fx-share-social'),
+        btnFxSavePhoto: document.getElementById('btn-fx-save-photo'),
+        btnFxCopyText: document.getElementById('btn-fx-copy-text'),
+        btnFxDeleteItem: document.getElementById('btn-fx-delete-item'),
+        fxHistoryEmpty: document.getElementById('fx-history-empty'),
+        btnFxCaptureEmpty: document.getElementById('btn-fx-capture-empty'),
+        fxHistoryList: document.getElementById('fx-history-list'),
+        btnFxCaptureNew: document.getElementById('btn-fx-capture-new'),
+        btnFxClearAll: document.getElementById('btn-fx-clear-all'),
+        fxShareModal: document.getElementById('fx-share-modal'),
+        btnCloseFxShare: document.getElementById('btn-close-fx-share'),
+        fxShareSafetyBox: document.getElementById('fx-share-safety-box'),
+        fxShareMotionAlert: document.getElementById('fx-share-motion-alert'),
+        chkShareRoadSafety: document.getElementById('chk-share-road-safety'),
+        fxFbStatusTxt: document.getElementById('fx-fb-status-txt'),
+        btnFbLogin: document.getElementById('btn-fb-login'),
+        btnFbLogout: document.getElementById('btn-fb-logout'),
+        fxFbProfileRow: document.getElementById('fx-fb-profile-row'),
+        inputFbName: document.getElementById('input-fb-name'),
+        btnFbSaveProfile: document.getElementById('btn-fb-save-profile'),
+        fxShareThumb: document.getElementById('fx-share-thumb'),
+        fxSharePhotoMeta: document.getElementById('fx-share-photo-meta'),
+        fxFunPostsList: document.getElementById('fx-fun-posts-list'),
+        fxShareCaptionInput: document.getElementById('fx-share-caption-input'),
+        btnFxConfirmFb: document.getElementById('btn-fx-confirm-fb'),
+        btnFxConfirmSocial: document.getElementById('btn-fx-confirm-social'),
+        btnFxCopyPost: document.getElementById('btn-fx-copy-post'),
         chipCarToy: document.getElementById('chip-car-toy'),
         chipSeasons: document.getElementById('chip-seasons'),
         searchInput: document.getElementById('search-input'),
@@ -906,6 +961,7 @@
             pitch: state.pitch,
             bearing: state.pos.heading,
             antialias: true,
+            preserveDrawingBuffer: true,
             maxPitch: 78,
             attributionControl: true
         });
@@ -4158,6 +4214,139 @@
             openCarToy(false);
         });
 
+        // Driving-Time Ground Accumulation & Snapshot History Controls
+        el.toggleSeasonAccum?.addEventListener('change', () => {
+            const on = Boolean(el.toggleSeasonAccum.checked);
+            state.seasonFx?.setAccumulateEnabled(on);
+            window.VoltNavSfx?.playUiTap();
+            syncSeasonsUi();
+            showToast(on ? '🏔️ Driving Ground Stacking ON' : '☀️ Ground Stacking Paused');
+        });
+        el.toggleSeasonDriveOnly?.addEventListener('change', () => {
+            const on = Boolean(el.toggleSeasonDriveOnly.checked);
+            state.seasonFx?.setDriveOnlyStacking(on);
+            window.VoltNavSfx?.playUiTap();
+            syncSeasonsUi();
+            showToast(on ? '🚗 Stacking now runs ONLY while car is driving' : '❄️ Stacking enabled even when parked');
+        });
+        el.seasonGoalToggle?.querySelectorAll('.seg-btn[data-goal]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const mins = Number(btn.dataset.goal || 15);
+                state.seasonFx?.setFillGoalMinutes(mins);
+                window.VoltNavSfx?.playCustomizePop(1.08);
+                syncSeasonsUi();
+                showToast(`⏱️ Full-screen fill goal set to ${mins} min driving`);
+            });
+        });
+        el.btnSeasonBoost?.addEventListener('click', () => {
+            if (!state.seasonFx) return;
+            if (state.seasonFx.getMode() === 'off') {
+                applySeasonMode('snow', false);
+            }
+            if (!state.seasonFx.isAccumulateEnabled()) {
+                state.seasonFx.setAccumulateEnabled(true);
+            }
+            const goalSec = state.seasonFx.getFillGoalMinutes() * 60;
+            const st = state.seasonFx.addDriveSeconds(goalSec * 0.15);
+            window.VoltNavSfx?.playCustomizePop(1.12);
+            syncSeasonsUi();
+            showToast(`${st.icon} ${st.stackNoun}: ${st.fillPercent}% stacked (${st.drivingMinutes.toFixed(1)}m)`);
+        });
+        el.btnSeasonResetAccum?.addEventListener('click', () => {
+            state.seasonFx?.resetAccumulation();
+            window.VoltNavSfx?.playUiTap();
+            syncSeasonsUi();
+            showToast('🧹 Ground stack cleared — ready for your next drive!');
+        });
+        el.btnSeasonSnapNow?.addEventListener('click', () => {
+            el.seasonsModal?.classList.add('hidden');
+            setTimeout(() => {
+                const item = captureSeasonalDriveSnapshot('Manual Snapshot');
+                if (item) openFxHistoryModal(item.id);
+            }, 90);
+        });
+        el.btnOpenFxHistory?.addEventListener('click', () => {
+            el.seasonsModal?.classList.add('hidden');
+            openFxHistoryModal();
+        });
+
+        // Live Accumulation HUD Pill Actions
+        el.btnAccumOpenSeasons?.addEventListener('click', openSeasonsModal);
+        el.btnAccumSnap?.addEventListener('click', () => {
+            const item = captureSeasonalDriveSnapshot('Manual Snapshot');
+            if (item) {
+                window.VoltNavSfx?.playNavChime();
+                showToast(`📸 Saved ${item.effectIcon} ${item.fillPercent}% Drive Snapshot to History!`);
+            }
+        });
+        el.btnAccumHistory?.addEventListener('click', () => openFxHistoryModal());
+        el.btnAccumClear?.addEventListener('click', () => {
+            state.seasonFx?.resetAccumulation();
+            window.VoltNavSfx?.playUiTap();
+            syncSeasonsUi();
+            showToast('🧹 Ground stack cleared');
+        });
+
+        // Drive FX History Gallery & Social Share Modal Actions
+        el.btnCloseFxHistory?.addEventListener('click', () => el.fxHistoryModal?.classList.add('hidden'));
+        el.fxHistoryModal?.addEventListener('click', (e) => {
+            if (e.target === el.fxHistoryModal) el.fxHistoryModal.classList.add('hidden');
+        });
+        el.btnFxCaptureEmpty?.addEventListener('click', () => {
+            el.fxHistoryModal?.classList.add('hidden');
+            setTimeout(() => {
+                const item = captureSeasonalDriveSnapshot('Manual Snapshot');
+                if (item) openFxHistoryModal(item.id);
+            }, 90);
+        });
+        el.btnFxCaptureNew?.addEventListener('click', () => {
+            el.fxHistoryModal?.classList.add('hidden');
+            setTimeout(() => {
+                const item = captureSeasonalDriveSnapshot('Manual Snapshot');
+                if (item) openFxHistoryModal(item.id);
+            }, 90);
+        });
+        el.btnFxShareSocial?.addEventListener('click', () => {
+            const item = getSelectedFxHistoryItem();
+            if (item) openFxShareComposer(item);
+        });
+        el.btnFxSavePhoto?.addEventListener('click', () => {
+            const item = getSelectedFxHistoryItem();
+            if (item) saveFxHistoryPhoto(item);
+        });
+        el.btnFxCopyText?.addEventListener('click', () => {
+            const item = getSelectedFxHistoryItem();
+            if (!item) return;
+            copyTextToClipboard(item.summaryText);
+            showToast('📋 Driving summary text copied — ready to paste!');
+        });
+
+        // Road Safety Gate, Facebook Login & Fun Post Share Composer Actions
+        el.btnCloseFxShare?.addEventListener('click', () => el.fxShareModal?.classList.add('hidden'));
+        el.fxShareModal?.addEventListener('click', (e) => {
+            if (e.target === el.fxShareModal) el.fxShareModal.classList.add('hidden');
+        });
+        el.chkShareRoadSafety?.addEventListener('change', syncShareSafetyGate);
+        el.btnFbLogin?.addEventListener('click', startFacebookLogin);
+        el.btnFbSaveProfile?.addEventListener('click', saveFacebookProfile);
+        el.btnFbLogout?.addEventListener('click', logoutFacebook);
+        el.btnFxConfirmFb?.addEventListener('click', () => executeSafeSocialShare('facebook'));
+        el.btnFxConfirmSocial?.addEventListener('click', () => executeSafeSocialShare('social'));
+        el.btnFxCopyPost?.addEventListener('click', () => {
+            const txt = (el.fxShareCaptionInput?.value || '').trim();
+            if (!txt) return;
+            copyTextToClipboard(txt);
+            showToast('📋 Fun post text copied — ready to paste!');
+        });
+        el.btnFxDeleteItem?.addEventListener('click', () => {
+            const item = getSelectedFxHistoryItem();
+            if (!item) return;
+            deleteFxHistoryItem(item.id);
+        });
+        el.btnFxClearAll?.addEventListener('click', () => {
+            clearAllFxHistory();
+        });
+
         // Auto-tuck open edge drawers when launching full modals from top chips or side docks
         [
             el.btnGrok, el.chipGrokQuick,
@@ -5508,8 +5697,32 @@
 
     function initCarToyAndSeasons() {
         if (el.seasonFxCanvas && window.VoltNavSeasons) {
-            state.seasonFx = window.VoltNavSeasons.create(el.seasonFxCanvas);
+            state.seasonFx = window.VoltNavSeasons.create(el.seasonFxCanvas, {
+                getDriveTelemetry: () => ({
+                    isDriving: state.pos.speedMps >= 0.8 || state.demoRunning,
+                    speedMps: state.pos.speedMps,
+                    demoRunning: state.demoRunning
+                }),
+                onAccumulationUpdate: (st) => {
+                    renderSeasonAccumulationUi(st);
+                    if (el.fxShareModal && !el.fxShareModal.classList.contains('hidden')) {
+                        syncShareSafetyGate();
+                    }
+                },
+                onCarBuried: (st) => {
+                    window.VoltNavSfx?.playNavChime();
+                    showToast(`${st.icon} ${st.stackNoun} buried your car (${st.drivingMinutes.toFixed(1)} min)! Keep driving to fill the screen!`);
+                },
+                onFullScreenReached: (st) => {
+                    window.VoltNavSfx?.playNavChime();
+                    const saved = captureSeasonalDriveSnapshot('100% Full Screen Milestone');
+                    if (saved) {
+                        showToast(`📸 100% ${st.stackNoun} Full Screen! Drive summary saved to History`);
+                    }
+                }
+            });
             syncSeasonsUi();
+            syncFxHistoryBadges();
             window.VoltNavSfx?.setSeasonAmbience(state.seasonFx.getMode());
         }
         syncSfxUi();
@@ -5621,6 +5834,9 @@
         if (!state.seasonFx) return;
         const curMode = state.seasonFx.getMode();
         const curInt = state.seasonFx.getIntensity();
+        const curGoal = state.seasonFx.getFillGoalMinutes();
+        const accumOn = state.seasonFx.isAccumulateEnabled();
+        const driveOnly = state.seasonFx.isDriveOnlyStacking();
         const info = state.seasonFx.MODES[curMode] || state.seasonFx.MODES.off;
 
         el.seasonsGrid?.querySelectorAll('.season-tile[data-season]').forEach((tile) => {
@@ -5629,10 +5845,788 @@
         el.seasonIntensityToggle?.querySelectorAll('.seg-btn[data-intensity]').forEach((btn) => {
             btn.classList.toggle('active', btn.dataset.intensity === curInt);
         });
+        el.seasonGoalToggle?.querySelectorAll('.seg-btn[data-goal]').forEach((btn) => {
+            btn.classList.toggle('active', Number(btn.dataset.goal) === curGoal);
+        });
+        if (el.toggleSeasonAccum) el.toggleSeasonAccum.checked = accumOn;
+        if (el.toggleSeasonDriveOnly) el.toggleSeasonDriveOnly.checked = driveOnly;
         el.btnSeasons?.classList.toggle('active', curMode !== 'off');
         if (el.seasonDockLabel) {
             el.seasonDockLabel.textContent = curMode === 'off' ? 'Season' : info.icon;
         }
+        renderSeasonAccumulationUi(state.seasonFx.getAccumulationStatus());
+        syncFxHistoryBadges();
+    }
+
+    function renderSeasonAccumulationUi(st) {
+        if (!st) return;
+        const showPill = st.mode !== 'off' && st.enabled;
+        if (el.seasonAccumPill) {
+            el.seasonAccumPill.classList.toggle('hidden', !showPill);
+            el.seasonAccumPill.classList.toggle('car-buried', st.carBuried && !st.fullScreen);
+            el.seasonAccumPill.classList.toggle('full-screen', st.fullScreen);
+        }
+        if (el.accumPillIcon) el.accumPillIcon.textContent = st.icon;
+        if (el.accumPillPct) el.accumPillPct.textContent = `${st.fillPercent}%`;
+        if (el.accumPillMins) {
+            const driveTag = st.driveOnlyStacking && !st.isDriving ? '🅿️ ' : '';
+            el.accumPillMins.textContent = `${driveTag}${st.drivingMinutes.toFixed(1)}m`;
+        }
+        if (el.accumPillBarFill) el.accumPillBarFill.style.width = `${st.fillPercent}%`;
+
+        if (el.seasonAccumStatusTxt) {
+            const noun = st.mode === 'off' ? 'Pick an effect above' : `${st.icon} ${st.stackNoun} ${st.fillPercent}%`;
+            el.seasonAccumStatusTxt.textContent = `${noun} • ${st.drivingMinutes.toFixed(1)} / ${st.fillGoalMinutes} min driving`;
+        }
+        if (el.seasonAccumFill) {
+            el.seasonAccumFill.style.width = `${st.fillPercent}%`;
+        }
+        if (el.seasonAccumStageBadge) {
+            el.seasonAccumStageBadge.classList.remove('buried', 'full');
+            if (!st.enabled) {
+                el.seasonAccumStageBadge.textContent = 'Paused';
+            } else if (st.fullScreen) {
+                el.seasonAccumStageBadge.textContent = '100% Full Screen!';
+                el.seasonAccumStageBadge.classList.add('full');
+            } else if (st.carBuried) {
+                el.seasonAccumStageBadge.textContent = st.isStackingActive ? '🚗 Car Buried • Stacking' : '🅿️ Car Buried (Parked)';
+                el.seasonAccumStageBadge.classList.add('buried');
+            } else if (st.isStackingActive) {
+                el.seasonAccumStageBadge.textContent = '🚗 Driving • Stacking';
+            } else if (st.driveOnlyStacking) {
+                el.seasonAccumStageBadge.textContent = '🅿️ Parked • Drive to Stack';
+            } else {
+                el.seasonAccumStageBadge.textContent = 'Ready';
+            }
+        }
+    }
+
+    /* ========================================================================
+     * 15B. SEASONAL DRIVE SNAPSHOT COMPOSER, HISTORY GALLERY & SOCIAL SHARE
+     * ======================================================================== */
+    const FX_HISTORY_STORAGE_KEY = 'mtvm_fx_drive_history';
+    let selectedFxHistoryId = null;
+
+    function loadFxHistory() {
+        try {
+            const raw = localStorage.getItem(FX_HISTORY_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function saveFxHistoryList(list) {
+        let trimmed = list.slice(0, 16);
+        while (trimmed.length > 0) {
+            try {
+                localStorage.setItem(FX_HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
+                syncFxHistoryBadges(trimmed.length);
+                return true;
+            } catch (_) {
+                // LocalStorage quota tight — drop oldest snapshot and retry
+                trimmed = trimmed.slice(0, trimmed.length - 1);
+            }
+        }
+        try { localStorage.setItem(FX_HISTORY_STORAGE_KEY, '[]'); } catch (_) {}
+        syncFxHistoryBadges(0);
+        return false;
+    }
+
+    function syncFxHistoryBadges(knownCount = null) {
+        const count = knownCount !== null ? knownCount : loadFxHistory().length;
+        if (el.seasonHistoryCount) el.seasonHistoryCount.textContent = String(count);
+        if (el.accumHistoryCount) {
+            el.accumHistoryCount.textContent = String(count);
+            el.accumHistoryCount.classList.toggle('hidden', count <= 0);
+        }
+    }
+
+    function formatDurationCompact(totalSeconds) {
+        const s = Math.max(0, Math.round(totalSeconds));
+        const hrs = Math.floor(s / 3600);
+        const mins = Math.floor((s % 3600) / 60);
+        const secs = s % 60;
+        if (hrs > 0) return `${hrs}h ${mins}m`;
+        if (mins > 0) return `${mins}m ${String(secs).padStart(2, '0')}s`;
+        return `${secs}s`;
+    }
+
+    function drawRoundedRectPath(c, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + rad, y);
+        c.arcTo(x + w, y, x + w, y + h, rad);
+        c.arcTo(x + w, y + h, x, y + h, rad);
+        c.arcTo(x, y + h, x, y, rad);
+        c.arcTo(x, y, x + w, y, rad);
+        c.closePath();
+    }
+
+    function wrapCanvasText(c, text, maxWidth) {
+        const words = String(text || '').split(/\s+/);
+        const lines = [];
+        let line = '';
+        for (let i = 0; i < words.length; i++) {
+            const test = line ? `${line} ${words[i]}` : words[i];
+            if (c.measureText(test).width > maxWidth && line) {
+                lines.push(line);
+                line = words[i];
+            } else {
+                line = test;
+            }
+        }
+        if (line) lines.push(line);
+        return lines;
+    }
+
+    function captureSeasonalDriveSnapshot(triggerReason = 'Manual Snapshot') {
+        const st = state.seasonFx?.getAccumulationStatus() || {
+            mode: 'off',
+            icon: '☀️',
+            label: 'Clear',
+            stackNoun: 'Clear',
+            drivingSeconds: 0,
+            drivingMinutes: 0,
+            fillGoalMinutes: 15,
+            fillPercent: 0,
+            carBuried: false,
+            fullScreen: false
+        };
+
+        const ts = state.tripStats || { startMs: Date.now(), distanceMeters: 0, maxSpeedMps: 0 };
+        const isMetric = state.units === 'metric';
+        const unitLabel = isMetric ? 'KM/H' : 'MPH';
+        const tripElapsedSec = Math.max(1, Math.floor((Date.now() - ts.startMs) / 1000));
+        const driveSec = Math.max(st.drivingSeconds, state.pos.speedMps > 0.6 ? tripElapsedSec : st.drivingSeconds);
+        const driveTimeStr = formatDurationCompact(driveSec);
+        const distStr = formatDistance(ts.distanceMeters || 0);
+        const avgMps = (ts.distanceMeters || 0) / Math.max(1, tripElapsedSec);
+        const avgVal = isMetric ? Math.round(avgMps * 3.6) : Math.round(avgMps * 2.23694);
+        const maxVal = isMetric ? Math.round((ts.maxSpeedMps || 0) * 3.6) : Math.round((ts.maxSpeedMps || 0) * 2.23694);
+        const speedStr = `${avgVal} / ${maxVal} ${unitLabel}`;
+        const activeDest = state.stops && state.stops.length > 0
+            ? (state.stops[state.stops.length - 1].name || '')
+            : '';
+
+        const stageText = st.fullScreen
+            ? '100% Full Screen Covered!'
+            : (st.carBuried ? `${st.fillPercent}% — Car Buried!` : `${st.fillPercent}% Stacked`);
+
+        const nowDate = new Date();
+        const dateStamp = nowDate.toLocaleString(undefined, {
+            month: 'short', day: 'numeric', year: 'numeric',
+            hour: 'numeric', minute: '2-digit'
+        });
+
+        const narrative = st.mode === 'off'
+            ? `Cruised ${driveTimeStr} (${distStr}) with VoltNav 3D! Avg/Max speed: ${speedStr}.`
+            : `Drove ${driveTimeStr} (${distStr}) through ${st.label} in VoltNav 3D — ${st.stackNoun} stacked ${st.fillPercent}% up the screen${st.fullScreen ? ' and filled the entire windshield!' : (st.carBuried ? ' and buried the car!' : '!')}`;
+
+        const summaryText = [
+            `${st.icon} VoltNav 3D — ${st.label} Drive Summary`,
+            narrative,
+            `⏱️ Drive Time: ${driveTimeStr}  •  🛣️ Distance: ${distStr}`,
+            `⚡ Speed (Avg/Max): ${speedStr}  •  🏔️ ${st.stackNoun}: ${stageText}`,
+            activeDest ? `📍 Route: ${activeDest}` : null,
+            `📅 ${dateStamp}  •  #VoltNav3D #EVDrive`
+        ].filter(Boolean).join('\n');
+
+        // Render high-res composite image (Map/Car + Seasonal Stacking FX + Summary Card)
+        const vw = Math.max(360, window.innerWidth || 960);
+        const vh = Math.max(480, window.innerHeight || 1200);
+        const scale = Math.min(1.5, 1080 / Math.max(vw, vh));
+        const outW = Math.max(640, Math.round(vw * scale));
+        const outH = Math.max(640, Math.round(vh * scale));
+
+        const out = document.createElement('canvas');
+        out.width = outW;
+        out.height = outH;
+        const c = out.getContext('2d');
+
+        // 1. Dark Obsidian Base
+        const bgGrad = c.createLinearGradient(0, 0, 0, outH);
+        bgGrad.addColorStop(0, '#070b14');
+        bgGrad.addColorStop(1, '#101a2e');
+        c.fillStyle = bgGrad;
+        c.fillRect(0, 0, outW, outH);
+
+        // 2. Live 3D MapLibre Canvas (includes 3D buildings, neon route & 3D EV Car)
+        try {
+            const mapCanvas = state.map?.getCanvas?.();
+            if (mapCanvas && mapCanvas.width > 0 && mapCanvas.height > 0) {
+                c.drawImage(mapCanvas, 0, 0, outW, outH);
+            }
+        } catch (_) {}
+
+        // 3. If 3D Car Toy Spinner is currently open, composite it nicely over the backdrop
+        if (state.carToyOpen && el.carToyCanvas && el.carToyCanvas.width > 0) {
+            try {
+                const toyRect = el.carToyCanvas.getBoundingClientRect();
+                const sx = outW / vw;
+                const sy = outH / vh;
+                const tx = toyRect.left * sx;
+                const ty = toyRect.top * sy;
+                const tw = toyRect.width * sx;
+                const th = toyRect.height * sy;
+                c.save();
+                drawRoundedRectPath(c, tx, ty, tw, th, 20);
+                c.fillStyle = 'rgba(8, 12, 24, 0.88)';
+                c.fill();
+                c.clip();
+                c.drawImage(el.carToyCanvas, tx, ty, tw, th);
+                c.restore();
+            } catch (_) {}
+        }
+
+        // 4. Full Seasonal FX + Ground Accumulation Stacking Layer
+        try {
+            if (el.seasonFxCanvas && !el.seasonFxCanvas.classList.contains('hidden') && el.seasonFxCanvas.width > 0) {
+                c.drawImage(el.seasonFxCanvas, 0, 0, outW, outH);
+            }
+        } catch (_) {}
+
+        // 5. Sleek Top Watermark Pill
+        const pad = Math.round(outW * 0.035);
+        c.save();
+        drawRoundedRectPath(c, pad, pad, Math.min(outW - pad * 2, 290), 42, 21);
+        c.fillStyle = 'rgba(8, 13, 25, 0.82)';
+        c.fill();
+        c.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+        c.lineWidth = 1.6;
+        c.stroke();
+        c.fillStyle = '#f8fafc';
+        c.font = '800 17px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        c.fillText(`${st.icon} VoltNav 3D  •  ${st.label}`, pad + 16, pad + 27);
+        c.restore();
+
+        // 6. Branded Driving Summary Card anchored at the bottom of the snapshot
+        const cardW = outW - pad * 2;
+        const fontBase = Math.max(13, Math.round(outW * 0.019));
+        c.font = `600 ${fontBase}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+        const wrappedLines = wrapCanvasText(c, narrative, cardW - 36).slice(0, 3);
+        const cardH = Math.round(148 + wrappedLines.length * (fontBase + 6) + (activeDest ? 22 : 0));
+        const cardX = pad;
+        const cardY = outH - cardH - pad;
+
+        c.save();
+        drawRoundedRectPath(c, cardX, cardY, cardW, cardH, 22);
+        const cardGrad = c.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
+        cardGrad.addColorStop(0, 'rgba(9, 15, 28, 0.90)');
+        cardGrad.addColorStop(1, 'rgba(15, 23, 42, 0.95)');
+        c.fillStyle = cardGrad;
+        c.fill();
+        c.strokeStyle = st.fullScreen ? 'rgba(74, 222, 128, 0.85)' : 'rgba(56, 189, 248, 0.75)';
+        c.lineWidth = 2;
+        c.stroke();
+
+        // Card header row
+        c.fillStyle = '#f8fafc';
+        c.font = `800 ${Math.round(fontBase * 1.18)}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+        c.fillText(`${st.icon} ${st.label} Drive Summary`, cardX + 18, cardY + 30);
+
+        c.fillStyle = '#94a3b8';
+        c.font = `600 ${Math.round(fontBase * 0.84)}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+        const dateW = c.measureText(dateStamp).width;
+        c.fillText(dateStamp, cardX + cardW - dateW - 18, cardY + 30);
+
+        // 4 Stat Tiles
+        const stats = [
+            { k: 'DRIVE TIME', v: driveTimeStr, col: '#38bdf8' },
+            { k: 'DISTANCE', v: distStr, col: '#a78bfa' },
+            { k: 'AVG / MAX', v: speedStr, col: '#facc15' },
+            { k: st.stackNoun.toUpperCase(), v: `${st.fillPercent}%`, col: st.fullScreen ? '#4ade80' : '#38bdf8' }
+        ];
+        const gap = 8;
+        const boxW = (cardW - 36 - gap * 3) / 4;
+        const boxY = cardY + 44;
+        const boxH = 54;
+        stats.forEach((item, idx) => {
+            const bx = cardX + 18 + idx * (boxW + gap);
+            drawRoundedRectPath(c, bx, boxY, boxW, boxH, 12);
+            c.fillStyle = 'rgba(30, 41, 59, 0.78)';
+            c.fill();
+            c.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+            c.lineWidth = 1;
+            c.stroke();
+            c.fillStyle = '#94a3b8';
+            c.font = `800 ${Math.max(9, Math.round(fontBase * 0.65))}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+            c.fillText(item.k, bx + 9, boxY + 18);
+            c.fillStyle = item.col;
+            c.font = `900 ${Math.max(12, Math.round(fontBase * 0.98))}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+            c.fillText(item.v, bx + 9, boxY + 41, boxW - 16);
+        });
+
+        // Narrative text lines
+        let textY = boxY + boxH + 22;
+        c.fillStyle = '#e2e8f0';
+        c.font = `600 ${fontBase}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+        wrappedLines.forEach((ln) => {
+            c.fillText(ln, cardX + 18, textY);
+            textY += fontBase + 6;
+        });
+
+        if (activeDest) {
+            c.fillStyle = '#7dd3fc';
+            c.font = `700 ${Math.round(fontBase * 0.86)}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+            c.fillText(`📍 Route: ${activeDest}`, cardX + 18, textY + 4, cardW - 36);
+        }
+        c.restore();
+
+        let imageDataUrl = '';
+        try {
+            imageDataUrl = out.toDataURL('image/jpeg', 0.84);
+        } catch (_) {
+            showToast('Could not encode snapshot image');
+            return null;
+        }
+
+        const entry = {
+            id: `fx_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+            timestamp: Date.now(),
+            dateStamp,
+            triggerReason,
+            effectId: st.mode,
+            effectIcon: st.icon,
+            effectLabel: st.label,
+            stackNoun: st.stackNoun,
+            driveSeconds: Math.round(driveSec),
+            driveTimeStr,
+            distanceText: distStr,
+            speedText: speedStr,
+            fillPercent: st.fillPercent,
+            carBuried: st.carBuried,
+            fullScreen: st.fullScreen,
+            destination: activeDest,
+            summaryText,
+            imageDataUrl
+        };
+
+        const history = loadFxHistory();
+        history.unshift(entry);
+        saveFxHistoryList(history);
+        selectedFxHistoryId = entry.id;
+        return entry;
+    }
+
+    function getSelectedFxHistoryItem() {
+        const list = loadFxHistory();
+        if (!list.length) return null;
+        return list.find((it) => it.id === selectedFxHistoryId) || list[0];
+    }
+
+    function renderFxHistoryModal() {
+        const list = loadFxHistory();
+        const hasItems = list.length > 0;
+        el.fxHistoryEmpty?.classList.toggle('hidden', hasItems);
+        el.fxHistoryViewer?.classList.toggle('hidden', !hasItems);
+        el.btnFxClearAll?.classList.toggle('hidden', !hasItems);
+        syncFxHistoryBadges(list.length);
+
+        if (!hasItems) {
+            if (el.fxHistoryList) el.fxHistoryList.innerHTML = '';
+            return;
+        }
+
+        const active = list.find((it) => it.id === selectedFxHistoryId) || list[0];
+        selectedFxHistoryId = active.id;
+
+        if (el.fxViewerImg) el.fxViewerImg.src = active.imageDataUrl;
+        if (el.fxViewerBadge) {
+            el.fxViewerBadge.textContent = `${active.effectIcon} ${active.fillPercent}% ${active.stackNoun}`;
+        }
+        if (el.fxViewerMeta) {
+            el.fxViewerMeta.innerHTML = [
+                `<span>⏱️ ${active.driveTimeStr}</span>`,
+                `<span>🛣️ ${active.distanceText}</span>`,
+                `<span>⚡ ${active.speedText}</span>`,
+                `<span>📅 ${active.dateStamp}</span>`
+            ].join('');
+        }
+        if (el.fxViewerSummary) {
+            el.fxViewerSummary.textContent = active.summaryText;
+        }
+
+        if (el.fxHistoryList) {
+            el.fxHistoryList.innerHTML = '';
+            list.forEach((item) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `fx-hist-item${item.id === active.id ? ' active' : ''}`;
+                btn.innerHTML = `
+                    <img class="fx-hist-thumb" src="${item.imageDataUrl}" alt="${item.effectLabel} snapshot" loading="lazy" />
+                    <div class="fx-hist-body">
+                        <div class="fx-hist-title">
+                            <span>${item.effectIcon} ${item.effectLabel}</span>
+                            <span>${item.fillPercent}%</span>
+                        </div>
+                        <div class="fx-hist-sub">${item.driveTimeStr} • ${item.distanceText}</div>
+                        <div class="fx-hist-sub">${item.dateStamp}</div>
+                    </div>
+                `;
+                btn.addEventListener('click', () => {
+                    selectedFxHistoryId = item.id;
+                    renderFxHistoryModal();
+                });
+                el.fxHistoryList.appendChild(btn);
+            });
+        }
+    }
+
+    function openFxHistoryModal(focusId = null) {
+        closePopovers();
+        if (focusId) selectedFxHistoryId = focusId;
+        renderFxHistoryModal();
+        el.fxHistoryModal?.classList.remove('hidden');
+    }
+
+    function deleteFxHistoryItem(id) {
+        const next = loadFxHistory().filter((it) => it.id !== id);
+        if (selectedFxHistoryId === id) {
+            selectedFxHistoryId = next[0]?.id || null;
+        }
+        saveFxHistoryList(next);
+        renderFxHistoryModal();
+        showToast('🗑️ Snapshot removed from history');
+    }
+
+    function clearAllFxHistory() {
+        selectedFxHistoryId = null;
+        saveFxHistoryList([]);
+        renderFxHistoryModal();
+        showToast('🗑️ Cleared seasonal drive history');
+    }
+
+    function copyTextToClipboard(text) {
+        if (!text) return;
+        try {
+            if (navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(text);
+                return;
+            }
+        } catch (_) {}
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        } catch (_) {}
+    }
+
+    function dataUrlToBlob(dataUrl) {
+        const parts = dataUrl.split(',');
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+        const bin = atob(parts[1] || '');
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return new Blob([arr], { type: mime });
+    }
+
+    function triggerBrowserDownload(dataUrl, filename) {
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+
+    function saveFxHistoryPhoto(item) {
+        const filename = `VoltNav3D_${item.effectId}_${item.timestamp}.jpg`;
+        if (window.VoltNavAndroidBridge?.saveImageToGallery) {
+            const ok = window.VoltNavAndroidBridge.saveImageToGallery(filename, item.imageDataUrl);
+            showToast(ok ? '💾 Saved snapshot to Photos / Gallery!' : 'Could not save photo to Gallery');
+            return;
+        }
+        triggerBrowserDownload(item.imageDataUrl, filename);
+        showToast('💾 Snapshot image downloaded!');
+    }
+
+    /* ========================================================================
+     * 15C. ROAD SAFETY GATE, FACEBOOK LOGIN & SCROLLABLE FUN POST COMPOSER
+     * ======================================================================== */
+    const FB_ACCOUNT_STORAGE_KEY = 'mtvm_fb_account';
+    let activeShareItem = null;
+
+    function loadFacebookAccount() {
+        try {
+            const raw = localStorage.getItem(FB_ACCOUNT_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function syncFacebookAccountUi() {
+        const acct = loadFacebookAccount();
+        const connected = Boolean(acct && acct.connected);
+        if (el.fxFbStatusTxt) {
+            el.fxFbStatusTxt.textContent = connected
+                ? `Connected to Facebook${acct.name ? ` as ${acct.name}` : ''} ✓`
+                : 'Not logged in — tap Login to sign in to Facebook';
+            el.fxFbStatusTxt.classList.toggle('connected', connected);
+        }
+        if (el.btnFbLogin) {
+            el.btnFbLogin.textContent = connected ? '🔄 Switch / Open FB' : '🔑 Login to Facebook';
+        }
+        el.btnFbLogout?.classList.toggle('hidden', !connected);
+        if (connected) {
+            el.fxFbProfileRow?.classList.add('hidden');
+        }
+    }
+
+    function startFacebookLogin() {
+        const fbLoginUrl = 'https://m.facebook.com/login.php';
+        if (window.VoltNavAndroidBridge?.openFacebookLogin) {
+            window.VoltNavAndroidBridge.openFacebookLogin();
+        } else {
+            window.open(fbLoginUrl, '_blank', 'noopener,noreferrer');
+        }
+        // Reveal quick confirmation row so user can save their connected Facebook display name
+        const existing = loadFacebookAccount();
+        if (el.inputFbName) el.inputFbName.value = existing?.name || '';
+        el.fxFbProfileRow?.classList.remove('hidden');
+        el.inputFbName?.focus();
+        showToast('🔑 Opened Facebook Login — sign in, then tap "Save Connected"');
+    }
+
+    function saveFacebookProfile() {
+        const name = (el.inputFbName?.value || '').trim();
+        const profile = {
+            connected: true,
+            name: name || 'Facebook Driver',
+            connectedAt: Date.now()
+        };
+        try { localStorage.setItem(FB_ACCOUNT_STORAGE_KEY, JSON.stringify(profile)); } catch (_) {}
+        syncFacebookAccountUi();
+        window.VoltNavSfx?.playNavChime();
+        showToast(`📘 Facebook connected${name ? ` as ${name}` : ''}!`);
+    }
+
+    function logoutFacebook() {
+        try { localStorage.removeItem(FB_ACCOUNT_STORAGE_KEY); } catch (_) {}
+        el.fxFbProfileRow?.classList.add('hidden');
+        syncFacebookAccountUi();
+        showToast('Logged out of Facebook in VoltNav 3D');
+    }
+
+    function buildFunPostsForSnapshot(item) {
+        const ico = item.effectIcon || '❄️';
+        const fx = item.effectLabel || 'Seasonal';
+        const stack = item.stackNoun || 'Weather';
+        const pct = item.fillPercent;
+        const mins = item.driveTimeStr;
+        const dist = item.distanceText;
+        const spd = item.speedText;
+        const destTxt = item.destination ? ` headed to ${item.destination}` : '';
+        const buriedPhrase = item.fullScreen
+            ? `filled 100% of my screen`
+            : (item.carBuried ? `stacked ${pct}% and buried my 3D car` : `stacked ${pct}% up the screen`);
+
+        const seasonalCustom = {
+            snow: `Send a snowplow! ❄️🚜 I drove ${mins} (${dist}) in VoltNav 3D and the snow ${buriedPhrase}! Can anyone dig my EV out? 😂 #VoltNav3D #SnowDrive`,
+            rain: `Driving through a 3D aquarium today! 🌧️🌊 ${mins} on the road (${dist}) and the rainwater ${buriedPhrase} in VoltNav 3D! #VoltNav3D #RainyDrive`,
+            storm: `Storm chaser mode ACTIVATED! ⛈️⚡ Survived ${mins} (${dist}) of lightning & surging waves (${pct}% stacked) on VoltNav 3D! #VoltNav3D #StormChaser`,
+            fall: `Buried in autumn magic! 🍂🍁 Drove ${mins} (${dist}) in VoltNav 3D and falling maple leaves ${buriedPhrase}! Cozy fall cruise vibes! #VoltNav3D #FallDrive`,
+            christmas: `Ho Ho Ho — Santa's EV sleigh is out! 🎄🎅 ${mins} (${dist}) of holiday driving and Christmas snow & ornaments ${buriedPhrase} in VoltNav 3D! #VoltNav3D #ChristmasDrive`,
+            halloween: `Spooky road trip unlocked! 🎃🦇 Drove ${mins} (${dist}) through bats & haunted pumpkins until it ${buriedPhrase} on VoltNav 3D! #VoltNav3D #HalloweenDrive`,
+            spring: `Cruising through a cherry blossom dream! 🌸✨ ${mins} (${dist}) and pink petals ${buriedPhrase} in VoltNav 3D! #VoltNav3D #SpringVibes`
+        };
+
+        return [
+            {
+                id: 'seasonal-special',
+                tag: `${ico} ${fx} Special`,
+                text: seasonalCustom[item.effectId] || `Awesome ${fx} cruise in VoltNav 3D! ${ico} Drove ${mins} (${dist}) — ${stack} ${buriedPhrase}! #VoltNav3D`
+            },
+            {
+                id: 'car-buried-comedy',
+                tag: '😂 Funny / Car Disappeared',
+                text: `Where did my car go?! 😂🚗 Drove ${mins} (${dist})${destTxt} and the ${stack.toLowerCase()} ${buriedPhrase} in VoltNav 3D! #VoltNav3D #EVFun`
+            },
+            {
+                id: 'challenge-friends',
+                tag: '🔥 Challenge Friends',
+                text: `Beat my VoltNav 3D weather stack! 🔥 ${ico} ${pct}% ${stack} in ${mins} (${dist}, Avg/Max ${spd}). Drop your screenshot below! 👇 #VoltNav3D #DriveChallenge`
+            },
+            {
+                id: 'high-score-unlocked',
+                tag: '🏆 Achievement Unlocked',
+                text: `Achievement Unlocked: ${fx} Road Warrior! 🏆${ico} Logged ${mins} & ${dist} in VoltNav 3D — ${stack} reached ${pct}%! #VoltNav3D #EVLife`
+            },
+            {
+                id: 'ev-cruiser',
+                tag: '⚡ Silent EV Cruiser',
+                text: `Zero emissions, 100% cockpit fun ⚡🚗 Cruised ${dist} in ${mins} (Avg/Max ${spd}) with live 3D ${fx} effects on VoltNav 3D! #VoltNav3D #ElectricVehicle`
+            },
+            {
+                id: 'scifi-cockpit',
+                tag: '🚀 Sci-Fi Dashboard',
+                text: `My 3D cockpit looks like a video game today 🚀✨ ${mins} drive • ${dist} • ${pct}% ${stack} stacked live in VoltNav 3D! #VoltNav3D #FutureOfDriving`
+            },
+            {
+                id: 'chill-vibes',
+                tag: '🎶 Chill Road Vibes',
+                text: `Good tunes, smooth miles, and ${ico} ${fx} magic on screen 🎶😎 ${mins} • ${dist}${destTxt} with VoltNav 3D. #VoltNav3D #RoadTrip`
+            },
+            {
+                id: 'commute-upgrade',
+                tag: '💼 Commute Upgraded',
+                text: `Turning a regular ${mins} drive (${dist}) into a 3D ${fx} adventure ${ico}🚗 Stacked ${pct}% ${stack} on VoltNav 3D! #VoltNav3D`
+            },
+            {
+                id: 'short-punchy',
+                tag: '✨ Short & Punchy',
+                text: `${ico} ${pct}% ${stack} • ⏱️ ${mins} • 🛣️ ${dist} • ⚡ ${spd} — Driven with VoltNav 3D! 🚗💨 #VoltNav3D`
+            },
+            {
+                id: 'safe-parked-note',
+                tag: '🛡️ Safe Driver Check-In',
+                text: `Safely parked after a fun ${mins} (${dist}) ${fx} drive! ${ico}🅿️ Look how high the ${stack.toLowerCase()} stacked (${pct}%) in VoltNav 3D! #DriveSafe #VoltNav3D`
+            },
+            {
+                id: 'full-telemetry',
+                tag: '📊 Full Driving Summary',
+                text: item.summaryText
+            }
+        ];
+    }
+
+    function syncShareSafetyGate() {
+        const confirmed = Boolean(el.chkShareRoadSafety?.checked);
+        const isMovingLive = state.pos.speedMps >= 0.8 && !state.demoRunning;
+
+        el.fxShareSafetyBox?.classList.toggle('confirmed', confirmed);
+        el.fxShareMotionAlert?.classList.toggle('hidden', !isMovingLive);
+        if (el.btnFxConfirmFb) el.btnFxConfirmFb.disabled = !confirmed;
+        if (el.btnFxConfirmSocial) el.btnFxConfirmSocial.disabled = !confirmed;
+    }
+
+    function openFxShareComposer(item) {
+        if (!item) return;
+        activeShareItem = item;
+        el.fxHistoryModal?.classList.add('hidden');
+
+        // Reset safety confirmation every time so user ALWAYS sees the road safety warning before sharing
+        if (el.chkShareRoadSafety) el.chkShareRoadSafety.checked = false;
+        syncShareSafetyGate();
+        syncFacebookAccountUi();
+
+        if (el.fxShareThumb) el.fxShareThumb.src = item.imageDataUrl;
+        if (el.fxSharePhotoMeta) {
+            el.fxSharePhotoMeta.innerHTML = `
+                <strong>${item.effectIcon} ${item.effectLabel} • ${item.fillPercent}% ${item.stackNoun}</strong>
+                <span>⏱️ ${item.driveTimeStr} • 🛣️ ${item.distanceText} • ⚡ ${item.speedText}</span>
+                <span>📅 ${item.dateStamp}</span>
+            `;
+        }
+
+        // Render vertically scrollable pre-written fun posts
+        const posts = buildFunPostsForSnapshot(item);
+        if (el.fxFunPostsList) {
+            el.fxFunPostsList.innerHTML = '';
+            posts.forEach((post, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `fx-fun-post-option${idx === 0 ? ' active' : ''}`;
+                btn.setAttribute('role', 'option');
+                btn.setAttribute('aria-selected', idx === 0 ? 'true' : 'false');
+                btn.innerHTML = `
+                    <span class="fx-fun-post-tag">
+                        <span>${post.tag}</span>
+                        <span>${idx === 0 ? '✓ Selected' : 'Tap to pick'}</span>
+                    </span>
+                    <span class="fx-fun-post-body"></span>
+                `;
+                const bodyEl = btn.querySelector('.fx-fun-post-body');
+                if (bodyEl) bodyEl.textContent = post.text;
+
+                btn.addEventListener('click', () => {
+                    el.fxFunPostsList?.querySelectorAll('.fx-fun-post-option').forEach((node) => {
+                        node.classList.remove('active');
+                        node.setAttribute('aria-selected', 'false');
+                        const rightSpan = node.querySelector('.fx-fun-post-tag span:last-child');
+                        if (rightSpan) rightSpan.textContent = 'Tap to pick';
+                    });
+                    btn.classList.add('active');
+                    btn.setAttribute('aria-selected', 'true');
+                    const rightSpan = btn.querySelector('.fx-fun-post-tag span:last-child');
+                    if (rightSpan) rightSpan.textContent = '✓ Selected';
+                    if (el.fxShareCaptionInput) el.fxShareCaptionInput.value = post.text;
+                    window.VoltNavSfx?.playUiTap();
+                });
+                el.fxFunPostsList.appendChild(btn);
+            });
+            el.fxFunPostsList.scrollTop = 0;
+        }
+        if (el.fxShareCaptionInput && posts.length > 0) {
+            el.fxShareCaptionInput.value = posts[0].text;
+        }
+
+        el.fxShareModal?.classList.remove('hidden');
+        window.VoltNavSfx?.playUiTap();
+    }
+
+    async function executeSafeSocialShare(target = 'facebook') {
+        if (!el.chkShareRoadSafety?.checked) {
+            showToast('⚠️ Please confirm you are safely parked before sharing!');
+            return;
+        }
+        const item = activeShareItem || getSelectedFxHistoryItem();
+        if (!item) return;
+
+        const caption = (el.fxShareCaptionInput?.value || item.summaryText || '').trim();
+        const title = `${item.effectIcon} VoltNav 3D — ${item.effectLabel} Drive`;
+        const filename = `VoltNav3D_${item.effectId}_${item.timestamp}.jpg`;
+
+        // Always copy the fun post caption to clipboard too (Facebook Android ignores EXTRA_TEXT on photo shares, so 1-tap paste makes posting effortless!)
+        copyTextToClipboard(caption);
+
+        // 1. Native Android Direct Facebook Share OR Android System Share Sheet
+        if (target === 'facebook' && window.VoltNavAndroidBridge?.shareImageToFacebook) {
+            const ok = window.VoltNavAndroidBridge.shareImageToFacebook(title, caption, item.imageDataUrl);
+            if (ok) {
+                showToast('📘 Opening Facebook with your photo! (Fun post copied — paste if needed)');
+                return;
+            }
+        }
+        if (window.VoltNavAndroidBridge?.shareImage) {
+            const ok = window.VoltNavAndroidBridge.shareImage(title, caption, item.imageDataUrl);
+            if (ok) {
+                showToast('📤 Opening Share Sheet with your photo & fun post!');
+                return;
+            }
+        }
+
+        // 2. Modern Mobile Browser Web Share API with image file + fun caption
+        if (target !== 'facebook') {
+            try {
+                const blob = dataUrlToBlob(item.imageDataUrl);
+                const file = new File([blob], filename, { type: 'image/jpeg' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        title,
+                        text: caption,
+                        files: [file]
+                    });
+                    return;
+                }
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+            }
+        }
+
+        // 3. Facebook Web / Desktop fallback: download photo + copy fun post + open Facebook composer
+        triggerBrowserDownload(item.imageDataUrl, filename);
+        const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent('https://voltnav3d.app')}&quote=${encodeURIComponent(caption)}`;
+        window.open(fbUrl, '_blank', 'noopener,noreferrer');
+        showToast('📘 Photo downloaded & fun post copied — attach photo in Facebook!');
     }
 
     function applySeasonMode(mode, announce = true) {

@@ -841,8 +841,8 @@
 
         function initWebGL() {
             if (gl) return true;
-            gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false }) ||
-                 canvas.getContext('experimental-webgl', { antialias: true, alpha: true });
+            gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true }) ||
+                 canvas.getContext('experimental-webgl', { antialias: true, alpha: true, preserveDrawingBuffer: true });
             if (!gl) return false;
 
             const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);

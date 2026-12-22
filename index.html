@@ -10,7 +10,7 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="lib/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=191" />
+    <link rel="stylesheet" href="styles.css?v=210" />
 </head>
 <body class="theme-dark">
     <!-- Primary 3D MapLibre GL Canvas -->
@@ -19,8 +19,29 @@
     <!-- Google Earth Photorealistic 3D Container -->
     <div id="google3d-container" class="map-stage hidden" aria-label="Google Earth Photorealistic 3D Map"></div>
 
-    <!-- Full-Screen Seasonal & Weather Particle Overlay (Snow, Rain, Storm, Fall, Christmas, Halloween, Spring) -->
+    <!-- Full-Screen Seasonal & Weather Particle + Ground Accumulation Overlay -->
     <canvas id="season-fx-canvas" class="season-fx-canvas hidden" aria-hidden="true"></canvas>
+
+    <!-- Live Driving-Time Seasonal Stack HUD Pill (Always visible above 100% full-screen pile) -->
+    <div id="season-accum-pill" class="season-accum-pill hidden" role="region" aria-label="Seasonal Driving Accumulation">
+        <button id="btn-accum-open-seasons" class="accum-pill-main" title="Open Seasons &amp; Accumulation Controls">
+            <span id="accum-pill-icon" class="accum-pill-icon">❄️</span>
+            <span class="accum-pill-info">
+                <span class="accum-pill-top">
+                    <span id="accum-pill-pct" class="accum-pill-pct">0%</span>
+                    <span id="accum-pill-mins" class="accum-pill-mins">0.0m</span>
+                </span>
+                <span class="accum-pill-bar-track">
+                    <span id="accum-pill-bar-fill" class="accum-pill-bar-fill"></span>
+                </span>
+            </span>
+        </button>
+        <button id="btn-accum-snap" class="accum-pill-btn" title="Save Drive Summary Snapshot to History">📸</button>
+        <button id="btn-accum-history" class="accum-pill-btn" title="Open Drive FX History &amp; Share">
+            🖼️<span id="accum-history-count" class="accum-badge hidden">0</span>
+        </button>
+        <button id="btn-accum-clear" class="accum-pill-btn" title="Clear / Melt Ground Stack">🧹</button>
+    </div>
 
     <!-- Subtle top/bottom atmospheric vignette -->
     <div class="hud-vignette" aria-hidden="true"></div>
@@ -1312,6 +1333,59 @@
                 </div>
             </div>
 
+            <!-- DRIVING-TIME GROUND ACCUMULATION & STACKING CONTROLS -->
+            <div class="season-accum-box">
+                <div class="season-accum-hdr">
+                    <div>
+                        <div class="season-int-label">🏔️ Stack on Ground While Driving</div>
+                        <div class="season-tip">Particles stick &amp; pile up over the car to fill the screen based on driving minutes (all effects)</div>
+                    </div>
+                    <label class="switch">
+                        <input id="toggle-season-accum" type="checkbox" checked />
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="season-accum-hdr season-drive-only-row">
+                    <div>
+                        <div class="season-int-label">🚗 Only Stack When Car Is Driving</div>
+                        <div class="season-tip">Stacking runs strictly while moving and pauses automatically whenever parked or stopped</div>
+                    </div>
+                    <label class="switch">
+                        <input id="toggle-season-drive-only" type="checkbox" checked />
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="season-goal-row">
+                    <span class="season-int-label">Full-Screen Drive Time</span>
+                    <div class="segmented season-goal-seg" id="season-goal-toggle">
+                        <button class="seg-btn" data-goal="1">1m Demo</button>
+                        <button class="seg-btn" data-goal="5">5m</button>
+                        <button class="seg-btn active" data-goal="15">15m</button>
+                        <button class="seg-btn" data-goal="30">30m</button>
+                        <button class="seg-btn" data-goal="60">60m</button>
+                    </div>
+                </div>
+
+                <div class="season-accum-meter">
+                    <div class="season-accum-meter-top">
+                        <span id="season-accum-status-txt">❄️ 0% stacked • 0.0 / 15 min driving</span>
+                        <span id="season-accum-stage-badge" class="accum-stage-badge">Parked</span>
+                    </div>
+                    <div class="season-accum-track">
+                        <div id="season-accum-fill" class="season-accum-fill"></div>
+                        <span class="season-accum-car-mark" title="Car Buried (~56%)">🚗</span>
+                    </div>
+                </div>
+
+                <div class="season-accum-actions">
+                    <button id="btn-season-boost" class="pill-btn pill-btn-mini" title="Preview +15% driving stack">🧪 Preview +15%</button>
+                    <button id="btn-season-snap-now" class="pill-btn pill-btn-cyan pill-btn-mini" title="Save snapshot &amp; drive summary to History">📸 Save Snapshot</button>
+                    <button id="btn-season-reset-accum" class="pill-btn pill-btn-mini" title="Melt &amp; clear current pile">🧹 Clear Stack</button>
+                </div>
+            </div>
+
             <div class="season-intensity-row">
                 <div>
                     <div class="season-int-label">🔊 Weather &amp; Holiday Audio</div>
@@ -1324,8 +1398,132 @@
             </div>
 
             <div class="season-footer-row">
-                <span class="season-tip">Tip: Christmas &amp; Halloween also pair with matching 🎅 Santa &amp; 🎃 Pumpkin roof toppers in 3D Toy!</span>
+                <button id="btn-open-fx-history" class="pill-btn">🖼️ Drive History (<span id="season-history-count">0</span>)</button>
                 <button id="btn-season-launch-toy" class="pill-btn pill-btn-cyan">🎡 Open 3D Toy</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- DRIVE FX HISTORY GALLERY & SOCIAL SHARE MODAL -->
+    <section id="fx-history-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Seasonal Drive History and Social Share">
+        <div class="glass-card planner-card fx-history-card">
+            <div class="drawer-header">
+                <div class="planner-title-group">
+                    <span class="volt-badge-dot season-dot"></span>
+                    <div>
+                        <h3>📸 Drive FX History &amp; Share</h3>
+                        <p class="planner-subtitle">Saved seasonal snapshots with driving summaries — share to Facebook &amp; social</p>
+                    </div>
+                </div>
+                <button id="btn-close-fx-history" class="icon-mini" aria-label="Close Drive FX History">✕</button>
+            </div>
+
+            <!-- Selected Snapshot Full Preview + Share Bar -->
+            <div id="fx-history-viewer" class="fx-history-viewer hidden">
+                <div class="fx-viewer-img-wrap">
+                    <img id="fx-viewer-img" class="fx-viewer-img" alt="Saved VoltNav 3D seasonal drive snapshot" />
+                    <span id="fx-viewer-badge" class="fx-viewer-badge">❄️ 100%</span>
+                </div>
+                <div id="fx-viewer-meta" class="fx-viewer-meta"></div>
+                <div id="fx-viewer-summary" class="fx-viewer-summary"></div>
+                <div class="fx-viewer-actions">
+                    <button id="btn-fx-share-social" class="pill-btn pill-btn-fb">📘 Share to Facebook / Social</button>
+                    <button id="btn-fx-save-photo" class="pill-btn pill-btn-cyan">💾 Save Photo</button>
+                    <button id="btn-fx-copy-text" class="pill-btn">📋 Copy Summary</button>
+                    <button id="btn-fx-delete-item" class="pill-btn pill-btn-danger">🗑️</button>
+                </div>
+            </div>
+
+            <!-- Empty State -->
+            <div id="fx-history-empty" class="fx-history-empty">
+                <div class="fx-empty-ico">❄️📸</div>
+                <strong>No seasonal drive snapshots saved yet</strong>
+                <p>Turn on any seasonal effect (Snow, Rain, Storm, Fall, Christmas, Halloween, or Spring) and drive — particles stack up to fill the screen and auto-save here, or snap anytime!</p>
+                <button id="btn-fx-capture-empty" class="pill-btn pill-btn-cyan">📸 Capture Current Drive Now</button>
+            </div>
+
+            <!-- Saved History Thumbnail Grid -->
+            <div id="fx-history-list" class="fx-history-list"></div>
+
+            <div class="fx-history-footer">
+                <button id="btn-fx-capture-new" class="pill-btn pill-btn-cyan">📸 Capture New Snapshot</button>
+                <button id="btn-fx-clear-all" class="pill-btn pill-btn-danger hidden">🗑️ Clear History</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ROAD SAFETY WARNING + FACEBOOK LOGIN + SCROLLABLE FUN POST SHARE COMPOSER -->
+    <section id="fx-share-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Share Drive Snapshot Safely to Facebook and Social">
+        <div class="glass-card planner-card fx-share-card">
+            <div class="drawer-header">
+                <div class="planner-title-group">
+                    <span class="volt-badge-dot fb-dot"></span>
+                    <div>
+                        <h3>📘 Share to Facebook &amp; Social</h3>
+                        <p class="planner-subtitle">Pick a fun pre-written post to share with your drive snapshot</p>
+                    </div>
+                </div>
+                <button id="btn-close-fx-share" class="icon-mini" aria-label="Close Share Composer">✕</button>
+            </div>
+
+            <!-- MANDATORY DRIVER ROAD SAFETY WARNING BANNER -->
+            <div id="fx-share-safety-box" class="fx-safety-warning-box" role="alert">
+                <div class="fx-safety-title">⚠️ ALWAYS PAY ATTENTION TO THE ROAD</div>
+                <p class="fx-safety-text">Never read, type, or post to social media while driving. Always pull over and shift into <strong>PARK</strong> before sharing to Facebook or any social app.</p>
+                <div id="fx-share-motion-alert" class="fx-motion-alert hidden">🚨 VEHICLE MOVING DETECTED — Pull over &amp; shift to PARK before posting!</div>
+                <label class="fx-safety-confirm-row" for="chk-share-road-safety">
+                    <input id="chk-share-road-safety" type="checkbox" />
+                    <span>I am safely parked (or a passenger) and will always keep my eyes on the road.</span>
+                </label>
+            </div>
+
+            <!-- FACEBOOK ACCOUNT LOGIN / CONNECT BAR -->
+            <div class="fx-fb-bar">
+                <div class="fx-fb-bar-top">
+                    <div class="fx-fb-identity">
+                        <span class="fb-logo-pill" aria-hidden="true">f</span>
+                        <div>
+                            <div class="fx-fb-title">Facebook Account</div>
+                            <div id="fx-fb-status-txt" class="fx-fb-status">Not logged in — tap Login to connect Facebook</div>
+                        </div>
+                    </div>
+                    <div class="fx-fb-btn-group">
+                        <button id="btn-fb-login" class="pill-btn pill-btn-fb pill-btn-mini">🔑 Login to Facebook</button>
+                        <button id="btn-fb-logout" class="pill-btn pill-btn-mini hidden">Log Out</button>
+                    </div>
+                </div>
+                <div id="fx-fb-profile-row" class="fx-fb-profile-row hidden">
+                    <input id="input-fb-name" class="fx-fb-name-input" type="text" maxlength="48" placeholder="Your Facebook name (e.g. Alex)" aria-label="Facebook display name" />
+                    <button id="btn-fb-save-profile" class="pill-btn pill-btn-cyan pill-btn-mini">✓ Save Connected</button>
+                </div>
+            </div>
+
+            <!-- PHOTO PREVIEW STRIP -->
+            <div class="fx-share-photo-strip">
+                <img id="fx-share-thumb" class="fx-share-thumb" alt="Snapshot to share" />
+                <div id="fx-share-photo-meta" class="fx-share-photo-meta"></div>
+            </div>
+
+            <!-- SCROLLABLE UP & DOWN PRE-WRITTEN FUN POST PICKER -->
+            <div class="fx-fun-posts-section">
+                <div class="fx-fun-posts-hdr">
+                    <span class="season-int-label">🎉 Pick a Fun Pre-Written Post</span>
+                    <span class="fx-scroll-hint">↕ Scroll up &amp; down</span>
+                </div>
+                <div id="fx-fun-posts-list" class="fx-fun-posts-list" role="listbox" aria-label="Pre-written fun social posts"></div>
+            </div>
+
+            <!-- EDITABLE FINAL POST CAPTION -->
+            <div class="fx-caption-wrap">
+                <label class="season-int-label" for="fx-share-caption-input">✍️ Post Text (attached with your photo)</label>
+                <textarea id="fx-share-caption-input" class="fx-caption-textarea" rows="3" placeholder="Select a fun post above or write your own..."></textarea>
+            </div>
+
+            <!-- SHARE ACTION BUTTONS (LOCKED UNTIL SAFETY CHECKBOX CONFIRMED) -->
+            <div class="fx-share-footer">
+                <button id="btn-fx-confirm-fb" class="pill-btn pill-btn-fb" disabled>📘 Post to Facebook</button>
+                <button id="btn-fx-confirm-social" class="pill-btn pill-btn-cyan" disabled>📤 Other Social Apps</button>
+                <button id="btn-fx-copy-post" class="pill-btn">📋 Copy Post</button>
             </div>
         </div>
     </section>
@@ -1334,10 +1532,10 @@
     <div id="toast" class="toast hidden" role="status"></div>
 
     <script src="lib/maplibre-gl.js"></script>
-    <script src="car3d.js?v=191"></script>
-    <script src="sfx.js?v=191"></script>
-    <script src="car-toy.js?v=191"></script>
-    <script src="seasons.js?v=191"></script>
-    <script src="app.js?v=191"></script>
+    <script src="car3d.js?v=210"></script>
+    <script src="sfx.js?v=210"></script>
+    <script src="car-toy.js?v=210"></script>
+    <script src="seasons.js?v=210"></script>
+    <script src="app.js?v=210"></script>
 </body>
 </html>

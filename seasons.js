@@ -1,38 +1,74 @@
 /* ============================================================================
- * VoltNav 3D — Seasonal & Weather Visual Effects Engine (60fps Canvas)
- * Non-blocking full-screen overlay (pointer-events: none) that layers cleanly
- * over BOTH the 3D Virtual Map AND the 3D Car Toy Spinner!
- * Modes:
+ * VoltNav 3D — Seasonal & Weather Visual Effects + Driving-Time Accumulation
+ * 60fps Canvas Engine (Non-blocking overlay over 3D Map & 3D Car Toy Spinner)
+ *
+ * Modes (ALL 7 support ground-sticking & driving-time full-screen stacking):
  *   off | snow | rain | storm | fall | christmas | halloween | spring
+ *
+ * How Accumulation Works:
+ *   - Tracks active driving minutes (live GPS speed OR 3D Demo Drive).
+ *   - Falling particles physically stick when they hit the rising ground contour.
+ *   - Stack rises smoothly from 0% -> buries the 3D car (~55%) -> fills 100% screen!
+ *   - Triggers milestone callbacks so VoltNav 3D auto-saves Driving Summary
+ *     History Snapshots ready for sharing to Facebook & social apps.
  * ============================================================================ */
 (() => {
     'use strict';
 
     const SEASON_MODES = {
-        off:       { id: 'off',       icon: '☀️', label: 'Off / Clear',  desc: 'Clean unobstructed view' },
-        snow:      { id: 'snow',      icon: '❄️', label: 'Snow',         desc: 'Gentle winter snowfall top to bottom' },
-        rain:      { id: 'rain',      icon: '🌧️', label: 'Rainy',        desc: 'Diagonal rain streaks & mist ripples' },
-        storm:     { id: 'storm',     icon: '⛈️', label: 'Storm',        desc: 'Heavy storm rain & forked lightning' },
-        fall:      { id: 'fall',      icon: '🍂', label: 'Fall',         desc: 'Drifting autumn maple & oak leaves' },
-        christmas: { id: 'christmas', icon: '🎄', label: 'Christmas',    desc: 'Snowfall, glowing fairy lights & gold stars' },
-        halloween: { id: 'halloween', icon: '🎃', label: 'Halloween',    desc: 'Swooping bats, spooky mist & glowing embers' },
-        spring:    { id: 'spring',    icon: '🌸', label: 'Spring',       desc: 'Drifting pink cherry blossom petals' }
+        off:       { id: 'off',       icon: '☀️', label: 'Off / Clear',  desc: 'Clean unobstructed view',                    stackNoun: 'Clear' },
+        snow:      { id: 'snow',      icon: '❄️', label: 'Snow',         desc: 'Snowflakes stick & stack up the screen',     stackNoun: 'Snowdrift' },
+        rain:      { id: 'rain',      icon: '🌧️', label: 'Rainy',        desc: 'Raindrops pool & flood up the screen',       stackNoun: 'Rainwater' },
+        storm:     { id: 'storm',     icon: '⛈️', label: 'Storm',        desc: 'Surging storm waves & forked lightning',     stackNoun: 'Storm Surge' },
+        fall:      { id: 'fall',      icon: '🍂', label: 'Fall',         desc: 'Autumn leaves pile & stack up the screen',   stackNoun: 'Leaf Pile' },
+        christmas: { id: 'christmas', icon: '🎄', label: 'Christmas',    desc: 'Snowdrift, ornaments & glowing fairy lights', stackNoun: 'Holiday Drift' },
+        halloween: { id: 'halloween', icon: '🎃', label: 'Halloween',    desc: 'Haunted mist, bats & stacked pumpkins',      stackNoun: 'Spooky Tide' },
+        spring:    { id: 'spring',    icon: '🌸', label: 'Spring',       desc: 'Cherry blossom petals blanket the screen',   stackNoun: 'Petal Drift' }
     };
 
     const INTENSITY_MULT = { light: 0.55, medium: 1.0, heavy: 1.55 };
+    const VALID_GOAL_MINS = [1, 5, 15, 30, 60];
+    const GROUND_BINS = 72;
 
-    function createSeasonFxController(canvas) {
+    function createSeasonFxController(canvas, options = {}) {
         const ctx = canvas.getContext('2d');
+        const getDriveTelemetry = typeof options.getDriveTelemetry === 'function'
+            ? options.getDriveTelemetry
+            : () => ({ isDriving: false, speedMps: 0, demoRunning: false });
+        const onAccumulationUpdate = typeof options.onAccumulationUpdate === 'function'
+            ? options.onAccumulationUpdate
+            : null;
+        const onCarBuried = typeof options.onCarBuried === 'function'
+            ? options.onCarBuried
+            : null;
+        const onFullScreenReached = typeof options.onFullScreenReached === 'function'
+            ? options.onFullScreenReached
+            : null;
+
         let mode = localStorage.getItem('mtvm_season_fx') || 'off';
         if (!SEASON_MODES[mode]) mode = 'off';
+
         let intensity = localStorage.getItem('mtvm_season_intensity') || 'medium';
         if (!INTENSITY_MULT[intensity]) intensity = 'medium';
+
+        let accumulateEnabled = localStorage.getItem('mtvm_season_accum_enabled') !== 'false';
+        let driveOnlyStacking = localStorage.getItem('mtvm_season_drive_only') !== 'false';
+        let fillGoalMinutes = Number(localStorage.getItem('mtvm_season_accum_goal_min') || 15);
+        if (!VALID_GOAL_MINS.includes(fillGoalMinutes)) fillGoalMinutes = 15;
+
+        let drivingSeconds = Math.max(0, Number(localStorage.getItem('mtvm_season_accum_secs') || 0));
+        let displayedFillRatio = Math.min(1, drivingSeconds / (fillGoalMinutes * 60));
+        let carBuriedNotified = displayedFillRatio >= 0.56;
+        let fullScreenNotified = displayedFillRatio >= 0.995;
 
         let rafId = null;
         let running = false;
         let width = 0;
         let height = 0;
         let lastTs = performance.now();
+        let lastPersistTs = 0;
+        let lastUiEmitTs = 0;
+        let lastIsDriving = false;
 
         let particles = [];
         let splashes = [];
@@ -41,6 +77,152 @@
         let lightningBolt = null;
         let nextLightningMs = 2600;
 
+        // Organic ground contour offsets (normalized wave + local particle impact bumps)
+        let groundBins = new Float32Array(GROUND_BINS);
+        let impactBumps = new Float32Array(GROUND_BINS);
+        // Embedded/stuck objects rendered inside the rising accumulation mass
+        let embeddedItems = [];
+        // Fresh stick bursts right where particles touch the surface
+        let stickFlashes = [];
+
+        function rand(min, max) {
+            return min + Math.random() * (max - min);
+        }
+
+        function computeTargetFillRatio() {
+            if (!accumulateEnabled || mode === 'off') return 0;
+            const goalSec = Math.max(30, fillGoalMinutes * 60);
+            return Math.max(0, Math.min(1, drivingSeconds / goalSec));
+        }
+
+        function buildEmbeddedItems() {
+            embeddedItems = [];
+            if (mode === 'off') return;
+
+            const count = (mode === 'fall' || mode === 'spring') ? 220
+                : (mode === 'christmas' || mode === 'halloween') ? 95
+                : (mode === 'snow') ? 130
+                : 80; // rain / storm bubbles
+
+            const leafCols = ['#f97316', '#ea580c', '#dc2626', '#eab308', '#d97706', '#b45309', '#f59e0b'];
+            const petalCols = ['#fda4af', '#fbcfe8', '#f9a8d4', '#fff1f2', '#f472b6'];
+            const ornamentCols = ['#ef4444', '#facc15', '#22c55e', '#38bdf8', '#f472b6', '#a855f7'];
+
+            for (let i = 0; i < count; i++) {
+                // nx: 0..1 across width, ny: 0..1 from bottom (0) to crest (1)
+                const nx = Math.random();
+                const ny = Math.pow(Math.random(), 0.85);
+                const item = {
+                    nx,
+                    ny,
+                    size: rand(5, 14),
+                    rot: rand(0, Math.PI * 2),
+                    phase: rand(0, Math.PI * 2),
+                    alpha: rand(0.65, 0.98),
+                    color: '#ffffff',
+                    variant: Math.floor(Math.random() * 4)
+                };
+                if (mode === 'fall') {
+                    item.color = leafCols[Math.floor(Math.random() * leafCols.length)];
+                    item.size = rand(9, 19);
+                } else if (mode === 'spring') {
+                    item.color = petalCols[Math.floor(Math.random() * petalCols.length)];
+                    item.size = rand(7, 15);
+                } else if (mode === 'christmas') {
+                    item.color = ornamentCols[Math.floor(Math.random() * ornamentCols.length)];
+                    item.size = item.variant === 0 ? rand(6.5, 11.5) : rand(3.5, 7.5);
+                } else if (mode === 'halloween') {
+                    item.color = item.variant === 0 ? '#ff7b00' : (item.variant === 1 ? '#a855f7' : '#facc15');
+                    item.size = item.variant === 0 ? rand(11, 20) : rand(4, 9);
+                } else if (mode === 'snow') {
+                    item.size = rand(2.2, 6.2);
+                } else {
+                    // rain / storm rising bubbles
+                    item.size = rand(2.0, 5.5);
+                    item.speed = rand(0.05, 0.16);
+                }
+                embeddedItems.push(item);
+            }
+        }
+
+        function resetContour() {
+            for (let i = 0; i < GROUND_BINS; i++) {
+                const t = i / (GROUND_BINS - 1);
+                // Natural gentle rolling hill/drift silhouette across width
+                groundBins[i] =
+                    Math.sin(t * Math.PI * 2.4 + 0.6) * 0.45 +
+                    Math.cos(t * Math.PI * 5.2 - 0.8) * 0.28 +
+                    Math.sin(t * Math.PI * 1.1) * 0.27;
+                impactBumps[i] = 0;
+            }
+        }
+
+        function getSurfaceYAt(x, timeSec) {
+            if (!accumulateEnabled || displayedFillRatio <= 0.0005) {
+                return height + 2;
+            }
+            const clampedX = Math.max(0, Math.min(width, x));
+            const fIdx = (clampedX / Math.max(1, width)) * (GROUND_BINS - 1);
+            const i0 = Math.floor(fIdx);
+            const i1 = Math.min(GROUND_BINS - 1, i0 + 1);
+            const frac = fIdx - i0;
+
+            const contour = groundBins[i0] * (1 - frac) + groundBins[i1] * frac;
+            const bump = impactBumps[i0] * (1 - frac) + impactBumps[i1] * frac;
+
+            // Scale base height smoothly from thin ground carpet up to full 100% screen coverage
+            const baseHeight = Math.max(
+                drivingSeconds > 0.2 ? 6 : 0,
+                displayedFillRatio * (height * 1.04)
+            );
+            // Taper wave amplitude near 0% and 100% so screen fills edge-to-edge cleanly
+            const edgeTaper = Math.sin(Math.min(1, Math.max(0, displayedFillRatio)) * Math.PI);
+            const isLiquid = mode === 'rain' || mode === 'storm';
+            const isMist = mode === 'halloween';
+
+            let dynamicWave = 0;
+            if (isLiquid) {
+                const waveAmp = (mode === 'storm' ? 18 : 9) * (0.35 + 0.65 * edgeTaper);
+                const waveFreq = mode === 'storm' ? 4.4 : 2.6;
+                dynamicWave =
+                    Math.sin((clampedX / Math.max(1, width)) * Math.PI * 4.5 + timeSec * waveFreq) * waveAmp +
+                    Math.cos((clampedX / Math.max(1, width)) * Math.PI * 8.0 - timeSec * (waveFreq * 1.35)) * (waveAmp * 0.42);
+            } else if (isMist) {
+                const mistAmp = 18 * (0.35 + 0.65 * edgeTaper);
+                dynamicWave =
+                    Math.sin((clampedX / Math.max(1, width)) * Math.PI * 3.5 + timeSec * 1.3) * mistAmp +
+                    Math.cos((clampedX / Math.max(1, width)) * Math.PI * 6.5 - timeSec * 0.9) * (mistAmp * 0.45);
+            } else {
+                const driftAmp = 24 * (0.28 + 0.72 * edgeTaper);
+                dynamicWave = contour * driftAmp;
+            }
+
+            const totalH = baseHeight + dynamicWave + bump;
+            return Math.max(-24, Math.min(height + 2, height - totalH));
+        }
+
+        function registerParticleStick(x, y, color, radius) {
+            if (!accumulateEnabled || mode === 'off') return;
+            const idx = Math.max(0, Math.min(GROUND_BINS - 1, Math.round((x / Math.max(1, width)) * (GROUND_BINS - 1))));
+            const isLiquid = mode === 'rain' || mode === 'storm';
+            const bumpAmt = isLiquid ? 1.4 : 2.2;
+            impactBumps[idx] = Math.min(26, impactBumps[idx] + bumpAmt);
+            if (idx > 0) impactBumps[idx - 1] = Math.min(26, impactBumps[idx - 1] + bumpAmt * 0.55);
+            if (idx < GROUND_BINS - 1) impactBumps[idx + 1] = Math.min(26, impactBumps[idx + 1] + bumpAmt * 0.55);
+
+            if (stickFlashes.length < 38) {
+                stickFlashes.push({
+                    x,
+                    y: Math.min(height - 2, Math.max(4, y)),
+                    r: Math.max(2, radius || 3),
+                    maxR: isLiquid ? rand(10, 22) : rand(5, 12),
+                    alpha: isLiquid ? 0.55 : 0.75,
+                    color: color || '#ffffff',
+                    isLiquid
+                });
+            }
+        }
+
         function resize() {
             const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
             width = window.innerWidth;
@@ -48,10 +230,6 @@
             canvas.width = Math.max(1, Math.floor(width * dpr));
             canvas.height = Math.max(1, Math.floor(height * dpr));
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        }
-
-        function rand(min, max) {
-            return min + Math.random() * (max - min);
         }
 
         function spawnParticle(randomY = false) {
@@ -163,6 +341,7 @@
             particles = [];
             splashes = [];
             bats = [];
+            stickFlashes = [];
             lightningAlpha = 0;
             lightningBolt = null;
             if (mode === 'off') return;
@@ -173,10 +352,10 @@
                 snow: 95,
                 rain: 125,
                 storm: 175,
-                fall: 54,
+                fall: 58,
                 christmas: 92,
                 halloween: 64,
-                spring: 68
+                spring: 72
             };
             const target = Math.max(18, Math.round((baseCounts[mode] || 75) * mult * areaFactor));
             for (let i = 0; i < target; i++) {
@@ -186,6 +365,7 @@
                 const batCount = Math.max(4, Math.round(7 * mult));
                 for (let i = 0; i < batCount; i++) bats.push(spawnBat(true));
             }
+            buildEmbeddedItems();
         }
 
         function createLightningBolt() {
@@ -200,7 +380,6 @@
                 y += stepY;
                 pts.push([x, y]);
             }
-            // Optional secondary branch
             const branchIdx = Math.floor(segs * 0.4);
             const branch = [pts[branchIdx]];
             let bx = pts[branchIdx][0], by = pts[branchIdx][1];
@@ -246,13 +425,13 @@
             ctx.restore();
         }
 
-        function drawLeaf(p) {
+        function drawLeafAt(x, y, size, rot, flipCos, color) {
             ctx.save();
-            ctx.translate(p.x, p.y);
-            ctx.rotate(p.rot);
-            ctx.scale(1, Math.max(0.25, Math.abs(Math.cos(p.flip))));
-            ctx.fillStyle = p.color;
-            const s = p.size;
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.scale(1, Math.max(0.32, flipCos));
+            ctx.fillStyle = color;
+            const s = size;
             ctx.beginPath();
             ctx.moveTo(0, -s);
             ctx.quadraticCurveTo(s * 0.95, -s * 0.25, s * 0.35, s * 0.55);
@@ -261,24 +440,66 @@
             ctx.quadraticCurveTo(-s * 0.95, -s * 0.25, 0, -s);
             ctx.closePath();
             ctx.fill();
-            // Center vein
-            ctx.strokeStyle = 'rgba(255,245,220,0.35)';
-            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(255,245,220,0.32)';
+            ctx.lineWidth = 0.9;
             ctx.beginPath();
-            ctx.moveTo(0, -s * 0.75);
-            ctx.lineTo(0, s * 0.9);
+            ctx.moveTo(0, -s * 0.72);
+            ctx.lineTo(0, s * 0.85);
             ctx.stroke();
             ctx.restore();
         }
 
-        function drawPetal(p) {
+        function drawLeaf(p) {
+            drawLeafAt(p.x, p.y, p.size, p.rot, Math.abs(Math.cos(p.flip)), p.color);
+        }
+
+        function drawPetalAt(x, y, size, rot, color) {
             ctx.save();
-            ctx.translate(p.x, p.y);
-            ctx.rotate(p.rot);
-            ctx.fillStyle = p.color;
-            const s = p.size;
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.fillStyle = color;
             ctx.beginPath();
-            ctx.ellipse(0, 0, s, s * 0.52, 0, 0, Math.PI * 2);
+            ctx.ellipse(0, 0, size, size * 0.52, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawPetal(p) {
+            drawPetalAt(p.x, p.y, p.size, p.rot, p.color);
+        }
+
+        function drawJackOLantern(x, y, r, rot, pulse) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot * 0.14);
+            // Pumpkin body
+            const g = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r);
+            g.addColorStop(0, '#fb923c');
+            g.addColorStop(0.65, '#ea580c');
+            g.addColorStop(1, '#7c2d12');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * 1.12, r * 0.88, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // Stem
+            ctx.fillStyle = '#365314';
+            ctx.fillRect(-r * 0.14, -r * 1.12, r * 0.28, r * 0.34);
+            // Glowing triangular eyes & grin
+            ctx.fillStyle = `rgba(254, 240, 138, ${0.72 + pulse * 0.28})`;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.45, -r * 0.1);
+            ctx.lineTo(-r * 0.18, -r * 0.36);
+            ctx.lineTo(-r * 0.08, -r * 0.06);
+            ctx.closePath();
+            ctx.moveTo(r * 0.45, -r * 0.1);
+            ctx.lineTo(r * 0.18, -r * 0.36);
+            ctx.lineTo(r * 0.08, -r * 0.06);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(0, r * 0.16, r * 0.45, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.lineTo(0, r * 0.24);
+            ctx.closePath();
             ctx.fill();
             ctx.restore();
         }
@@ -300,7 +521,6 @@
             ctx.quadraticCurveTo(12, -12 + flap, 0, -3);
             ctx.closePath();
             ctx.fill();
-            // Tiny glowing amber eyes
             ctx.fillStyle = '#fb923c';
             ctx.fillRect(-3, -1, 2, 2);
             ctx.fillRect(1, -1, 2, 2);
@@ -311,7 +531,6 @@
             const bulbs = Math.max(12, Math.floor(width / 54));
             const colors = ['#ff3b5c', '#ffd166', '#22c55e', '#38bdf8', '#f472b6'];
             ctx.save();
-            // Subtle curved cord along top edge
             ctx.strokeStyle = 'rgba(20, 48, 34, 0.78)';
             ctx.lineWidth = 2.4;
             ctx.beginPath();
@@ -347,6 +566,261 @@
             ctx.restore();
         }
 
+        /* --------------------------------------------------------------------
+         * DRIVING-TIME GROUND ACCUMULATION RENDERER (ALL 7 SEASONAL EFFECTS)
+         * Particles land, stick, and rise from bottom -> over the car -> 100%!
+         * -------------------------------------------------------------------- */
+        function traceSurfacePath(offsetY, timeSec, phaseShift = 0) {
+            ctx.beginPath();
+            ctx.moveTo(0, height + 4);
+            const steps = 64;
+            for (let s = 0; s <= steps; s++) {
+                const px = (s / steps) * width;
+                const py = getSurfaceYAt(px, timeSec + phaseShift) + offsetY;
+                ctx.lineTo(px, py);
+            }
+            ctx.lineTo(width, height + 4);
+            ctx.closePath();
+        }
+
+        function drawAccumulationLayer(timeSec) {
+            if (!accumulateEnabled || mode === 'off' || displayedFillRatio <= 0.0005) return;
+
+            const topYApprox = Math.max(0, height - displayedFillRatio * height);
+            const pilePx = Math.max(1, height - topYApprox);
+
+            ctx.save();
+
+            // 1. Background secondary ridge for 3D depth
+            if (displayedFillRatio > 0.03) {
+                traceSurfacePath(-Math.min(18, pilePx * 0.14), timeSec, 1.35);
+                if (mode === 'snow' || mode === 'christmas') {
+                    ctx.fillStyle = 'rgba(203, 225, 245, 0.42)';
+                } else if (mode === 'rain') {
+                    ctx.fillStyle = 'rgba(14, 116, 144, 0.34)';
+                } else if (mode === 'storm') {
+                    ctx.fillStyle = 'rgba(15, 23, 62, 0.46)';
+                } else if (mode === 'fall') {
+                    ctx.fillStyle = 'rgba(124, 45, 18, 0.55)';
+                } else if (mode === 'halloween') {
+                    ctx.fillStyle = 'rgba(88, 28, 135, 0.44)';
+                } else if (mode === 'spring') {
+                    ctx.fillStyle = 'rgba(244, 114, 182, 0.38)';
+                }
+                ctx.fill();
+            }
+
+            // 2. Main rising accumulation body clipped to the organic crest
+            traceSurfacePath(0, timeSec, 0);
+
+            const bodyGrad = ctx.createLinearGradient(0, topYApprox, 0, height);
+            if (mode === 'snow' || mode === 'christmas') {
+                bodyGrad.addColorStop(0, 'rgba(248, 252, 255, 0.96)');
+                bodyGrad.addColorStop(0.28, 'rgba(226, 240, 252, 0.96)');
+                bodyGrad.addColorStop(1, 'rgba(186, 214, 240, 0.98)');
+            } else if (mode === 'rain') {
+                bodyGrad.addColorStop(0, 'rgba(56, 189, 248, 0.66)');
+                bodyGrad.addColorStop(0.25, 'rgba(14, 116, 144, 0.78)');
+                bodyGrad.addColorStop(1, 'rgba(8, 47, 73, 0.92)');
+            } else if (mode === 'storm') {
+                const flashBoost = lightningAlpha * 0.28;
+                bodyGrad.addColorStop(0, `rgba(125, 211, 252, ${0.58 + flashBoost})`);
+                bodyGrad.addColorStop(0.22, `rgba(30, 58, 138, ${0.82 + flashBoost * 0.4})`);
+                bodyGrad.addColorStop(1, 'rgba(10, 18, 44, 0.95)');
+            } else if (mode === 'fall') {
+                bodyGrad.addColorStop(0, 'rgba(217, 119, 6, 0.90)');
+                bodyGrad.addColorStop(0.35, 'rgba(154, 52, 18, 0.94)');
+                bodyGrad.addColorStop(1, 'rgba(69, 26, 3, 0.97)');
+            } else if (mode === 'halloween') {
+                bodyGrad.addColorStop(0, 'rgba(168, 85, 247, 0.78)');
+                bodyGrad.addColorStop(0.35, 'rgba(88, 28, 135, 0.88)');
+                bodyGrad.addColorStop(0.75, 'rgba(154, 52, 18, 0.92)');
+                bodyGrad.addColorStop(1, 'rgba(24, 10, 36, 0.97)');
+            } else if (mode === 'spring') {
+                bodyGrad.addColorStop(0, 'rgba(255, 241, 242, 0.94)');
+                bodyGrad.addColorStop(0.32, 'rgba(251, 207, 232, 0.95)');
+                bodyGrad.addColorStop(1, 'rgba(244, 114, 182, 0.96)');
+            }
+
+            ctx.fillStyle = bodyGrad;
+            ctx.fill();
+
+            // Clip inside the rising layer to draw rich textures, leaves, ornaments, pumpkins, bubbles, petals!
+            ctx.save();
+            ctx.clip();
+
+            if (mode === 'rain' || mode === 'storm') {
+                // Underwater shimmer caustic beams
+                const rays = mode === 'storm' ? 7 : 5;
+                for (let r = 0; r < rays; r++) {
+                    const rx = ((r + 0.5) / rays) * width + Math.sin(timeSec * 0.9 + r * 1.7) * 32;
+                    const rayGrad = ctx.createLinearGradient(rx, topYApprox, rx - 35, height);
+                    const rayAlpha = mode === 'storm' ? (0.09 + lightningAlpha * 0.25) : 0.13;
+                    rayGrad.addColorStop(0, `rgba(186, 230, 253, ${rayAlpha})`);
+                    rayGrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+                    ctx.fillStyle = rayGrad;
+                    ctx.beginPath();
+                    ctx.moveTo(rx - 18, topYApprox - 10);
+                    ctx.lineTo(rx + 26, topYApprox - 10);
+                    ctx.lineTo(rx - 15, height);
+                    ctx.lineTo(rx - 68, height);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                // Rising air bubbles trapped underwater
+                for (let i = 0; i < embeddedItems.length; i++) {
+                    const it = embeddedItems[i];
+                    const bx = it.nx * width + Math.sin(timeSec * 2 + it.phase) * 6;
+                    const surfY = getSurfaceYAt(bx, timeSec);
+                    const depth = height - surfY;
+                    if (depth < 14) continue;
+                    const progress = (it.ny + timeSec * (it.speed || 0.08)) % 1;
+                    const by = height - progress * (depth - 8);
+                    ctx.strokeStyle = `rgba(224, 242, 254, ${0.42 * it.alpha})`;
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, it.size, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            } else if (mode === 'snow') {
+                // Embedded crystalline snow sparkles & soft drift shadows
+                for (let i = 0; i < embeddedItems.length; i++) {
+                    const it = embeddedItems[i];
+                    const sx = it.nx * width;
+                    const surfY = getSurfaceYAt(sx, timeSec);
+                    const sy = surfY + 4 + (1 - it.ny) * Math.max(4, height - surfY);
+                    if (sy < surfY - 2) continue;
+                    const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(timeSec * 2.2 + it.phase));
+                    ctx.globalAlpha = twinkle * 0.85;
+                    if (it.variant === 0) {
+                        drawStarSparkle(sx, sy, it.size, it.rot + timeSec * 0.25, '#e0f2fe');
+                    } else {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, it.size * 0.65, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            } else if (mode === 'christmas') {
+                // Festive snowdrift packed with glowing ornaments & gold stars
+                for (let i = 0; i < embeddedItems.length; i++) {
+                    const it = embeddedItems[i];
+                    const sx = it.nx * width;
+                    const surfY = getSurfaceYAt(sx, timeSec);
+                    const sy = surfY + 6 + (1 - it.ny) * Math.max(4, height - surfY);
+                    if (sy < surfY - 2) continue;
+                    const twinkle = 0.6 + 0.4 * Math.sin(timeSec * 3.1 + it.phase);
+                    if (it.variant === 0) {
+                        // Glossy Christmas ornament bauble
+                        ctx.globalAlpha = 0.92;
+                        const g = ctx.createRadialGradient(sx - it.size * 0.3, sy - it.size * 0.3, 1, sx, sy, it.size);
+                        g.addColorStop(0, '#ffffff');
+                        g.addColorStop(0.32, it.color);
+                        g.addColorStop(1, 'rgba(15, 23, 42, 0.55)');
+                        ctx.fillStyle = g;
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, it.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        // Gold cap
+                        ctx.fillStyle = '#fde047';
+                        ctx.fillRect(sx - it.size * 0.24, sy - it.size - 2, it.size * 0.48, 3);
+                    } else {
+                        ctx.globalAlpha = twinkle * 0.88;
+                        drawStarSparkle(sx, sy, it.size, it.rot + timeSec * 0.4, it.color);
+                    }
+                }
+            } else if (mode === 'fall') {
+                // Densely layered fallen maple & oak leaves filling the rising mound
+                for (let i = 0; i < embeddedItems.length; i++) {
+                    const it = embeddedItems[i];
+                    const lx = it.nx * width;
+                    const surfY = getSurfaceYAt(lx, timeSec);
+                    const ly = surfY + 2 + (1 - it.ny) * Math.max(4, height - surfY);
+                    if (ly < surfY - 6) continue;
+                    ctx.globalAlpha = it.alpha;
+                    drawLeafAt(lx, ly, it.size, it.rot, 0.72, it.color);
+                }
+            } else if (mode === 'spring') {
+                // Soft stacked pink & white cherry blossom petals
+                for (let i = 0; i < embeddedItems.length; i++) {
+                    const it = embeddedItems[i];
+                    const px = it.nx * width;
+                    const surfY = getSurfaceYAt(px, timeSec);
+                    const py = surfY + 2 + (1 - it.ny) * Math.max(4, height - surfY);
+                    if (py < surfY - 6) continue;
+                    ctx.globalAlpha = it.alpha;
+                    drawPetalAt(px, py, it.size, it.rot, it.color);
+                }
+            } else if (mode === 'halloween') {
+                // Rising glowing jack-o'-lanterns & haunted spectral wisps
+                for (let i = 0; i < embeddedItems.length; i++) {
+                    const it = embeddedItems[i];
+                    const hx = it.nx * width;
+                    const surfY = getSurfaceYAt(hx, timeSec);
+                    const hy = surfY + 12 + (1 - it.ny) * Math.max(4, height - surfY);
+                    if (hy < surfY - 4) continue;
+                    const pulse = 0.5 + 0.5 * Math.sin(timeSec * 3.4 + it.phase);
+                    if (it.variant === 0) {
+                        ctx.globalAlpha = 0.94;
+                        drawJackOLantern(hx, hy, it.size, it.rot, pulse);
+                    } else {
+                        const g = ctx.createRadialGradient(hx, hy, 1, hx, hy, it.size * 2.2);
+                        g.addColorStop(0, it.color);
+                        g.addColorStop(1, 'rgba(0,0,0,0)');
+                        ctx.globalAlpha = 0.35 + pulse * 0.45;
+                        ctx.fillStyle = g;
+                        ctx.beginPath();
+                        ctx.arc(hx, hy, it.size * 2.2, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+
+            ctx.restore(); // unclip
+
+            // 3. Crisp Luminous Surface Rim / Foam Crest along the top contour
+            ctx.beginPath();
+            const steps = 64;
+            for (let s = 0; s <= steps; s++) {
+                const px = (s / steps) * width;
+                const py = getSurfaceYAt(px, timeSec);
+                if (s === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            if (mode === 'snow' || mode === 'christmas') {
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+                ctx.lineWidth = 3.2;
+                ctx.shadowColor = 'rgba(186, 230, 253, 0.8)';
+                ctx.shadowBlur = 10;
+            } else if (mode === 'rain') {
+                ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+                ctx.lineWidth = 2.6;
+                ctx.shadowColor = 'rgba(56, 189, 248, 0.7)';
+                ctx.shadowBlur = 8;
+            } else if (mode === 'storm') {
+                ctx.strokeStyle = `rgba(240, 249, 255, ${0.78 + lightningAlpha * 0.22})`;
+                ctx.lineWidth = 3.6;
+                ctx.shadowColor = '#38bdf8';
+                ctx.shadowBlur = 14;
+            } else if (mode === 'fall') {
+                ctx.strokeStyle = 'rgba(251, 191, 36, 0.82)';
+                ctx.lineWidth = 2.8;
+            } else if (mode === 'halloween') {
+                ctx.strokeStyle = 'rgba(251, 146, 60, 0.82)';
+                ctx.lineWidth = 3.0;
+                ctx.shadowColor = '#a855f7';
+                ctx.shadowBlur = 14;
+            } else if (mode === 'spring') {
+                ctx.strokeStyle = 'rgba(255, 241, 242, 0.94)';
+                ctx.lineWidth = 2.8;
+                ctx.shadowColor = 'rgba(244, 114, 182, 0.65)';
+                ctx.shadowBlur = 8;
+            }
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
         function drawAtmosphereTint(timeSec) {
             if (mode === 'snow' || mode === 'christmas') {
                 const g = ctx.createLinearGradient(0, 0, 0, height * 0.22);
@@ -379,6 +853,29 @@
             }
         }
 
+        function getAccumulationStatus() {
+            const fillRatio = computeTargetFillRatio();
+            const info = SEASON_MODES[mode] || SEASON_MODES.off;
+            const isStackingActive = accumulateEnabled && mode !== 'off' && (!driveOnlyStacking || lastIsDriving);
+            return {
+                mode,
+                icon: info.icon,
+                label: info.label,
+                stackNoun: info.stackNoun,
+                enabled: accumulateEnabled,
+                driveOnlyStacking,
+                isStackingActive,
+                drivingSeconds,
+                drivingMinutes: drivingSeconds / 60,
+                fillGoalMinutes,
+                fillRatio,
+                fillPercent: Math.round(fillRatio * 100),
+                isDriving: lastIsDriving,
+                carBuried: fillRatio >= 0.56,
+                fullScreen: fillRatio >= 0.995
+            };
+        }
+
         function tick(now) {
             if (!running) return;
             rafId = requestAnimationFrame(tick);
@@ -386,6 +883,55 @@
             const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) * 0.001));
             lastTs = now;
             const timeSec = now * 0.001;
+
+            // Only advance stacking when the car is actually driving (when driveOnlyStacking is ON)
+            let canStackNow = false;
+            if (accumulateEnabled && mode !== 'off') {
+                const tele = getDriveTelemetry() || {};
+                const speedMps = Number(tele.speedMps || 0);
+                const isDriving = Boolean(tele.isDriving || tele.demoRunning || speedMps >= 0.8);
+                lastIsDriving = isDriving;
+                canStackNow = !driveOnlyStacking || isDriving;
+
+                if (canStackNow) {
+                    const goalSec = Math.max(30, fillGoalMinutes * 60);
+                    // Accumulate real driving seconds (capped smoothly slightly past 100% so user can keep driving)
+                    drivingSeconds = Math.min(goalSec * 1.05, drivingSeconds + dt);
+                }
+
+                // Relax local particle impact bumps smoothly so mounds stay natural
+                for (let b = 0; b < GROUND_BINS; b++) {
+                    if (impactBumps[b] > 0.02) {
+                        impactBumps[b] *= Math.pow(0.45, dt);
+                    } else {
+                        impactBumps[b] = 0;
+                    }
+                }
+
+                const targetFill = computeTargetFillRatio();
+                displayedFillRatio += (targetFill - displayedFillRatio) * Math.min(1, dt * 4.5);
+
+                // Milestones: Car Buried (~56%) & Full Screen (100%)
+                if (!carBuriedNotified && targetFill >= 0.56) {
+                    carBuriedNotified = true;
+                    onCarBuried?.(getAccumulationStatus());
+                }
+                if (!fullScreenNotified && targetFill >= 0.995) {
+                    fullScreenNotified = true;
+                    onFullScreenReached?.(getAccumulationStatus());
+                }
+
+                if (now - lastPersistTs > 3000) {
+                    lastPersistTs = now;
+                    try { localStorage.setItem('mtvm_season_accum_secs', drivingSeconds.toFixed(1)); } catch (_) {}
+                }
+                if (onAccumulationUpdate && now - lastUiEmitTs > 260) {
+                    lastUiEmitTs = now;
+                    onAccumulationUpdate(getAccumulationStatus());
+                }
+            } else {
+                displayedFillRatio *= Math.pow(0.05, dt);
+            }
 
             ctx.clearRect(0, 0, width, height);
             drawAtmosphereTint(timeSec);
@@ -421,9 +967,14 @@
                 }
             }
 
-            // Update & draw particles
+            // Draw rising ground accumulation mound / flood / leaf pile / blossom drift
+            drawAccumulationLayer(timeSec);
+
+            // Update & draw falling particles — only stick to ground pile when actively driving (or if drive-only is off)
             for (let i = 0; i < particles.length; i++) {
                 const p = particles[i];
+                const surfY = (accumulateEnabled && displayedFillRatio > 0.0005) ? getSurfaceYAt(p.x, timeSec) : height + 24;
+
                 if (p.kind === 'rain') {
                     p.x += p.vx * dt;
                     p.y += p.vy * dt;
@@ -436,9 +987,11 @@
                     ctx.stroke();
                     ctx.restore();
 
-                    if (p.y > height + 30) {
-                        if (splashes.length < 28 && Math.random() < 0.25) {
-                            splashes.push({ x: p.x, y: height - rand(6, 28), r: 1, maxR: rand(8, 18), alpha: 0.42 });
+                    if (p.y + p.len >= surfY || p.y > height + 24) {
+                        if (canStackNow && p.y + p.len >= surfY && surfY < height + 1) {
+                            registerParticleStick(p.x, surfY, '#bae6fd', 2.4);
+                        } else if (splashes.length < 28 && Math.random() < 0.25) {
+                            splashes.push({ x: p.x, y: Math.min(height - 6, surfY), r: 1, maxR: rand(8, 18), alpha: 0.42 });
                         }
                         particles[i] = spawnParticle(false);
                     }
@@ -461,7 +1014,10 @@
                     }
                     ctx.restore();
 
-                    if (p.y > height + 24 || p.x < -60 || p.x > width + 60) {
+                    if (p.y >= surfY - 2) {
+                        if (canStackNow) registerParticleStick(p.x, surfY, p.color || '#ffffff', p.r);
+                        particles[i] = spawnParticle(false);
+                    } else if (p.x < -60 || p.x > width + 60) {
                         particles[i] = spawnParticle(false);
                     }
                 } else if (p.kind === 'leaf') {
@@ -474,7 +1030,10 @@
                     drawLeaf(p);
                     ctx.restore();
 
-                    if (p.y > height + 36 || p.x < -80 || p.x > width + 80) {
+                    if (p.y >= surfY - 3) {
+                        if (canStackNow) registerParticleStick(p.x, surfY, p.color, p.size * 0.45);
+                        particles[i] = spawnParticle(false);
+                    } else if (p.x < -80 || p.x > width + 80) {
                         particles[i] = spawnParticle(false);
                     }
                 } else if (p.kind === 'petal') {
@@ -486,7 +1045,10 @@
                     drawPetal(p);
                     ctx.restore();
 
-                    if (p.y > height + 30 || p.x > width + 80) {
+                    if (p.y >= surfY - 2) {
+                        if (canStackNow) registerParticleStick(p.x, surfY, p.color, p.size * 0.45);
+                        particles[i] = spawnParticle(false);
+                    } else if (p.x > width + 80) {
                         particles[i] = spawnParticle(false);
                         if (Math.random() < 0.35) { particles[i].x = -20; particles[i].y = rand(0, height * 0.6); }
                     }
@@ -505,13 +1067,44 @@
                     ctx.fill();
                     ctx.restore();
 
-                    if (p.y > height + 35 || p.y < -45) {
+                    if (p.vy > 0 && p.y >= surfY - 2) {
+                        if (canStackNow) registerParticleStick(p.x, surfY, p.color, p.r);
+                        particles[i] = spawnParticle(false);
+                    } else if (p.y > height + 35 || p.y < -45) {
                         particles[i] = spawnParticle(false);
                     }
                 }
             }
 
-            // Rain splashes along bottom edge
+            // Surface stick puffs / impact ripples
+            if (stickFlashes.length > 0) {
+                for (let i = stickFlashes.length - 1; i >= 0; i--) {
+                    const sf = stickFlashes[i];
+                    sf.r += (sf.isLiquid ? 44 : 18) * dt;
+                    sf.alpha -= (sf.isLiquid ? 1.4 : 1.9) * dt;
+                    if (sf.alpha <= 0 || sf.r >= sf.maxR) {
+                        stickFlashes.splice(i, 1);
+                        continue;
+                    }
+                    ctx.save();
+                    if (sf.isLiquid) {
+                        ctx.strokeStyle = `rgba(224, 242, 254, ${sf.alpha})`;
+                        ctx.lineWidth = 1.25;
+                        ctx.beginPath();
+                        ctx.ellipse(sf.x, sf.y, sf.r, sf.r * 0.28, 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                    } else {
+                        ctx.globalAlpha = sf.alpha;
+                        ctx.fillStyle = sf.color;
+                        ctx.beginPath();
+                        ctx.arc(sf.x, sf.y, Math.max(1.2, sf.r * 0.45), 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+            }
+
+            // Legacy rain splashes when accumulation is disabled
             if (splashes.length > 0) {
                 for (let i = splashes.length - 1; i >= 0; i--) {
                     const s = splashes[i];
@@ -554,11 +1147,13 @@
         function startLoop() {
             if (running) return;
             resize();
+            resetContour();
             rebuildPool();
             running = true;
             lastTs = performance.now();
             canvas.classList.remove('hidden');
             rafId = requestAnimationFrame(tick);
+            onAccumulationUpdate?.(getAccumulationStatus());
         }
 
         function stopLoop() {
@@ -566,6 +1161,7 @@
             if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
             ctx.clearRect(0, 0, width, height);
             canvas.classList.add('hidden');
+            onAccumulationUpdate?.(getAccumulationStatus());
         }
 
         window.addEventListener('resize', () => {
@@ -575,14 +1171,19 @@
         });
 
         function setMode(nextMode) {
+            const prevMode = mode;
             mode = SEASON_MODES[nextMode] ? nextMode : 'off';
             localStorage.setItem('mtvm_season_fx', mode);
+            if (mode !== prevMode) {
+                resetContour();
+            }
             if (mode === 'off') {
                 stopLoop();
             } else {
                 if (!running) startLoop();
                 else rebuildPool();
             }
+            onAccumulationUpdate?.(getAccumulationStatus());
             return mode;
         }
 
@@ -594,6 +1195,61 @@
             return intensity;
         }
 
+        function setAccumulateEnabled(enabled) {
+            accumulateEnabled = Boolean(enabled);
+            localStorage.setItem('mtvm_season_accum_enabled', String(accumulateEnabled));
+            onAccumulationUpdate?.(getAccumulationStatus());
+            return accumulateEnabled;
+        }
+
+        function setDriveOnlyStacking(enabled) {
+            driveOnlyStacking = Boolean(enabled);
+            localStorage.setItem('mtvm_season_drive_only', String(driveOnlyStacking));
+            onAccumulationUpdate?.(getAccumulationStatus());
+            return driveOnlyStacking;
+        }
+
+        function setFillGoalMinutes(mins) {
+            const val = Number(mins);
+            if (!VALID_GOAL_MINS.includes(val)) return fillGoalMinutes;
+            fillGoalMinutes = val;
+            localStorage.setItem('mtvm_season_accum_goal_min', String(fillGoalMinutes));
+            const ratio = computeTargetFillRatio();
+            carBuriedNotified = ratio >= 0.56;
+            fullScreenNotified = ratio >= 0.995;
+            onAccumulationUpdate?.(getAccumulationStatus());
+            return fillGoalMinutes;
+        }
+
+        function resetAccumulation() {
+            drivingSeconds = 0;
+            displayedFillRatio = 0;
+            carBuriedNotified = false;
+            fullScreenNotified = false;
+            resetContour();
+            try { localStorage.setItem('mtvm_season_accum_secs', '0'); } catch (_) {}
+            onAccumulationUpdate?.(getAccumulationStatus());
+        }
+
+        function addDriveSeconds(seconds) {
+            if (mode === 'off' || !accumulateEnabled) return getAccumulationStatus();
+            const goalSec = Math.max(30, fillGoalMinutes * 60);
+            drivingSeconds = Math.max(0, Math.min(goalSec, drivingSeconds + Number(seconds || 0)));
+            try { localStorage.setItem('mtvm_season_accum_secs', drivingSeconds.toFixed(1)); } catch (_) {}
+            const status = getAccumulationStatus();
+            onAccumulationUpdate?.(status);
+            if (!carBuriedNotified && status.fillRatio >= 0.56) {
+                carBuriedNotified = true;
+                onCarBuried?.(status);
+            }
+            if (!fullScreenNotified && status.fillRatio >= 0.995) {
+                fullScreenNotified = true;
+                onFullScreenReached?.(status);
+            }
+            return status;
+        }
+
+        resetContour();
         if (mode !== 'off') {
             startLoop();
         } else {
@@ -603,8 +1259,17 @@
         return {
             setMode,
             setIntensity,
+            setAccumulateEnabled,
+            setDriveOnlyStacking,
+            setFillGoalMinutes,
+            resetAccumulation,
+            addDriveSeconds,
             getMode: () => mode,
             getIntensity: () => intensity,
+            isAccumulateEnabled: () => accumulateEnabled,
+            isDriveOnlyStacking: () => driveOnlyStacking,
+            getFillGoalMinutes: () => fillGoalMinutes,
+            getAccumulationStatus,
             MODES: SEASON_MODES
         };
     }
