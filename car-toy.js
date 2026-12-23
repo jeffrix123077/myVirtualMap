@@ -1350,10 +1350,799 @@
         };
     }
 
+    /* ========================================================================
+     * 3D Car Toy Interactive Snow-Cone Shovel Heightfield Engine (v2.4.0)
+     * - 96-column layered snow heightfield rendered over the 3D EV Car Toy
+     * - Strict TOP-ONLY scooping: carving only engages on the top snow crust
+     * - Layer-by-layer snow-cone shaving: each swipe pass shaves at most one
+     *   clean snow layer (~8.5% depth) with rounded parabolic scoop bowls
+     * - Continuous falling snow + drift repose actively refills scooped holes!
+     * ======================================================================== */
+    function createSnowShovelController(snowCanvas, stageEl, options = {}) {
+        const ctx = snowCanvas.getContext('2d');
+        if (!ctx) return null;
+
+        const NUM_COLS = 96;
+        const LAYER_THICKNESS = 0.085; // ~11-12 crisp snow layers top to bottom
+        const MAX_SNOW_HEIGHT = 0.92;
+        const STARTER_BASE_HEIGHT = 0.56;
+
+        const heights = new Float32Array(NUM_COLS);
+        const strokeFloor = new Float32Array(NUM_COLS);
+        const driftShape = new Float32Array(NUM_COLS);
+
+        // Precompute subtle organic rolling snowdrift silhouette across columns
+        for (let i = 0; i < NUM_COLS; i++) {
+            const u = i / (NUM_COLS - 1);
+            const dome = Math.sin(u * Math.PI) * 0.095;
+            const wave = Math.sin(u * Math.PI * 3.1 + 0.6) * 0.028 + Math.cos(u * Math.PI * 5.2) * 0.014;
+            driftShape[i] = dome + wave;
+        }
+
+        let cssW = 320;
+        let cssH = 260;
+        let dpr = 1;
+        let running = false;
+        let rafId = null;
+        let lastTs = performance.now();
+
+        let snowActive = false;
+        let shovelMode = false;
+        let targetSnowBaseline = 0;
+        let seasonSnowTarget = 0;
+        let lastReportedPct = -1;
+
+        // Falling snowflakes & flung scooped snow-cone chunks
+        const flakes = [];
+        const chunks = [];
+        const sparkles = [];
+        const FLAKE_COUNT = 78;
+
+        // Pointer & Shovel Blade Visual State
+        let pointerId = null;
+        let pointerDown = false;
+        let pointerInside = false;
+        let px = 0;
+        let py = 0;
+        let prevPx = 0;
+        let prevPy = 0;
+        let swipeVx = 0;
+        let swipeVy = 0;
+        let swipeDirSign = 0;
+        let swipeDirTravel = 0;
+        let shovelTiltRad = -0.35;
+        let bladeSnowLoad = 0;
+        let deepBlockedTimer = 0;
+        let lastWarnMs = 0;
+
+        function seedFlakes() {
+            flakes.length = 0;
+            for (let i = 0; i < FLAKE_COUNT; i++) {
+                flakes.push(makeFlake(true));
+            }
+            sparkles.length = 0;
+            for (let i = 0; i < 34; i++) {
+                sparkles.push({
+                    colFrac: Math.random(),
+                    depthFrac: 0.04 + Math.random() * 0.78,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: 1.8 + Math.random() * 2.8,
+                    size: 1.0 + Math.random() * 1.4
+                });
+            }
+        }
+
+        function makeFlake(randomY = false) {
+            return {
+                x: Math.random() * Math.max(120, cssW),
+                y: randomY ? Math.random() * Math.max(120, cssH) : (-6 - Math.random() * 28),
+                r: 1.5 + Math.random() * 2.8,
+                vy: 38 + Math.random() * 58,
+                vx: (Math.random() - 0.5) * 18,
+                swayPhase: Math.random() * Math.PI * 2,
+                swayAmp: 10 + Math.random() * 18,
+                alpha: 0.58 + Math.random() * 0.42
+            };
+        }
+
+        function resizeCanvas() {
+            const rect = snowCanvas.getBoundingClientRect();
+            const w = Math.max(1, Math.round(rect.width || stageEl?.clientWidth || 320));
+            const h = Math.max(1, Math.round(rect.height || stageEl?.clientHeight || 260));
+            const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+            if (w !== cssW || h !== cssH || nextDpr !== dpr || snowCanvas.width !== Math.round(w * nextDpr)) {
+                cssW = w;
+                cssH = h;
+                dpr = nextDpr;
+                snowCanvas.width = Math.round(cssW * dpr);
+                snowCanvas.height = Math.round(cssH * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+        }
+
+        function getAverageHeight() {
+            let sum = 0;
+            for (let i = 0; i < NUM_COLS; i++) sum += heights[i];
+            return sum / NUM_COLS;
+        }
+
+        function getSnowPercent() {
+            if (!snowActive) return 0;
+            return Math.min(100, Math.max(0, Math.round((getAverageHeight() / MAX_SNOW_HEIGHT) * 100)));
+        }
+
+        function notifyStatus(force = false) {
+            const pct = getSnowPercent();
+            if (!force && pct === lastReportedPct) return;
+            lastReportedPct = pct;
+            if (typeof options.onSnowChange === 'function') {
+                options.onSnowChange({
+                    active: snowActive,
+                    shovelMode,
+                    percent: pct
+                });
+            }
+        }
+
+        function seedStarterSnowbank(baseLevel = STARTER_BASE_HEIGHT) {
+            const base = Math.min(MAX_SNOW_HEIGHT - 0.08, Math.max(0.28, baseLevel));
+            targetSnowBaseline = Math.max(targetSnowBaseline, base);
+            for (let i = 0; i < NUM_COLS; i++) {
+                const desired = Math.min(MAX_SNOW_HEIGHT, Math.max(0.18, base + driftShape[i]));
+                if (heights[i] < desired) {
+                    heights[i] = desired;
+                }
+            }
+            snowActive = true;
+            if (flakes.length === 0) seedFlakes();
+            notifyStatus(true);
+        }
+
+        function snapshotStrokeFloor() {
+            for (let i = 0; i < NUM_COLS; i++) {
+                strokeFloor[i] = Math.max(0, heights[i] - LAYER_THICKNESS);
+            }
+        }
+
+        function spawnScoopChunks(x, y, vx, vy, amount) {
+            const count = Math.min(14, Math.max(3, Math.round(amount * 190)));
+            const speedNorm = Math.min(1.8, Math.max(0.55, Math.hypot(vx, vy) / 280));
+            for (let i = 0; i < count; i++) {
+                if (chunks.length > 130) chunks.shift();
+                const spread = (Math.random() - 0.5) * 150;
+                const dirX = Math.max(-240, Math.min(240, vx * 0.42)) + spread;
+                const upY = -(95 + Math.random() * 145) * speedNorm + Math.min(0, vy * 0.25);
+                chunks.push({
+                    x: x + (Math.random() - 0.5) * 26,
+                    y: y + (Math.random() - 0.5) * 10,
+                    vx: dirX,
+                    vy: upY,
+                    r: 2.0 + Math.random() * 4.4,
+                    alpha: 0.95,
+                    life: 0.48 + Math.random() * 0.42,
+                    maxLife: 0.9,
+                    icy: Math.random() < 0.35
+                });
+            }
+        }
+
+        function flingBladeSnow() {
+            if (bladeSnowLoad <= 0.12) {
+                bladeSnowLoad = 0;
+                return;
+            }
+            spawnScoopChunks(px, py - 8, swipeVx * 0.9, -150, bladeSnowLoad * 0.08);
+            bladeSnowLoad = 0;
+        }
+
+        // Strict TOP-ONLY, layer-by-layer snow-cone scooping at a single point (x, y)
+        function applyScoopAt(x, y, vx, vy) {
+            if (!snowActive || cssW <= 0 || cssH <= 0) return;
+
+            const normX = Math.max(0, Math.min(1, x / cssW));
+            const centerCol = Math.round(normX * (NUM_COLS - 1));
+            const centerH = heights[centerCol];
+            const centerSurfaceY = cssH * (1 - centerH);
+
+            // Top-Only Rule: if the user pokes/drags DEEP below the top snow surface,
+            // refuse to tunnel underneath and show a helpful "top-only" cue!
+            const DEEP_BELOW_MARGIN_PX = 46;
+            const ABOVE_SURFACE_MARGIN_PX = 38;
+
+            const scoopRadiusPx = Math.max(30, Math.min(54, cssW * 0.11));
+            const colWidthPx = cssW / (NUM_COLS - 1);
+            const radiusCols = Math.max(3, Math.round(scoopRadiusPx / Math.max(1, colWidthPx)));
+            const startCol = Math.max(0, centerCol - radiusCols);
+            const endCol = Math.min(NUM_COLS - 1, centerCol + radiusCols);
+
+            // Check if ANY column within the shovel blade is at its top surface
+            let anyInTopBand = false;
+            let anyDeepBlocked = false;
+            for (let i = startCol; i <= endCol; i++) {
+                if (heights[i] < 0.012) continue;
+                const surfY = cssH * (1 - heights[i]);
+                if (y >= surfY - ABOVE_SURFACE_MARGIN_PX && y <= surfY + DEEP_BELOW_MARGIN_PX) {
+                    anyInTopBand = true;
+                    break;
+                } else if (y > surfY + DEEP_BELOW_MARGIN_PX) {
+                    anyDeepBlocked = true;
+                }
+            }
+
+            if (!anyInTopBand) {
+                if (anyDeepBlocked && centerH >= 0.03 && y > centerSurfaceY + DEEP_BELOW_MARGIN_PX) {
+                    deepBlockedTimer = 0.62;
+                    const nowMs = performance.now();
+                    if (nowMs - lastWarnMs > 1400) {
+                        lastWarnMs = nowMs;
+                        if (typeof options.onTopOnlyWarning === 'function') {
+                            options.onTopOnlyWarning();
+                        }
+                    }
+                }
+                return;
+            }
+
+            // Carve a smooth rounded snow-cone bowl strictly on the TOP crust, capped to 1 layer per pass!
+            let totalCarved = 0;
+            const speedBoost = Math.min(1.35, Math.max(0.65, Math.hypot(vx, vy) / 220));
+            const baseShave = LAYER_THICKNESS * 0.62 * speedBoost;
+
+            for (let i = startCol; i <= endCol; i++) {
+                const h = heights[i];
+                if (h <= strokeFloor[i] + 0.0005 || h < 0.008) continue;
+
+                const surfY = cssH * (1 - h);
+                if (y < surfY - ABOVE_SURFACE_MARGIN_PX - 10 || y > surfY + DEEP_BELOW_MARGIN_PX + 10) {
+                    continue;
+                }
+
+                const distNorm = Math.abs(i - centerCol) / (radiusCols + 0.35);
+                if (distNorm >= 1) continue;
+                // Parabolic snow-cone scoop bowl profile
+                const bowl = (1 - distNorm * distNorm);
+
+                // Combine pointer depth into the top crust + smooth shave so both gliding & dipping feel great
+                const dipNorm = Math.max(0.018, (y - (surfY - 18)) / Math.max(100, cssH));
+                const desiredCut = Math.max(baseShave * bowl, dipNorm * bowl * 0.85);
+                const nextH = Math.max(strokeFloor[i], Math.max(0, h - desiredCut));
+                const delta = h - nextH;
+                if (delta > 0.0004) {
+                    heights[i] = nextH;
+                    totalCarved += delta;
+                }
+            }
+
+            if (totalCarved > 0.0012) {
+                deepBlockedTimer = 0;
+                bladeSnowLoad = Math.min(1.0, bladeSnowLoad + totalCarved * 16);
+                spawnScoopChunks(x, Math.min(y, centerSurfaceY + 8), vx, vy, totalCarved);
+                window.VoltNavSfx?.playSnowScoop(Math.min(1.25, 0.72 + totalCarved * 8));
+                notifyStatus(false);
+            }
+        }
+
+        function getCanvasPoint(e) {
+            const rect = snowCanvas.getBoundingClientRect();
+            return {
+                x: e.clientX - rect.left,
+                y: e.clientY - rect.top
+            };
+        }
+
+        snowCanvas.addEventListener('pointerdown', (e) => {
+            if (!shovelMode) return;
+            e.preventDefault();
+            e.stopPropagation();
+            pointerId = e.pointerId;
+            pointerDown = true;
+            pointerInside = true;
+            try { snowCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+            const pt = getCanvasPoint(e);
+            px = prevPx = pt.x;
+            py = prevPy = pt.y;
+            swipeVx = 0;
+            swipeVy = 0;
+            swipeDirSign = 0;
+            swipeDirTravel = 0;
+
+            // Snapshot one-layer ceiling for this scoop pass!
+            snapshotStrokeFloor();
+            applyScoopAt(px, py, 90, -20);
+        });
+
+        snowCanvas.addEventListener('pointermove', (e) => {
+            if (!shovelMode) return;
+            const pt = getCanvasPoint(e);
+            pointerInside = true;
+
+            if (!pointerDown || (pointerId !== null && e.pointerId !== pointerId)) {
+                px = pt.x;
+                py = pt.y;
+                return;
+            }
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const dx = pt.x - prevPx;
+            const dy = pt.y - prevPy;
+            const dist = Math.hypot(dx, dy);
+
+            // Detect deliberate back-and-forth swipe reversal so user can shave layer-by-layer smoothly!
+            if (Math.abs(dx) > 2.5) {
+                const dir = dx > 0 ? 1 : -1;
+                if (swipeDirSign === 0) {
+                    swipeDirSign = dir;
+                    swipeDirTravel = Math.abs(dx);
+                } else if (dir === swipeDirSign) {
+                    swipeDirTravel += Math.abs(dx);
+                } else if (swipeDirTravel > 36) {
+                    swipeDirSign = dir;
+                    swipeDirTravel = Math.abs(dx);
+                    flingBladeSnow();
+                    snapshotStrokeFloor();
+                }
+            }
+
+            const approxDt = 0.016;
+            swipeVx = swipeVx * 0.45 + (dx / approxDt) * 0.55;
+            swipeVy = swipeVy * 0.45 + (dy / approxDt) * 0.55;
+
+            // Interpolate along fast drags so scooped troughs are silky smooth
+            const steps = Math.max(1, Math.min(10, Math.ceil(dist / 10)));
+            for (let s = 1; s <= steps; s++) {
+                const t = s / steps;
+                applyScoopAt(prevPx + dx * t, prevPy + dy * t, swipeVx, swipeVy);
+            }
+
+            px = prevPx = pt.x;
+            py = prevPy = pt.y;
+        });
+
+        function finishPointer(e) {
+            if (pointerId !== null && e && e.pointerId !== undefined && e.pointerId !== pointerId) return;
+            if (pointerDown) {
+                flingBladeSnow();
+            }
+            pointerDown = false;
+            pointerId = null;
+            swipeDirSign = 0;
+            swipeDirTravel = 0;
+        }
+
+        snowCanvas.addEventListener('pointerup', finishPointer);
+        snowCanvas.addEventListener('pointercancel', finishPointer);
+        snowCanvas.addEventListener('pointerleave', () => {
+            if (!pointerDown) pointerInside = false;
+        });
+
+        function stepSimulation(dt, now) {
+            if (!snowActive) return;
+
+            if (deepBlockedTimer > 0) {
+                deepBlockedTimer = Math.max(0, deepBlockedTimer - dt);
+            }
+            if (!pointerDown && bladeSnowLoad > 0) {
+                bladeSnowLoad = Math.max(0, bladeSnowLoad - dt * 2.5);
+            }
+
+            // Smooth shovel blade tilt toward swipe motion
+            const targetTilt = pointerDown
+                ? Math.max(-0.92, Math.min(0.92, swipeVx * 0.0014 - 0.18))
+                : -0.32;
+            shovelTiltRad += (targetTilt - shovelTiltRad) * Math.min(1, dt * 14);
+
+            // Slowly raise baseline target while snowing so drifts keep growing cleanly
+            const desiredTarget = Math.min(
+                MAX_SNOW_HEIGHT,
+                Math.max(targetSnowBaseline, seasonSnowTarget)
+            );
+            if (shovelMode && targetSnowBaseline < MAX_SNOW_HEIGHT - 0.05) {
+                targetSnowBaseline = Math.min(MAX_SNOW_HEIGHT - 0.05, targetSnowBaseline + dt * 0.0042);
+            }
+
+            // 1. Update falling snowflakes: every flake hitting snow sticks & stacks!
+            for (let i = 0; i < flakes.length; i++) {
+                const f = flakes[i];
+                f.y += f.vy * dt;
+                f.x += (f.vx + Math.sin(now * 0.0016 + f.swayPhase) * f.swayAmp) * dt;
+
+                if (f.x < -10) f.x = cssW + 8;
+                else if (f.x > cssW + 10) f.x = -8;
+
+                const col = Math.max(0, Math.min(NUM_COLS - 1, Math.round((f.x / Math.max(1, cssW)) * (NUM_COLS - 1))));
+                const surfY = cssH * (1 - heights[col]);
+
+                if (f.y >= surfY) {
+                    // Check if this column is inside a scooped hole (lower than nearby rim or target)
+                    const leftRim = heights[Math.max(0, col - 5)];
+                    const rightRim = heights[Math.min(NUM_COLS - 1, col + 5)];
+                    const localRim = Math.max(leftRim, rightRim, desiredTarget + driftShape[col]);
+                    const holeDeficit = Math.max(0, localRim - heights[col]);
+
+                    // Deposit sticks to snow; scooped holes catch & fill noticeably faster!
+                    const deposit = (0.0048 + holeDeficit * 0.036) * (f.r / 2.6);
+                    heights[col] = Math.min(MAX_SNOW_HEIGHT, heights[col] + deposit * 0.56);
+                    if (col > 0) heights[col - 1] = Math.min(MAX_SNOW_HEIGHT, heights[col - 1] + deposit * 0.22);
+                    if (col < NUM_COLS - 1) heights[col + 1] = Math.min(MAX_SNOW_HEIGHT, heights[col + 1] + deposit * 0.22);
+
+                    // Respawn flake at top of stage
+                    const fresh = makeFlake(false);
+                    f.x = fresh.x;
+                    f.y = fresh.y;
+                    f.r = fresh.r;
+                    f.vy = fresh.vy;
+                    f.vx = fresh.vx;
+                }
+            }
+
+            // 2. Continuous snowfall refill + gentle natural snowdrift angle-of-repose
+            //    Ensures any scooped snow-cone hole smoothly fills back in!
+            const MAX_SLOPE = 0.026;
+            for (let i = 0; i < NUM_COLS; i++) {
+                const colTarget = Math.min(MAX_SNOW_HEIGHT, Math.max(0.18, desiredTarget + driftShape[i]));
+                if (heights[i] < colTarget) {
+                    const deficit = colTarget - heights[i];
+                    // Deeper scooped craters refill slightly faster with drifting snow
+                    heights[i] = Math.min(colTarget, heights[i] + (0.0055 + deficit * 0.055) * dt);
+                }
+            }
+            // Two-pass symmetric slope relaxation for soft, realistic snow-cone crater edges
+            for (let i = 0; i < NUM_COLS - 1; i++) {
+                const diff = heights[i] - heights[i + 1];
+                if (Math.abs(diff) > MAX_SLOPE) {
+                    const transfer = (diff - Math.sign(diff) * MAX_SLOPE) * Math.min(0.45, dt * 7.5);
+                    heights[i] -= transfer * 0.5;
+                    heights[i + 1] += transfer * 0.5;
+                }
+            }
+
+            // 3. Update flung snow-cone chunks & frosty powder spray
+            for (let i = chunks.length - 1; i >= 0; i--) {
+                const c = chunks[i];
+                c.vy += 540 * dt; // Gravity
+                c.vx *= Math.pow(0.28, dt);
+                c.x += c.vx * dt;
+                c.y += c.vy * dt;
+                c.life -= dt;
+                c.alpha = Math.max(0, c.life / c.maxLife);
+                if (c.life <= 0 || c.y > cssH + 24) {
+                    chunks.splice(i, 1);
+                }
+            }
+
+            notifyStatus(false);
+        }
+
+        function traceSnowTopPath(c) {
+            const stepX = cssW / (NUM_COLS - 1);
+            c.moveTo(0, cssH * (1 - heights[0]));
+            for (let i = 0; i < NUM_COLS - 1; i++) {
+                const x0 = i * stepX;
+                const y0 = cssH * (1 - heights[i]);
+                const x1 = (i + 1) * stepX;
+                const y1 = cssH * (1 - heights[i + 1]);
+                const mx = (x0 + x1) * 0.5;
+                const my = (y0 + y1) * 0.5;
+                c.quadraticCurveTo(x0, y0, mx, my);
+            }
+            c.lineTo(cssW, cssH * (1 - heights[NUM_COLS - 1]));
+        }
+
+        function drawShovelCursor(c) {
+            if (!shovelMode || (!pointerInside && !pointerDown)) return;
+
+            c.save();
+            c.translate(px, py);
+
+            // Top-only warning halo when user tries to poke deep underneath snow!
+            if (deepBlockedTimer > 0) {
+                const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.025);
+                c.beginPath();
+                c.arc(0, 0, 26 + pulse * 5, 0, Math.PI * 2);
+                c.strokeStyle = `rgba(251, 191, 36, ${0.55 + pulse * 0.4})`;
+                c.lineWidth = 2.6;
+                c.stroke();
+
+                // Crisp mini "TOP LAYER ONLY" pill above shovel
+                c.fillStyle = 'rgba(120, 53, 15, 0.92)';
+                c.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+                c.lineWidth = 1.2;
+                const bw = 92, bh = 18;
+                c.beginPath();
+                if (typeof c.roundRect === 'function') {
+                    c.roundRect(-bw / 2, -46, bw, bh, 9);
+                } else {
+                    c.rect(-bw / 2, -46, bw, bh);
+                }
+                c.fill();
+                c.stroke();
+                c.fillStyle = '#fef3c7';
+                c.font = '800 9.5px system-ui, -apple-system, sans-serif';
+                c.textAlign = 'center';
+                c.textBaseline = 'middle';
+                c.fillText('TOP LAYER ONLY', 0, -37);
+            }
+
+            c.rotate(shovelTiltRad + (deepBlockedTimer > 0 ? Math.sin(performance.now() * 0.06) * 0.14 : 0));
+
+            // D-grip handle + shaft extending up-right from blade tip
+            c.strokeStyle = '#f59e0b';
+            c.lineWidth = 3.2;
+            c.lineCap = 'round';
+            c.lineJoin = 'round';
+            c.beginPath();
+            c.moveTo(6, -34);
+            c.lineTo(14, -44);
+            c.lineTo(24, -36);
+            c.lineTo(16, -26);
+            c.closePath();
+            c.stroke();
+
+            c.strokeStyle = '#e2e8f0';
+            c.lineWidth = 4;
+            c.beginPath();
+            c.moveTo(11, -29);
+            c.lineTo(1, -6);
+            c.stroke();
+
+            // Curved steel snow-shovel blade centered at contact edge (0, 0)
+            const bladeGrad = c.createLinearGradient(-15, -10, 14, 14);
+            bladeGrad.addColorStop(0, '#38bdf8');
+            bladeGrad.addColorStop(0.55, '#0284c7');
+            bladeGrad.addColorStop(1, '#0369a1');
+            c.fillStyle = bladeGrad;
+            c.strokeStyle = '#e0f2fe';
+            c.lineWidth = 1.6;
+            c.beginPath();
+            c.moveTo(-14, -8);
+            c.quadraticCurveTo(2, -11, 14, -3);
+            c.lineTo(10, 12);
+            c.quadraticCurveTo(-2, 16, -15, 9);
+            c.closePath();
+            c.fill();
+            c.stroke();
+
+            // Metallic scraping edge highlight
+            c.strokeStyle = '#f8fafc';
+            c.lineWidth = 2.1;
+            c.beginPath();
+            c.moveTo(-14, 8.5);
+            c.quadraticCurveTo(-2, 14.5, 9.5, 11.2);
+            c.stroke();
+
+            // Rounded snow-cone scoop sitting right on the shovel blade when actively carving!
+            if (bladeSnowLoad > 0.08) {
+                const rad = 5.5 + bladeSnowLoad * 8.5;
+                c.fillStyle = 'rgba(248, 252, 255, 0.96)';
+                c.beginPath();
+                c.arc(-2, 1, rad, Math.PI * 0.95, Math.PI * 2.08);
+                c.closePath();
+                c.fill();
+                c.fillStyle = 'rgba(186, 230, 253, 0.72)';
+                c.beginPath();
+                c.arc(-2 + rad * 0.25, 2, rad * 0.45, 0, Math.PI * 2);
+                c.fill();
+            }
+
+            c.restore();
+        }
+
+        function render(now) {
+            ctx.clearRect(0, 0, cssW, cssH);
+            if (!snowActive) return;
+
+            // 1. Falling snowflakes in background/midground
+            for (let i = 0; i < flakes.length; i++) {
+                const f = flakes[i];
+                ctx.fillStyle = `rgba(240, 249, 255, ${f.alpha.toFixed(2)})`;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 2. Layered Snowbank Heightfield
+            let maxH = 0;
+            for (let i = 0; i < NUM_COLS; i++) {
+                if (heights[i] > maxH) maxH = heights[i];
+            }
+
+            if (maxH > 0.008) {
+                const topPeakY = cssH * (1 - maxH);
+
+                ctx.save();
+                ctx.beginPath();
+                traceSnowTopPath(ctx);
+                ctx.lineTo(cssW, cssH);
+                ctx.lineTo(0, cssH);
+                ctx.closePath();
+
+                // Rich multi-stop icy snow-cone fill
+                const snowGrad = ctx.createLinearGradient(0, topPeakY, 0, cssH);
+                snowGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.95)');
+                snowGrad.addColorStop(0.24, 'rgba(232, 245, 255, 0.94)');
+                snowGrad.addColorStop(0.62, 'rgba(196, 227, 250, 0.93)');
+                snowGrad.addColorStop(1.0, 'rgba(147, 197, 238, 0.94)');
+                ctx.fillStyle = snowGrad;
+                ctx.fill();
+
+                // Clip inside snowbank to paint subtle horizontal snow-cone strata layers & frost crystals
+                ctx.clip();
+                const layerPx = Math.max(14, LAYER_THICKNESS * cssH);
+                for (let ly = cssH - layerPx; ly > topPeakY - layerPx; ly -= layerPx) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, ly);
+                    for (let x = 0; x <= cssW; x += 28) {
+                        const waveY = ly + Math.sin(x * 0.025 + ly * 0.05) * 3.2;
+                        ctx.lineTo(x, waveY);
+                    }
+                    ctx.strokeStyle = 'rgba(125, 185, 232, 0.28)';
+                    ctx.lineWidth = 1.6;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(0, ly - 1.8);
+                    for (let x = 0; x <= cssW; x += 28) {
+                        const waveY = ly - 1.8 + Math.sin(x * 0.025 + ly * 0.05) * 3.2;
+                        ctx.lineTo(x, waveY);
+                    }
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+                    ctx.lineWidth = 1.2;
+                    ctx.stroke();
+                }
+
+                // Embedded crystalline snow sparkles
+                for (let i = 0; i < sparkles.length; i++) {
+                    const sp = sparkles[i];
+                    const col = Math.min(NUM_COLS - 1, Math.floor(sp.colFrac * NUM_COLS));
+                    const colH = heights[col];
+                    if (colH < 0.04) continue;
+                    const sx = sp.colFrac * cssW;
+                    const sy = cssH * (1 - colH * (1 - sp.depthFrac * 0.72));
+                    const twinkle = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(now * 0.002 * sp.speed + sp.phase), 2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${(twinkle * 0.85).toFixed(2)})`;
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, sp.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // Crisp glowing top snow-crust contour (clearly highlights scooped snow-cone craters!)
+                ctx.save();
+                ctx.beginPath();
+                traceSnowTopPath(ctx);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.98)';
+                ctx.lineWidth = 3.0;
+                ctx.shadowColor = 'rgba(125, 211, 252, 0.78)';
+                ctx.shadowBlur = 7;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 3. Flung scooped snow-cone chunks & powder spray
+            for (let i = 0; i < chunks.length; i++) {
+                const ch = chunks[i];
+                ctx.fillStyle = ch.icy
+                    ? `rgba(186, 230, 253, ${ch.alpha.toFixed(2)})`
+                    : `rgba(255, 255, 255, ${ch.alpha.toFixed(2)})`;
+                ctx.beginPath();
+                ctx.arc(ch.x, ch.y, ch.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 4. Interactive Shovel Blade Cursor Overlay
+            drawShovelCursor(ctx);
+        }
+
+        function tick(now) {
+            if (!running) return;
+            rafId = requestAnimationFrame(tick);
+            const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) * 0.001));
+            lastTs = now;
+            resizeCanvas();
+            stepSimulation(dt, now);
+            render(now);
+        }
+
+        function setShovelMode(enabled) {
+            const next = Boolean(enabled);
+            shovelMode = next;
+            stageEl?.classList.toggle('shovel-active', shovelMode);
+            if (shovelMode) {
+                if (getAverageHeight() < 0.28) {
+                    seedStarterSnowbank(Math.max(STARTER_BASE_HEIGHT, seasonSnowTarget));
+                } else {
+                    snowActive = true;
+                    if (flakes.length === 0) seedFlakes();
+                }
+                if (!running) start();
+            } else {
+                pointerDown = false;
+                pointerInside = false;
+                bladeSnowLoad = 0;
+                deepBlockedTimer = 0;
+            }
+            notifyStatus(true);
+            return shovelMode;
+        }
+
+        function syncSeasonSnow(fillRatio, mode) {
+            const isSnowy = mode === 'snow' || mode === 'christmas';
+            if (!isSnowy) {
+                seasonSnowTarget = 0;
+                return;
+            }
+            const clamped = Math.min(MAX_SNOW_HEIGHT, Math.max(0, Number(fillRatio) || 0));
+            seasonSnowTarget = clamped;
+            if (clamped >= 0.05) {
+                if (!snowActive) {
+                    snowActive = true;
+                    if (flakes.length === 0) seedFlakes();
+                }
+                targetSnowBaseline = Math.max(targetSnowBaseline, clamped);
+                // Gently lift snow columns if global driving snow is rising
+                for (let i = 0; i < NUM_COLS; i++) {
+                    const desired = Math.min(MAX_SNOW_HEIGHT, clamped + driftShape[i] * 0.65);
+                    if (heights[i] < desired * 0.65 && !pointerDown) {
+                        heights[i] += (desired - heights[i]) * 0.08;
+                    }
+                }
+                notifyStatus(false);
+            }
+        }
+
+        function resetSnow() {
+            if (shovelMode) {
+                seedStarterSnowbank(STARTER_BASE_HEIGHT);
+            } else {
+                heights.fill(0);
+                chunks.length = 0;
+                targetSnowBaseline = 0;
+                snowActive = false;
+                notifyStatus(true);
+            }
+        }
+
+        function start() {
+            if (running) return;
+            running = true;
+            resizeCanvas();
+            if (flakes.length === 0) seedFlakes();
+            lastTs = performance.now();
+            rafId = requestAnimationFrame(tick);
+        }
+
+        function stop() {
+            running = false;
+            pointerDown = false;
+            pointerInside = false;
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+        }
+
+        return {
+            start,
+            stop,
+            setShovelMode,
+            toggleShovelMode: () => setShovelMode(!shovelMode),
+            isShovelMode: () => shovelMode,
+            isActive: () => snowActive,
+            syncSeasonSnow,
+            getSnowPercent,
+            resetSnow,
+            seedSnow: seedStarterSnowbank
+        };
+    }
+
     window.VoltNavCarToy = {
         RIM_PRESETS,
         UNDERGLOW_PRESETS,
         TINT_PRESETS,
-        create: createCarToyController
+        create: createCarToyController,
+        createSnowShovel: createSnowShovelController
     };
 })();

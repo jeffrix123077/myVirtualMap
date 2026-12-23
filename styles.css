@@ -3842,26 +3842,129 @@ body.gesture-hud.drawer-right-open .edge-handle-right {
     touch-action: none;
 }
 
+.car-toy-snow-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    touch-action: none;
+    z-index: 2;
+}
+
+.car-toy-stage.shovel-active {
+    cursor: crosshair;
+}
+
+.car-toy-stage.shovel-active .car-toy-snow-canvas {
+    pointer-events: auto;
+}
+
+.toy-shovel-dock {
+    position: absolute;
+    left: 12px;
+    top: 44px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.toy-shovel-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 56px;
+    padding: 7px 6px 6px;
+    border-radius: 16px;
+    border: 1.5px solid rgba(125, 211, 252, 0.45);
+    background: linear-gradient(155deg, rgba(15, 23, 42, 0.86), rgba(14, 116, 144, 0.42));
+    color: #e0f2fe;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(10px);
+    transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.toy-shovel-btn:active {
+    transform: scale(0.92);
+}
+
+.toy-shovel-btn.active {
+    border-color: #fde047;
+    background: linear-gradient(155deg, rgba(14, 165, 233, 0.72), rgba(245, 158, 11, 0.56));
+    color: #ffffff;
+    box-shadow: 0 0 22px rgba(56, 189, 248, 0.55), 0 0 12px rgba(250, 204, 21, 0.35);
+    animation: shovelReadyBob 1.8s ease-in-out infinite;
+}
+
+@keyframes shovelReadyBob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-2.5px); }
+}
+
+.toy-shovel-svg {
+    width: 30px;
+    height: 30px;
+    display: block;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.45));
+}
+
+.toy-shovel-lbl {
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    line-height: 1;
+}
+
+.toy-snow-pct-badge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(8, 13, 26, 0.82);
+    border: 1px solid rgba(125, 211, 252, 0.48);
+    color: #bae6fd;
+    font-size: 10px;
+    font-weight: 900;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
 .toy-stage-hint {
     position: absolute;
     top: 10px;
     left: 50%;
     transform: translateX(-50%);
+    z-index: 4;
     padding: 4px 12px;
     border-radius: var(--radius-pill);
-    background: rgba(8, 13, 26, 0.56);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    color: rgba(226, 232, 240, 0.86);
+    background: rgba(8, 13, 26, 0.64);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    color: rgba(226, 232, 240, 0.90);
     font-size: 10.5px;
     font-weight: 700;
     pointer-events: none;
     white-space: nowrap;
+    max-width: calc(100% - 24px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.toy-stage-hint.shovel-warn {
+    border-color: rgba(251, 191, 36, 0.78);
+    background: rgba(120, 53, 15, 0.85);
+    color: #fef3c7;
 }
 
 .toy-zoom-cluster {
     position: absolute;
     right: 12px;
     top: 44px;
+    z-index: 5;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -3899,6 +4002,7 @@ body.gesture-hud.drawer-right-open .edge-handle-right {
     left: 50%;
     bottom: 10px;
     transform: translateX(-50%);
+    z-index: 5;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -6182,6 +6286,245 @@ body.vp-landscape-compact .tutorial-graphic-stage {
 body.vp-landscape-compact .tutorial-graphic-stage svg {
     max-height: 145px;
 }
+
+/* ============================================================================
+ * 23. FOLDABLE DEVICES — COVER SCREEN, UNFOLDED INNER DISPLAY, BOOK SPLIT
+ *     & TABLETOP FLEX MODE (v2.5.0)
+ *     Driven natively by Jetpack WindowManager FoldingFeature + CSS fallbacks.
+ * ============================================================================ */
+
+/* FOLDABLE COVER DISPLAY (Tall & Narrow < 360px wide) */
+body.vp-fold-cover {
+    --smart-margin: 7px;
+    --smart-radius: 15px;
+}
+body.vp-fold-cover .dock-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+}
+body.vp-fold-cover .dock-btn svg {
+    width: 14px;
+    height: 14px;
+}
+body.vp-fold-cover .dock-btn span {
+    display: none;
+}
+body.vp-fold-cover .volt-speed-ring {
+    width: 56px;
+    height: 56px;
+}
+body.vp-fold-cover .speed-value {
+    font-size: 21px;
+}
+body.vp-fold-cover .volt-limit-circle {
+    width: 34px;
+    height: 34px;
+    font-size: 12px;
+}
+body.vp-fold-cover .hud-bottom {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+body.vp-fold-cover .trip-bar {
+    padding: 8px 10px;
+}
+body.vp-fold-cover .seasons-grid {
+    grid-template-columns: repeat(2, 1fr);
+}
+body.vp-fold-cover .text-hud-footer {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+}
+
+/* UNFOLDED FOLDABLE INNER DISPLAY (Near-Square Large Canvas 580–960px) */
+body.vp-fold-unfolded {
+    --smart-margin: 14px;
+    --smart-radius: 22px;
+}
+body.vp-fold-unfolded .hud-top {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+body.vp-fold-unfolded .volt-nav-card {
+    max-width: min(410px, 47vw);
+    min-width: 0;
+}
+body.vp-fold-unfolded .search-shell {
+    max-width: min(430px, 48vw);
+}
+body.vp-fold-unfolded .hud-bottom {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+}
+body.vp-fold-unfolded .bottom-swipe-tray {
+    align-items: flex-end;
+    max-width: min(580px, calc(var(--app-vw) - var(--smart-left) - var(--smart-right) - 165px));
+}
+body.vp-fold-unfolded .seasons-grid {
+    grid-template-columns: repeat(4, 1fr);
+}
+body.vp-fold-unfolded .text-hud-footer {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+}
+body.vp-fold-unfolded .modal-card,
+body.vp-fold-unfolded .planner-card,
+body.vp-fold-unfolded .tutorial-card {
+    max-width: min(640px, calc(var(--app-vw) - var(--smart-left) - var(--smart-right)));
+}
+body.vp-fold-unfolded .car-toy-shell:not(.maximized) {
+    width: min(470px, calc(var(--app-vw) * 0.56));
+    height: min(560px, calc(var(--app-vh) - var(--smart-top) - var(--smart-bottom) - 18px));
+}
+body.vp-fold-unfolded .car-toy-shell.maximized {
+    display: grid;
+    grid-template-columns: 1fr minmax(275px, 38%);
+    grid-template-rows: auto 1fr;
+}
+body.vp-fold-unfolded .car-toy-shell.maximized.customizer-hidden {
+    grid-template-columns: 1fr;
+}
+body.vp-fold-unfolded .car-toy-shell.maximized .car-toy-topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+}
+body.vp-fold-unfolded .car-toy-shell.maximized .car-toy-stage {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 0;
+}
+body.vp-fold-unfolded .car-toy-shell.maximized .toy-customizer {
+    grid-column: 2;
+    grid-row: 2;
+    max-height: 100%;
+    overflow-y: auto;
+    border-top: none;
+    border-left: 1px solid rgba(148, 163, 184, 0.24);
+}
+
+/* BOOK SPLIT POSTURE (Vertical Center Hinge — Left Display | Hinge | Right Display) */
+body.fold-book .car-toy-shell.maximized {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    grid-template-rows: auto 1fr !important;
+    column-gap: max(22px, var(--fold-hinge-width, 22px));
+    position: fixed;
+}
+body.fold-book .car-toy-shell.maximized::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--smart-top, 12px) + 54px);
+    bottom: var(--smart-bottom, 12px);
+    left: 50%;
+    width: 2px;
+    transform: translateX(-50%);
+    background: linear-gradient(180deg, transparent, rgba(56, 189, 248, 0.34), rgba(168, 85, 247, 0.32), transparent);
+    pointer-events: none;
+    z-index: 4;
+}
+body.fold-book .car-toy-shell.maximized.customizer-hidden {
+    grid-template-columns: 1fr !important;
+}
+body.fold-book .car-toy-shell.maximized.customizer-hidden::after {
+    display: none;
+}
+body.fold-book .car-toy-shell.maximized .car-toy-topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+}
+body.fold-book .car-toy-shell.maximized .car-toy-stage {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 0;
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid rgba(56, 189, 248, 0.24);
+}
+body.fold-book .car-toy-shell.maximized .toy-customizer {
+    grid-column: 2;
+    grid-row: 2;
+    max-height: 100% !important;
+    overflow-y: auto;
+    border-top: none !important;
+    border-left: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 18px;
+    background: rgba(11, 18, 34, 0.90);
+    padding: 12px 14px;
+}
+body.fold-book .hud-top {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: max(22px, var(--fold-hinge-width, 22px));
+    align-items: start;
+}
+body.fold-book .volt-nav-card,
+body.fold-book .search-shell {
+    max-width: 100%;
+    width: 100%;
+}
+
+/* TABLETOP / FLEX MODE POSTURE (Horizontal Center Hinge — Upright Top Stage / Flat Lower Deck) */
+body.fold-tabletop .car-toy-shell.maximized {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0;
+}
+body.fold-tabletop .car-toy-shell.maximized .car-toy-topbar {
+    flex-shrink: 0;
+    padding: 7px 14px;
+}
+body.fold-tabletop .car-toy-shell.maximized .car-toy-stage {
+    flex: 0 0 calc(var(--fold-hinge-top, 48%) - var(--smart-top, 12px) - 52px);
+    min-height: 210px;
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+}
+body.fold-tabletop .car-toy-shell.maximized .toy-customizer {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none !important;
+    overflow-y: auto;
+    margin-top: max(18px, var(--fold-hinge-height, 18px));
+    border-left: none !important;
+    border-top: 2px solid rgba(56, 189, 248, 0.42) !important;
+    border-radius: 18px 18px 14px 14px;
+    background: linear-gradient(180deg, rgba(13, 22, 42, 0.95), rgba(8, 13, 26, 0.97));
+    padding: 12px 16px;
+    box-shadow: 0 -10px 28px rgba(56, 189, 248, 0.14);
+}
+body.fold-tabletop .car-toy-shell.maximized .toy-customizer::before {
+    content: "TABLETOP FLEX CONTROLS — UPPER STAGE LIVE ABOVE HINGE";
+    display: block;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #38bdf8;
+    text-align: center;
+    padding: 2px 8px 8px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.20);
+}
+body.fold-tabletop .hud-bottom {
+    background: linear-gradient(180deg, transparent, rgba(8, 13, 25, 0.72) 22%);
+    padding-top: 10px;
+    border-radius: 18px;
+}
+body.fold-tabletop .text-hud-timeline-wrap {
+    max-height: calc(var(--fold-hinge-top, 48%) - var(--smart-top, 12px) - 56px);
+}
+body.fold-tabletop .text-hud-footer {
+    margin-top: auto;
+    padding-top: max(14px, var(--fold-hinge-height, 14px));
+    border-top: 1px solid rgba(56, 189, 248, 0.30);
+}
+
 
 
 

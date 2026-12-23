@@ -197,8 +197,10 @@
         lastEdgeSwipeTs: 0,
         gestureHintTimer: null,
 
-        // 3D Car Toy Spinner & Seasonal Effects (v1.6.0)
+        // 3D Car Toy Spinner, Snow Shovel & Seasonal Effects (v1.6.0 / v2.4.0)
         carToy: null,
+        carToySnow: null,
+        toyShovelWarnTimer: null,
         carToyOpen: false,
         carToyMaximized: false,
         seasonFx: null,
@@ -260,9 +262,14 @@
         toggleSfx: document.getElementById('toggle-sfx'),
         sfxVolumeSlider: document.getElementById('sfx-volume-slider'),
         sfxVolumeVal: document.getElementById('sfx-volume-val'),
-        // 3D Car Toy Spinner & Seasonal Modal Elements
+        // 3D Car Toy Spinner, Snow Shovel & Seasonal Modal Elements
         carToyShell: document.getElementById('car-toy-shell'),
+        carToyStage: document.getElementById('car-toy-stage'),
         carToyCanvas: document.getElementById('car-toy-canvas'),
+        carToySnowCanvas: document.getElementById('car-toy-snow-canvas'),
+        toyStageHint: document.getElementById('toy-stage-hint'),
+        btnToyShovel: document.getElementById('btn-toy-shovel'),
+        toySnowPctBadge: document.getElementById('toy-snow-pct-badge'),
         toyLiveDot: document.getElementById('toy-live-dot'),
         toyDrivePill: document.getElementById('toy-drive-pill'),
         btnToySfx: document.getElementById('btn-toy-sfx'),
@@ -4443,6 +4450,8 @@
         closeAllEdgeDrawers: () => closeAllEdgeDrawers(),
         openCarToy: (maximized = false) => openCarToy(Boolean(maximized)),
         closeCarToy,
+        setToyShovelMode: (enabled) => setToyShovelMode(Boolean(enabled)),
+        toggleToyShovel: () => toggleToyShovel(),
         setSeason: (mode) => applySeasonMode(mode, true),
         openSeasons: openSeasonsModal,
         setSfxEnabled: (enabled) => {
@@ -4453,6 +4462,8 @@
         setSmartBorderMode: (mode) => window.VoltNavViewport?.setBorderMode(mode, true),
         setOrientationMode: (mode) => window.VoltNavViewport?.setOrientationMode(mode, true, true),
         cycleOrientationMode: () => window.VoltNavViewport?.cycleOrientationMode(),
+        setFoldableState: (posture, hingeTop, hingeBottom, hingeLeft, hingeRight, isSeparating, hasFoldingFeature) =>
+            window.VoltNavViewport?.setFoldableState(posture, hingeTop, hingeBottom, hingeLeft, hingeRight, isSeparating, hasFoldingFeature),
         getViewportProfile: () => window.VoltNavViewport?.getProfile() || null,
         setHikingMode: (enabled) => setHikingMode(Boolean(enabled)),
         openHikeHub: openHikeModal,
@@ -5059,6 +5070,9 @@
             state.carToy?.resetView();
             el.btnToyAutospin?.classList.remove('active');
             window.VoltNavSfx?.playUiTap();
+        });
+        el.btnToyShovel?.addEventListener('click', () => {
+            toggleToyShovel();
         });
 
         // 3D Toy Customizer Swatches & Mods
@@ -6736,6 +6750,71 @@
             );
             syncCarToyUi();
         }
+        if (el.carToySnowCanvas && el.carToyStage && window.VoltNavCarToy?.createSnowShovel) {
+            state.carToySnow = window.VoltNavCarToy.createSnowShovel(
+                el.carToySnowCanvas,
+                el.carToyStage,
+                {
+                    onSnowChange: (st) => syncToyShovelUi(st),
+                    onTopOnlyWarning: () => flashToyTopOnlyHint()
+                }
+            );
+            syncToyShovelUi();
+        }
+    }
+
+    function syncToyShovelUi(statusOverride = null) {
+        const snow = state.carToySnow;
+        const active = statusOverride ? statusOverride.active : Boolean(snow?.isActive());
+        const shovelOn = statusOverride ? statusOverride.shovelMode : Boolean(snow?.isShovelMode());
+        const pct = statusOverride ? statusOverride.percent : (snow?.getSnowPercent() || 0);
+
+        el.btnToyShovel?.classList.toggle('active', shovelOn);
+        el.btnToyShovel?.setAttribute('aria-pressed', String(shovelOn));
+        el.carToyStage?.classList.toggle('shovel-active', shovelOn);
+
+        if (el.toySnowPctBadge) {
+            el.toySnowPctBadge.classList.toggle('hidden', !active);
+            el.toySnowPctBadge.textContent = `❄️ ${pct}%`;
+        }
+
+        if (el.toyStageHint && !el.toyStageHint.classList.contains('shovel-warn')) {
+            el.toyStageHint.textContent = shovelOn
+                ? '❄️ Shovel ON: Swipe TOP snow layer by layer • Snow refills scooped holes!'
+                : 'Drag 360° • Flick to spin • Pinch to zoom • Tap car to honk';
+        }
+    }
+
+    function flashToyTopOnlyHint() {
+        if (!el.toyStageHint) return;
+        el.toyStageHint.classList.add('shovel-warn');
+        el.toyStageHint.textContent = '⚠️ Scoop from the TOP layer of snow only (like a snow cone)!';
+        clearTimeout(state.toyShovelWarnTimer);
+        state.toyShovelWarnTimer = setTimeout(() => {
+            if (!el.toyStageHint) return;
+            el.toyStageHint.classList.remove('shovel-warn');
+            syncToyShovelUi();
+        }, 1750);
+    }
+
+    function setToyShovelMode(enabled) {
+        if (!state.carToySnow) return false;
+        const on = state.carToySnow.setShovelMode(Boolean(enabled));
+        if (on && !state.carToyOpen) openCarToy(false);
+        syncToyShovelUi();
+        if (on) {
+            window.VoltNavSfx?.playSnowScoop(1.0);
+            showToast('❄️ Shovel Ready! Swipe the TOP snow layer by layer — fresh snow refills holes!');
+        } else {
+            window.VoltNavSfx?.playUiTap();
+            showToast('🚗 Shovel OFF — Drag to orbit 360°');
+        }
+        return on;
+    }
+
+    function toggleToyShovel() {
+        if (!state.carToySnow) return false;
+        return setToyShovelMode(!state.carToySnow.isShovelMode());
     }
 
     function syncCarToyUi() {
@@ -6777,6 +6856,12 @@
         syncSfxUi();
         window.VoltNavSfx?.playNavChime();
         state.carToy?.start();
+        if (state.carToySnow) {
+            const seasonSt = state.seasonFx?.getAccumulationStatus?.();
+            if (seasonSt) state.carToySnow.syncSeasonSnow(seasonSt.fillRatio, seasonSt.mode);
+            state.carToySnow.start();
+            syncToyShovelUi();
+        }
     }
 
     function closeCarToy() {
@@ -6787,6 +6872,7 @@
         el.carToyShell.classList.remove('maximized');
         el.btnCarToy?.classList.remove('active');
         state.carToy?.stop();
+        state.carToySnow?.stop();
     }
 
     function setCarToyMaximized(max) {
@@ -6865,6 +6951,9 @@
             } else {
                 el.seasonAccumStageBadge.textContent = 'Ready';
             }
+        }
+        if (state.carToySnow) {
+            state.carToySnow.syncSeasonSnow(st.fillRatio, st.mode);
         }
     }
 
@@ -7043,6 +7132,9 @@
                 c.fill();
                 c.clip();
                 c.drawImage(el.carToyCanvas, tx, ty, tw, th);
+                if (state.carToySnow?.isActive() && el.carToySnowCanvas && el.carToySnowCanvas.width > 0) {
+                    c.drawImage(el.carToySnowCanvas, tx, ty, tw, th);
+                }
                 c.restore();
             } catch (_) {}
         }
@@ -7632,27 +7724,38 @@
     }
 
     /* ========================================================================
-     * 16. ALL-DEVICE ADAPTIVE VIEWPORT & SMART BORDERS ENGINE (v1.8.0)
-     *     Automatically detects screen class, merges native Android cutout &
-     *     system bar insets with CSS safe areas, and keeps 100% of HUD controls
-     *     visible across phones, foldables, tablets, landscape & Tesla screens.
+     * 16. ALL-DEVICE ADAPTIVE VIEWPORT, SMART BORDERS & FOLDABLE ENGINE (v2.5.0)
+     *     Automatically detects screen class (cover phone, unfolded foldable,
+     *     Book Split, Tabletop Flex Mode, tablet & wide car displays), merges
+     *     native Android cutout/hinge bounds with CSS safe areas, and keeps
+     *     100% of HUD controls visible and hinge-safe across every posture.
      * ======================================================================== */
     const adaptiveViewport = (() => {
         const VALID_MODES = ['auto', 'comfort', 'compact'];
         const VALID_ORIENTS = ['auto', 'portrait', 'landscape'];
+        const VALID_POSTURES = ['flat', 'tabletop', 'book'];
         const PROFILE_CLASSES = [
+            'vp-fold-cover',
             'vp-compact-phone',
             'vp-phone',
+            'vp-fold-unfolded',
             'vp-landscape-compact',
             'vp-tablet',
             'vp-car-wide'
         ];
         const PROFILE_LABELS = {
+            'vp-fold-cover': 'Foldable Cover',
             'vp-compact-phone': 'Compact Phone',
             'vp-phone': 'Phone',
+            'vp-fold-unfolded': 'Foldable Unfolded',
             'vp-landscape-compact': 'Landscape Compact',
-            'vp-tablet': 'Tablet / Foldable',
+            'vp-tablet': 'Tablet',
             'vp-car-wide': 'Wide Car Display'
+        };
+        const POSTURE_LABELS = {
+            flat: 'Flat',
+            tabletop: 'Tabletop Flex',
+            book: 'Book Split'
         };
 
         let borderMode = localStorage.getItem('mtvm_smart_border_mode') || 'auto';
@@ -7662,6 +7765,15 @@
         if (!VALID_ORIENTS.includes(orientationMode)) orientationMode = 'auto';
 
         let nativeInsets = { top: 0, right: 0, bottom: 0, left: 0, fullBleed: false };
+        let foldableState = {
+            posture: 'flat',
+            hingeTop: 0,
+            hingeBottom: 0,
+            hingeLeft: 0,
+            hingeRight: 0,
+            isSeparating: false,
+            hasFoldingFeature: false
+        };
         let currentProfile = 'vp-phone';
         let currentOrientation = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
         let currentW = window.innerWidth;
@@ -7669,8 +7781,14 @@
         let resizeDebounce = null;
 
         function classifyViewport(w, h) {
+            const aspect = w / Math.max(1, h);
+            if (foldableState.hasFoldingFeature && w >= 540) {
+                return 'vp-fold-unfolded';
+            }
             if (h <= 540 && w > h) return 'vp-landscape-compact';
+            if (w < 360 && h >= 580) return 'vp-fold-cover';
             if (w < 390) return 'vp-compact-phone';
+            if (w >= 580 && w <= 960 && aspect >= 0.70 && aspect <= 1.38) return 'vp-fold-unfolded';
             if (w <= 780) return 'vp-phone';
             if (w < 1280) return 'vp-tablet';
             return 'vp-car-wide';
@@ -7694,7 +7812,10 @@
             if (el.screenProfileVal) {
                 const orientTxt = currentOrientation === 'landscape' ? 'Landscape' : 'Portrait';
                 const label = PROFILE_LABELS[currentProfile] || 'Adaptive';
-                el.screenProfileVal.textContent = `${orientTxt} • ${label} • ${Math.round(currentW)}×${Math.round(currentH)}`;
+                const postureSuffix = foldableState.hasFoldingFeature && foldableState.posture !== 'flat'
+                    ? ` • ${POSTURE_LABELS[foldableState.posture] || foldableState.posture}`
+                    : '';
+                el.screenProfileVal.textContent = `${orientTxt} • ${label}${postureSuffix} • ${Math.round(currentW)}×${Math.round(currentH)}`;
             }
         }
 
@@ -7708,12 +7829,72 @@
             document.body.classList.toggle('orient-portrait', orient === 'portrait');
         }
 
+        function applyFoldableClasses() {
+            const root = document.documentElement.style;
+            const hTop = Math.max(0, Math.round(foldableState.hingeTop || 0));
+            const hBottom = Math.max(hTop, Math.round(foldableState.hingeBottom || 0));
+            const hLeft = Math.max(0, Math.round(foldableState.hingeLeft || 0));
+            const hRight = Math.max(hLeft, Math.round(foldableState.hingeRight || 0));
+            const hWidth = Math.max(0, hRight - hLeft);
+            const hHeight = Math.max(0, hBottom - hTop);
+
+            root.setProperty('--fold-hinge-top', `${hTop}px`);
+            root.setProperty('--fold-hinge-bottom', `${hBottom}px`);
+            root.setProperty('--fold-hinge-left', `${hLeft}px`);
+            root.setProperty('--fold-hinge-right', `${hRight}px`);
+            root.setProperty('--fold-hinge-width', `${hWidth}px`);
+            root.setProperty('--fold-hinge-height', `${hHeight}px`);
+
+            document.body.classList.remove('fold-flat', 'fold-tabletop', 'fold-book', 'fold-has-hinge');
+            document.body.classList.add(`fold-${foldableState.posture}`);
+            if (foldableState.hasFoldingFeature) {
+                document.body.classList.add('fold-has-hinge');
+            }
+        }
+
+        function detectWebViewportSegments() {
+            if (foldableState.hasFoldingFeature) return;
+            try {
+                const segs = window.visualViewport?.segments;
+                if (Array.isArray(segs) && segs.length === 2) {
+                    const [a, b] = segs;
+                    if (Math.abs(a.left - b.left) > 10) {
+                        const leftEnd = Math.min(a.right, b.right);
+                        const rightStart = Math.max(a.left, b.left);
+                        foldableState = {
+                            posture: 'book',
+                            hingeTop: 0,
+                            hingeBottom: Math.max(a.bottom, b.bottom),
+                            hingeLeft: Math.round(leftEnd),
+                            hingeRight: Math.round(rightStart),
+                            isSeparating: true,
+                            hasFoldingFeature: true
+                        };
+                    } else if (Math.abs(a.top - b.top) > 10) {
+                        const topEnd = Math.min(a.bottom, b.bottom);
+                        const bottomStart = Math.max(a.top, b.top);
+                        foldableState = {
+                            posture: 'tabletop',
+                            hingeTop: Math.round(topEnd),
+                            hingeBottom: Math.round(bottomStart),
+                            hingeLeft: 0,
+                            hingeRight: Math.max(a.right, b.right),
+                            isSeparating: true,
+                            hasFoldingFeature: true
+                        };
+                    }
+                }
+            } catch (_) {}
+        }
+
         function recompute(triggerMapResize = false) {
             const vv = window.visualViewport;
             const w = Math.max(240, Math.round(vv ? vv.width : window.innerWidth));
             const h = Math.max(240, Math.round(vv ? vv.height : window.innerHeight));
             currentW = w;
             currentH = h;
+
+            detectWebViewportSegments();
 
             const root = document.documentElement.style;
             root.setProperty('--app-vw', `${w}px`);
@@ -7735,6 +7916,7 @@
                 currentProfile = nextProfile;
             }
             applyBorderClasses();
+            applyFoldableClasses();
             syncUi();
 
             if (triggerMapResize || orientChanged) {
@@ -7743,6 +7925,7 @@
                     try {
                         state.map?.resize();
                         updateVehicleVisuals();
+                        window.VoltNavCarToy?.resize?.();
                     } catch (_) {}
                 }, orientChanged ? 160 : 120);
             }
@@ -7755,6 +7938,30 @@
                 bottom: Number(bottom) || 0,
                 left: Number(left) || 0,
                 fullBleed: Boolean(fullBleed)
+            };
+            recompute(true);
+        }
+
+        function setFoldableState(
+            posture = 'flat',
+            hingeTop = 0,
+            hingeBottom = 0,
+            hingeLeft = 0,
+            hingeRight = 0,
+            isSeparating = false,
+            hasFoldingFeature = false
+        ) {
+            const cleanPosture = VALID_POSTURES.includes(String(posture || 'flat').toLowerCase())
+                ? String(posture).toLowerCase()
+                : 'flat';
+            foldableState = {
+                posture: cleanPosture,
+                hingeTop: Math.max(0, Number(hingeTop) || 0),
+                hingeBottom: Math.max(0, Number(hingeBottom) || 0),
+                hingeLeft: Math.max(0, Number(hingeLeft) || 0),
+                hingeRight: Math.max(0, Number(hingeRight) || 0),
+                isSeparating: Boolean(isSeparating),
+                hasFoldingFeature: Boolean(hasFoldingFeature || cleanPosture !== 'flat')
             };
             recompute(true);
         }
@@ -7853,7 +8060,8 @@
                 borderMode,
                 width: currentW,
                 height: currentH,
-                nativeInsets: { ...nativeInsets }
+                nativeInsets: { ...nativeInsets },
+                foldable: { ...foldableState }
             };
         }
 
@@ -7861,6 +8069,7 @@
             init,
             recompute,
             setNativeInsets,
+            setFoldableState,
             setBorderMode,
             setOrientationMode,
             cycleOrientationMode,

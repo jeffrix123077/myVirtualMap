@@ -283,6 +283,59 @@
         osc.stop(now + 0.045);
     }
 
+    // Crisp snow-cone / snow-shovel layer scoop crunch (throttled for smooth dragging)
+    let lastSnowScoopMs = 0;
+    function playSnowScoop(intensity = 1.0) {
+        if (!canPlay() || !noiseBuffer) return;
+        const nowMs = performance.now();
+        if (nowMs - lastSnowScoopMs < 95) return;
+        lastSnowScoopMs = nowMs;
+
+        const now = ctx.currentTime;
+        const clamped = Math.min(1.3, Math.max(0.45, Number(intensity) || 1.0));
+        const dur = 0.135;
+
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const offset = Math.random() * 1.4;
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 1.65;
+        bp.frequency.setValueAtTime(1050, now);
+        bp.frequency.exponentialRampToValueAtTime(2550 * clamped, now + 0.055);
+        bp.frequency.exponentialRampToValueAtTime(1350, now + dur);
+
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(680, now);
+
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.20 * clamped, now + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        src.connect(bp);
+        bp.connect(hp);
+        hp.connect(g);
+        g.connect(masterGain);
+        src.start(now, offset, dur + 0.02);
+
+        // Subtle icy snow-crystal shimmer
+        const osc = ctx.createOscillator();
+        const og = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1900 + Math.random() * 550, now);
+        osc.frequency.exponentialRampToValueAtTime(1250, now + 0.07);
+        og.gain.setValueAtTime(0.0001, now);
+        og.gain.linearRampToValueAtTime(0.026 * clamped, now + 0.012);
+        og.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+        osc.connect(og);
+        og.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.085);
+    }
+
     /* ------------------------------------------------------------------------
      * 2. COCKPIT & NAVIGATION SOUND EFFECTS
      * ------------------------------------------------------------------------ */
@@ -589,6 +642,7 @@
         playTurboRev,
         playCustomizePop,
         playUiTap,
+        playSnowScoop,
         playDrawerSlide,
         playNavChime,
         playSuccessPing,
