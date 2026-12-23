@@ -10,7 +10,7 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="lib/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=220" />
+    <link rel="stylesheet" href="styles.css?v=231" />
 </head>
 <body class="theme-dark">
     <!-- Primary 3D MapLibre GL Canvas -->
@@ -154,6 +154,7 @@
 
             <!-- Quick Power-Nav Chips -->
             <div id="quick-chips" class="quick-chips">
+                <button id="chip-tutorial" class="poi-chip poi-chip-tutorial" title="Interactive Visual Guide — How VoltNav 3D Works on Tesla &amp; Other Vehicles">📖 Guide</button>
                 <button id="chip-car-toy" class="poi-chip poi-chip-toy" title="3D Car Toy Spinner — 360° All-Axis Orbit, Pinch Zoom, Customize &amp; Live Drive">🎡 3D Car Toy</button>
                 <button id="chip-seasons" class="poi-chip poi-chip-season" title="Seasonal &amp; Weather Effects — Snow, Rain, Storm, Fall, Christmas, Halloween &amp; Spring">❄️ Seasons FX</button>
                 <button id="chip-hike-mode" class="poi-chip poi-chip-hike" title="Hiking Mode: Live GPS Coordinates, Breadcrumbs, Waypoints &amp; Trailhead Return">🥾 Hike &amp; Coords</button>
@@ -914,12 +915,24 @@
                     </div>
                 </div>
 
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-label">Show Startup Visual Tutorial</div>
+                        <div class="setting-desc">Display the Tesla &amp; Vehicle Quick-Start Guide automatically on app launch</div>
+                    </div>
+                    <label class="switch">
+                        <input id="toggle-tutorial-startup" type="checkbox" checked />
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
                 <div class="setting-block car-box">
-                    <div class="setting-label">In-Car Browser Fullscreen &amp; Safety Notice</div>
+                    <div class="setting-label">In-Car Browser Fullscreen, Tutorial &amp; Safety Notice</div>
                     <div class="setting-desc">
-                        Tap below inside your in-car browser to open fullscreen while parked, or review the Driver Safety &amp; Liability Disclaimer.
+                        Tap below inside your in-car browser to open fullscreen while parked, replay the visual guide, or review the Safety Disclaimer.
                     </div>
                     <div class="car-btn-row">
+                        <button id="btn-open-tutorial-settings" class="secondary-btn">📖 Interactive Tutorial</button>
                         <button id="btn-car-theater" class="secondary-btn">Launch Car Theater Fullscreen</button>
                         <button id="btn-browser-fs" class="secondary-btn">Browser Fullscreen</button>
                         <button id="btn-view-disclaimer" class="secondary-btn">⚠️ Safety Disclaimer</button>
@@ -1137,7 +1150,68 @@
         </div>
     </section>
 
-    <!-- STARTUP "WHERE TO GO?" DESTINATION MODAL (SHOWN RIGHT AFTER SAFETY DISCLAIMER) -->
+    <!-- INTERACTIVE ILLUSTRATED TUTORIAL MODAL (TESLA & OTHER VEHICLE DISPLAYS) -->
+    <section id="tutorial-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tutorial-slide-title">
+        <div class="glass-card planner-card tutorial-card">
+            <div class="tutorial-header">
+                <div class="planner-title-group">
+                    <span class="volt-badge-dot tutorial-dot"></span>
+                    <div>
+                        <div class="tutorial-eyebrow">INTERACTIVE VEHICLE GUIDE • <span id="tutorial-step-counter">1 / 6</span></div>
+                        <h3 id="tutorial-slide-title">VoltNav 3D on Tesla &amp; Any Car Display</h3>
+                    </div>
+                </div>
+                <div class="tutorial-hdr-actions">
+                    <button id="btn-tutorial-narrate" class="pill-btn pill-btn-mini" title="Read this slide aloud">🔊 Read</button>
+                    <button id="btn-tutorial-skip" class="icon-mini" aria-label="Skip Tutorial" title="Skip Tutorial">✕</button>
+                </div>
+            </div>
+
+            <!-- Interactive Vehicle Profile Switcher (Tailors Setup Tips Instantly!) -->
+            <div class="tutorial-vehicle-tabs" id="tutorial-vehicle-tabs" role="tablist" aria-label="Choose your vehicle display type">
+                <button class="tut-veh-tab active" data-vehicle="tesla" role="tab" aria-selected="true">⚡ Tesla Screen</button>
+                <button class="tut-veh-tab" data-vehicle="other-car" role="tab" aria-selected="false">🚘 Other Car Displays</button>
+                <button class="tut-veh-tab" data-vehicle="phone" role="tab" aria-selected="false">📱 Phone / Tablet</button>
+            </div>
+
+            <!-- Progress Track -->
+            <div class="tutorial-progress-track" aria-hidden="true">
+                <div id="tutorial-progress-fill" class="tutorial-progress-fill" style="width: 16.6%"></div>
+            </div>
+
+            <!-- Rich Animated SVG Graphic Canvas (Swipe Left/Right Supported) -->
+            <div id="tutorial-graphic-stage" class="tutorial-graphic-stage" aria-live="polite">
+                <!-- Populated dynamically with crisp interactive vector illustrations per slide -->
+            </div>
+
+            <!-- Easy-to-Read Slide Copy + 3 Quick Highlight Pills + Tailored Vehicle Tip -->
+            <div class="tutorial-copy-wrap">
+                <p id="tutorial-slide-desc" class="tutorial-slide-desc"></p>
+                <div id="tutorial-highlights" class="tutorial-highlights"></div>
+                <div id="tutorial-vehicle-tip" class="tutorial-vehicle-tip"></div>
+            </div>
+
+            <!-- Clickable Step Dots & Interactive Try-It Shortcut -->
+            <div class="tutorial-mid-bar">
+                <div id="tutorial-dots" class="tutorial-dots" role="tablist" aria-label="Tutorial steps"></div>
+                <button id="btn-tutorial-try" class="pill-btn pill-btn-cyan pill-btn-mini">✨ Try Now</button>
+            </div>
+
+            <!-- Footer Controls + Startup Preference -->
+            <div class="tutorial-footer">
+                <label class="tutorial-startup-check" for="chk-tutorial-startup">
+                    <input id="chk-tutorial-startup" type="checkbox" checked />
+                    <span>Show on start</span>
+                </label>
+                <div class="tutorial-nav-btns">
+                    <button id="btn-tutorial-prev" class="secondary-btn btn-compact" disabled>◀ Back</button>
+                    <button id="btn-tutorial-next" class="volt-go-btn tutorial-next-btn">Next ▶</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- STARTUP "WHERE TO GO?" DESTINATION MODAL (SHOWN RIGHT AFTER SAFETY DISCLAIMER / TUTORIAL) -->
     <section id="where-to-go-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="where-to-go-title">
         <div class="glass-card planner-card where-to-go-card">
             <div class="drawer-header">
@@ -1191,7 +1265,8 @@
                 <div id="where-recent-list" class="where-recent-list"></div>
             </div>
 
-            <div class="where-footer-row">
+            <div class="where-footer-row where-footer-split">
+                <button id="btn-where-tutorial" class="pill-btn pill-btn-purple">📖 How It Works</button>
                 <button id="btn-where-skip" class="pill-btn">🗺️ Open Map Only</button>
             </div>
         </div>
@@ -1619,10 +1694,10 @@
     <div id="toast" class="toast hidden" role="status"></div>
 
     <script src="lib/maplibre-gl.js"></script>
-    <script src="car3d.js?v=220"></script>
-    <script src="sfx.js?v=220"></script>
-    <script src="car-toy.js?v=220"></script>
-    <script src="seasons.js?v=220"></script>
-    <script src="app.js?v=220"></script>
+    <script src="car3d.js?v=231"></script>
+    <script src="sfx.js?v=231"></script>
+    <script src="car-toy.js?v=231"></script>
+    <script src="seasons.js?v=231"></script>
+    <script src="app.js?v=231"></script>
 </body>
 </html>

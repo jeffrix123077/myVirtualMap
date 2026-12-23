@@ -201,7 +201,13 @@
         carToy: null,
         carToyOpen: false,
         carToyMaximized: false,
-        seasonFx: null
+        seasonFx: null,
+
+        // Interactive Illustrated Vehicle Tutorial (v2.3.0)
+        tutorialShowOnStart: localStorage.getItem('mtvm_tutorial_startup') !== 'false',
+        tutorialSlideIdx: 0,
+        tutorialVehicle: localStorage.getItem('mtvm_tutorial_vehicle') || 'tesla',
+        tutorialChainToWhereToGo: false
     };
 
     // DOM References
@@ -592,6 +598,27 @@
         safetyDisclaimerModal: document.getElementById('safety-disclaimer-modal'),
         disclaimerCheckbox: document.getElementById('disclaimer-checkbox'),
         btnAcceptDisclaimer: document.getElementById('btn-accept-disclaimer'),
+        // Interactive Illustrated Vehicle Tutorial Modal (v2.3.0)
+        chipTutorial: document.getElementById('chip-tutorial'),
+        toggleTutorialStartup: document.getElementById('toggle-tutorial-startup'),
+        btnOpenTutorialSettings: document.getElementById('btn-open-tutorial-settings'),
+        btnWhereTutorial: document.getElementById('btn-where-tutorial'),
+        tutorialModal: document.getElementById('tutorial-modal'),
+        tutorialStepCounter: document.getElementById('tutorial-step-counter'),
+        tutorialSlideTitle: document.getElementById('tutorial-slide-title'),
+        btnTutorialNarrate: document.getElementById('btn-tutorial-narrate'),
+        btnTutorialSkip: document.getElementById('btn-tutorial-skip'),
+        tutorialVehicleTabs: document.getElementById('tutorial-vehicle-tabs'),
+        tutorialProgressFill: document.getElementById('tutorial-progress-fill'),
+        tutorialGraphicStage: document.getElementById('tutorial-graphic-stage'),
+        tutorialSlideDesc: document.getElementById('tutorial-slide-desc'),
+        tutorialHighlights: document.getElementById('tutorial-highlights'),
+        tutorialVehicleTip: document.getElementById('tutorial-vehicle-tip'),
+        tutorialDots: document.getElementById('tutorial-dots'),
+        btnTutorialTry: document.getElementById('btn-tutorial-try'),
+        chkTutorialStartup: document.getElementById('chk-tutorial-startup'),
+        btnTutorialPrev: document.getElementById('btn-tutorial-prev'),
+        btnTutorialNext: document.getElementById('btn-tutorial-next'),
         toast: document.getElementById('toast')
     };
 
@@ -3924,6 +3951,488 @@
         }
     }
 
+    /* ========================================================================
+     * 10D. INTERACTIVE ILLUSTRATED VEHICLE TUTORIAL (TESLA & OTHER CAR DISPLAYS)
+     * ======================================================================== */
+    const TUTORIAL_SLIDES = [
+        {
+            id: 'car-displays',
+            title: 'VoltNav 3D on Tesla & Any Car Display',
+            desc: 'Run VoltNav 3D directly on your Tesla center screen, any vehicle browser or Android head unit, or mounted phone & tablet. Smart Borders and Portrait/Landscape Auto-Layout keep every control clear and reachable.',
+            tryLabel: '✨ Smart Borders',
+            tryAction: () => {
+                closeTutorialModal(false);
+                openSettingsModal(false);
+            },
+            highlights: [
+                { ico: '⚡', title: 'Tesla 15" Screen', sub: 'Open Companion URL in Tesla Browser or Theater full-screen' },
+                { ico: '🚘', title: 'Any Car Display', sub: 'Works on Rivian, BYD, Mercedes, Android head units & tablets' },
+                { ico: '📐', title: 'Smart Borders', sub: 'Auto-fits Portrait & Landscape with zero clipped buttons' }
+            ],
+            tips: {
+                tesla: '<strong>⚡ Tesla Setup:</strong> Open the <em>Car Connect</em> tab on your Android phone, tap <strong>Start Server</strong>, connect Tesla Wi-Fi to your phone hotspot, and open the shown <code>http://...:8080</code> link in Tesla Browser.',
+                'other-car': '<strong>🚘 Other Car Displays:</strong> Works on any in-car browser (BYD, Polestar, Volvo, BMW, Mercedes), Android Automotive head units, or dash-mounted tablets. Use <em>Smart Borders</em> in Settings for ultrawide screens.',
+                phone: '<strong>📱 Phone & Tablet Mode:</strong> Rotate freely between Portrait and Landscape — the top nav banner, speed dial, and swipe cockpit re-flow automatically.'
+            },
+            svg: () => `
+                <svg viewBox="0 0 540 190" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VoltNav 3D running on Tesla screen, other vehicle head units, and phone companion">
+                    <defs>
+                        <linearGradient id="tGradScreen" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#0f172a"/>
+                            <stop offset="100%" stop-color="#1e1b4b"/>
+                        </linearGradient>
+                        <linearGradient id="tGradRoute" x1="0" y1="1" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#38bdf8"/>
+                            <stop offset="100%" stop-color="#a855f7"/>
+                        </linearGradient>
+                    </defs>
+                    <!-- Tesla Center Touchscreen -->
+                    <rect x="24" y="18" width="222" height="134" rx="14" fill="url(#tGradScreen)" stroke="#38bdf8" stroke-width="2.2"/>
+                    <rect x="116" y="152" width="38" height="10" rx="3" fill="#334155"/>
+                    <rect x="96" y="162" width="78" height="6" rx="3" fill="#475569"/>
+                    <!-- 3D Horizon Grid Inside Tesla Screen -->
+                    <path d="M36 112 L234 112 M52 94 L218 94 M74 78 L196 78" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="1"/>
+                    <path d="M135 58 L46 138 M135 58 L224 138" stroke="#38bdf8" stroke-opacity="0.2" stroke-width="1"/>
+                    <!-- 3D Neon Route Ribbon & Car -->
+                    <path d="M135 138 C135 112 112 96 154 74 C168 66 184 58 192 48" stroke="url(#tGradRoute)" stroke-width="6" stroke-linecap="round" class="tut-flow"/>
+                    <rect x="125" y="122" width="20" height="11" rx="5" fill="#f8fafc" stroke="#38bdf8" stroke-width="1.5" class="tut-float"/>
+                    <!-- HUD Pill inside screen -->
+                    <rect x="34" y="28" width="128" height="22" rx="8" fill="#0b1224" stroke="#38bdf8" stroke-opacity="0.6"/>
+                    <text x="44" y="42" fill="#7dd3fc" font-size="9.5" font-weight="800" font-family="sans-serif">⚡ TESLA 15" DISPLAY</text>
+                    <circle cx="222" cy="39" r="10" fill="#0ea5e9" fill-opacity="0.22" stroke="#38bdf8" stroke-width="1.4"/>
+                    <text x="215" y="42" fill="#fff" font-size="8.5" font-weight="800" font-family="sans-serif">65</text>
+
+                    <!-- Animated Wi-Fi / Companion Data Stream -->
+                    <path d="M250 84 C272 64 294 64 316 84" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" class="tut-flow"/>
+                    <path d="M250 96 C272 116 294 116 316 96" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" class="tut-flow"/>
+                    <circle cx="283" cy="90" r="16" fill="#0f172a" stroke="#34d399" stroke-width="1.6" class="tut-pulse"/>
+                    <text x="275" y="94" fill="#34d399" font-size="11" font-weight="900" font-family="sans-serif">WiFi</text>
+
+                    <!-- Other Car Head Unit / Ultrawide Dash Display -->
+                    <rect x="322" y="24" width="124" height="72" rx="11" fill="url(#tGradScreen)" stroke="#a855f7" stroke-width="2"/>
+                    <path d="M336 82 Q368 62 396 68 T434 46" stroke="#a855f7" stroke-width="3.5" stroke-linecap="round" class="tut-flow"/>
+                    <text x="334" y="42" fill="#ddd6fe" font-size="9" font-weight="800" font-family="sans-serif">🚘 ANY CAR DASH</text>
+                    <text x="334" y="55" fill="#94a3b8" font-size="8" font-family="sans-serif">Browser / Android Auto</text>
+
+                    <!-- Phone Companion -->
+                    <rect x="458" y="42" width="58" height="108" rx="11" fill="#0b1224" stroke="#34d399" stroke-width="2"/>
+                    <rect x="478" y="48" width="18" height="3" rx="1.5" fill="#475569"/>
+                    <circle cx="487" cy="84" r="14" fill="#34d399" fill-opacity="0.18" stroke="#34d399" stroke-width="1.6" class="tut-pulse"/>
+                    <text x="476" y="88" fill="#6ee7b7" font-size="9" font-weight="800" font-family="sans-serif">GPS</text>
+                    <text x="466" y="114" fill="#cbd5e1" font-size="7.8" font-weight="700" font-family="sans-serif">Companion</text>
+                    <text x="473" y="126" fill="#34d399" font-size="7.8" font-weight="800" font-family="sans-serif">:8080</text>
+
+                    <!-- Bottom caption pill -->
+                    <rect x="322" y="108" width="124" height="42" rx="10" fill="#0b1224" stroke="#38bdf8" stroke-opacity="0.35"/>
+                    <text x="332" y="125" fill="#7dd3fc" font-size="8.5" font-weight="800" font-family="sans-serif">📐 Auto Portrait/Land</text>
+                    <text x="332" y="139" fill="#94a3b8" font-size="7.8" font-family="sans-serif">Smart Borders Active</text>
+                </svg>
+            `
+        },
+        {
+            id: 'where-to-go',
+            title: 'Where to Go? Address, Mic & Multi-Stop Routes',
+            desc: 'Right after launch, type any address or tap the purple Voice Mic button to speak your destination. Add multiple stops, drag to reorder, and auto-save your Parked spot as your default Start.',
+            tryLabel: '📍 Open Where to Go',
+            tryAction: () => {
+                closeTutorialModal(false);
+                openWhereToGoModal();
+            },
+            highlights: [
+                { ico: '🎙️', title: 'Hands-Free Mic', sub: 'Speak any street, business, or EV charger naturally' },
+                { ico: '🔀', title: 'Multi-Stop Builder', sub: 'Chain Start → Stops → Destination with drag reorder' },
+                { ico: '🅿️', title: 'Auto Parked Pin', sub: 'Remembers where you parked for instant return routing' }
+            ],
+            tips: {
+                tesla: '<strong>⚡ Tesla Tip:</strong> Tap <em>Where to Go?</em> while parked, or tap the Voice Mic on your paired Android phone to launch a route directly onto the 3D map.',
+                'other-car': '<strong>🚘 Other Car Displays:</strong> Tap the large <strong>📍 Where to Go?</strong> chip at the top of the screen for oversized, glove-friendly address & voice buttons.',
+                phone: '<strong>📱 Phone Tip:</strong> Android native speech recognition captures addresses even in noisy cabin environments with zero typing required.'
+            },
+            svg: () => `
+                <svg viewBox="0 0 540 190" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Where to Go search box with voice microphone and 3D multi-stop route">
+                    <!-- Search Bar Card -->
+                    <rect x="24" y="20" width="232" height="46" rx="13" fill="#0b1224" stroke="#38bdf8" stroke-width="2"/>
+                    <text x="40" y="40" fill="#7dd3fc" font-size="10" font-weight="800" font-family="sans-serif">📍 WHERE TO GO?</text>
+                    <text x="40" y="55" fill="#e2e8f0" font-size="10.5" font-weight="600" font-family="sans-serif">1 Ferry Building, San Francisco...</text>
+
+                    <!-- Pulsing Voice Mic Button -->
+                    <circle cx="294" cy="43" r="24" fill="#7c3aed" fill-opacity="0.34" stroke="#a78bfa" stroke-width="2.2" class="tut-pulse"/>
+                    <rect x="289" y="30" width="10" height="16" rx="5" fill="#f8fafc"/>
+                    <path d="M284 44 C284 51 304 51 304 44 M294 51 L294 56 M288 56 L300 56" stroke="#f8fafc" stroke-width="2" stroke-linecap="round"/>
+
+                    <!-- Multi-Stop Route Visual Map -->
+                    <rect x="24" y="80" width="492" height="92" rx="16" fill="#0b1224" stroke="#38bdf8" stroke-opacity="0.35"/>
+                    <path d="M72 138 C135 138 158 106 232 114 C298 120 342 146 456 108" stroke="#a855f7" stroke-width="6" stroke-linecap="round" class="tut-flow"/>
+                    <!-- Stop P (Parked) -->
+                    <circle cx="72" cy="138" r="15" fill="#0284c7" stroke="#bae6fd" stroke-width="2"/>
+                    <text x="67" y="142" fill="#fff" font-size="11" font-weight="900" font-family="sans-serif">P</text>
+                    <text x="46" y="164" fill="#94a3b8" font-size="8.5" font-weight="700" font-family="sans-serif">Parked Start</text>
+
+                    <!-- Stop 1 (EV Charger) -->
+                    <circle cx="232" cy="114" r="15" fill="#059669" stroke="#6ee7b7" stroke-width="2" class="tut-float"/>
+                    <text x="226" y="118" fill="#fff" font-size="11" font-weight="900" font-family="sans-serif">⚡</text>
+                    <text x="196" y="142" fill="#6ee7b7" font-size="8.5" font-weight="700" font-family="sans-serif">Fast Charger</text>
+
+                    <!-- Stop B (Destination) -->
+                    <circle cx="456" cy="108" r="16" fill="#7c3aed" stroke="#e9d5ff" stroke-width="2.2" class="tut-pulse"/>
+                    <text x="451" y="112" fill="#fff" font-size="11" font-weight="900" font-family="sans-serif">B</text>
+                    <text x="424" y="138" fill="#e9d5ff" font-size="8.5" font-weight="800" font-family="sans-serif">Destination</text>
+
+                    <!-- Right Badge -->
+                    <rect x="336" y="20" width="180" height="46" rx="13" fill="#1e1b4b" stroke="#a78bfa" stroke-opacity="0.6"/>
+                    <text x="350" y="39" fill="#ddd6fe" font-size="9.5" font-weight="800" font-family="sans-serif">⚡ OSRM Live Turn Engine</text>
+                    <text x="350" y="54" fill="#7dd3fc" font-size="9" font-weight="700" font-family="sans-serif">ETA • Battery % • Lane Hints</text>
+                </svg>
+            `
+        },
+        {
+            id: 'grok-voice',
+            title: 'Grok AI Voice Bridge → Live Turn-by-Turn Steps',
+            desc: 'Ask your car\'s Grok assistant for directions — VoltNav 3D listens to Grok\'s spoken reply, transcribes it to live text, and extracts clean turn-by-turn navigation steps right onto your HUD!',
+            tryLabel: '🤖 Open Grok Bridge',
+            tryAction: () => {
+                closeTutorialModal(false);
+                openGrokModal();
+            },
+            highlights: [
+                { ico: '🔊', title: 'Listens to Grok', sub: 'Captures Grok cabin audio via acoustic microphone bridge' },
+                { ico: '📝', title: 'Live Transcript', sub: 'Converts spoken reply into numbered turn-by-turn steps' },
+                { ico: '🧭', title: 'On-Screen HUD', sub: 'Shows “⬅️ Turn left onto...” banner + step prev/next' }
+            ],
+            tips: {
+                tesla: '<strong>⚡ Tesla Grok Bridge:</strong> Press your Tesla steering-wheel voice button to ask Grok, then tap <strong>🎧 Listen to Grok</strong> in VoltNav 3D — every turn is transcribed straight onto the map banner.',
+                'other-car': '<strong>🚘 Other Car Assistants:</strong> Works with Grok, Siri, Gemini, or any cabin voice assistant! Tap <strong>🤖 Grok</strong> → <strong>Listen</strong> and VoltNav parses every turn into live steps.',
+                phone: '<strong>📱 Phone Tip:</strong> You can also type or dictate a question directly inside the Grok Co-Pilot modal and paste or edit any transcribed steps.'
+            },
+            svg: () => `
+                <svg viewBox="0 0 540 190" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grok voice assistant audio transcribed into live turn-by-turn steps">
+                    <!-- Car Grok Speaker -->
+                    <rect x="20" y="34" width="128" height="120" rx="16" fill="#0b1224" stroke="#a855f7" stroke-width="2"/>
+                    <circle cx="84" cy="80" r="24" fill="#7c3aed" fill-opacity="0.28" stroke="#c084fc" stroke-width="2" class="tut-pulse"/>
+                    <text x="64" y="84" fill="#f5f3ff" font-size="11" font-weight="900" font-family="sans-serif">GROK</text>
+                    <text x="34" y="122" fill="#ddd6fe" font-size="9" font-weight="800" font-family="sans-serif">“Turn left onto</text>
+                    <text x="34" y="136" fill="#7dd3fc" font-size="9" font-weight="800" font-family="sans-serif">Market St in 0.4 mi”</text>
+
+                    <!-- Acoustic Wave Bridge -->
+                    <path d="M158 94 Q174 66 190 94 T222 94 T254 94" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" class="tut-flow"/>
+                    <text x="164" y="64" fill="#7dd3fc" font-size="8.5" font-weight="800" font-family="sans-serif">🎙️ LIVE TRANSCRIBE</text>
+
+                    <!-- Live HUD Steps Card -->
+                    <rect x="266" y="20" width="254" height="150" rx="16" fill="#0f172a" stroke="#38bdf8" stroke-width="2.2"/>
+                    <rect x="278" y="31" width="142" height="20" rx="10" fill="#7c3aed" fill-opacity="0.35" stroke="#a78bfa"/>
+                    <text x="288" y="44" fill="#ede9fe" font-size="8.5" font-weight="900" font-family="sans-serif">🤖 GROK NAV • STEP 1 / 3</text>
+
+                    <!-- Step 1 Highlighted -->
+                    <rect x="278" y="60" width="230" height="36" rx="10" fill="#0ea5e9" fill-opacity="0.22" stroke="#38bdf8" stroke-width="1.5"/>
+                    <text x="290" y="82" fill="#fff" font-size="11.5" font-weight="900" font-family="sans-serif">⬅️ Turn left onto Market St</text>
+                    <text x="466" y="82" fill="#7dd3fc" font-size="9.5" font-weight="800" font-family="sans-serif">0.4 mi</text>
+
+                    <!-- Step 2 -->
+                    <rect x="278" y="102" width="230" height="26" rx="8" fill="#1e293b" fill-opacity="0.8"/>
+                    <text x="290" y="119" fill="#cbd5e1" font-size="9.5" font-weight="700" font-family="sans-serif">⬆️ Continue straight on Embarcadero</text>
+
+                    <!-- Step 3 -->
+                    <rect x="278" y="134" width="230" height="26" rx="8" fill="#1e293b" fill-opacity="0.55"/>
+                    <text x="290" y="151" fill="#94a3b8" font-size="9.5" font-weight="700" font-family="sans-serif">🏁 Arrive at Ferry Building</text>
+                </svg>
+            `
+        },
+        {
+            id: 'swipe-hud',
+            title: '4-Edge Swipe Cockpit & Auto-Scroll Text HUD',
+            desc: 'Enjoy an uncluttered full-screen 3D map! Swipe in from any of the 4 screen edges (or tap the slim edge handles) to slide out Search, Navigation, Map Controls, or Quick Actions — or switch to Giant Text-Only HUD.',
+            tryLabel: '📖 Try Text HUD',
+            tryAction: () => {
+                closeTutorialModal(false);
+                setTextOnlyMode(true, false);
+            },
+            highlights: [
+                { ico: '⬇️', title: 'Top & Bottom', sub: 'Swipe down for Search; swipe up for Quick Actions tray' },
+                { ico: '↔️', title: 'Left & Right', sub: 'Swipe sides for Map Styles, EV Chargers, Camera & FX' },
+                { ico: '🔤', title: 'Giant Text HUD', sub: 'Past / Current / Next steps auto-scroll for quick glances' }
+            ],
+            tips: {
+                tesla: '<strong>⚡ Tesla Screen Tip:</strong> Keep Clean Cockpit ON so the 3D Neon map fills 100% of your 15" display, and swipe the left/right edges only when you need tools.',
+                'other-car': '<strong>🚘 Other Car Displays:</strong> Prefer always-visible buttons? Toggle off <em>4-Edge Swipe Clean Cockpit</em> anytime inside ⚙️ Settings.',
+                phone: '<strong>📱 Phone Tip:</strong> One tap on the <strong>📖 Text</strong> chip switches to ultra-high-contrast jumbo turn instructions — ideal for bright daylight.'
+            },
+            svg: () => `
+                <svg viewBox="0 0 540 190" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="4-Edge swipe cockpit handles and Auto-Scroll Text HUD">
+                    <!-- Clean Cockpit Frame -->
+                    <rect x="26" y="18" width="256" height="154" rx="18" fill="#0b1224" stroke="#38bdf8" stroke-width="2"/>
+                    <!-- 4 Glowing Edge Handles -->
+                    <rect x="116" y="23" width="76" height="7" rx="3.5" fill="#38bdf8" class="tut-pulse"/>
+                    <rect x="116" y="160" width="76" height="7" rx="3.5" fill="#34d399" class="tut-pulse"/>
+                    <rect x="31" y="66" width="7" height="58" rx="3.5" fill="#a855f7" class="tut-pulse"/>
+                    <rect x="270" y="66" width="7" height="58" rx="3.5" fill="#f59e0b" class="tut-pulse"/>
+                    <!-- Directional Labels -->
+                    <text x="114" y="45" fill="#7dd3fc" font-size="8.5" font-weight="800" font-family="sans-serif">▼ SEARCH &amp; CHIPS</text>
+                    <text x="114" y="151" fill="#6ee7b7" font-size="8.5" font-weight="800" font-family="sans-serif">▲ QUICK COMMANDS</text>
+                    <text x="48" y="98" fill="#ddd6fe" font-size="8.5" font-weight="800" font-family="sans-serif">▶ TOOLS</text>
+                    <text x="206" y="98" fill="#fde68a" font-size="8.5" font-weight="800" font-family="sans-serif">MAP ◀</text>
+                    <!-- Center Clean Map Badge -->
+                    <rect x="102" y="76" width="104" height="38" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-opacity="0.45"/>
+                    <text x="116" y="93" fill="#f8fafc" font-size="9.5" font-weight="900" font-family="sans-serif">CLEAN 3D MAP</text>
+                    <text x="122" y="106" fill="#94a3b8" font-size="8" font-family="sans-serif">Zero Clutter</text>
+
+                    <!-- Giant Text-Only HUD Preview -->
+                    <rect x="304" y="18" width="214" height="154" rx="18" fill="#020617" stroke="#a855f7" stroke-width="2"/>
+                    <text x="320" y="38" fill="#a78bfa" font-size="8.5" font-weight="900" font-family="sans-serif">AUTO-SCROLL TEXT HUD</text>
+                    <text x="320" y="62" fill="#64748b" font-size="9.5" font-weight="700" font-family="sans-serif">Past: ✓ Departed Mission St</text>
+                    <rect x="316" y="74" width="190" height="44" rx="11" fill="#0ea5e9" fill-opacity="0.22" stroke="#38bdf8" stroke-width="1.6"/>
+                    <text x="326" y="93" fill="#fff" font-size="11.5" font-weight="900" font-family="sans-serif">0.3 mi  ↱ Turn Right</text>
+                    <text x="326" y="109" fill="#7dd3fc" font-size="9.5" font-weight="700" font-family="sans-serif">onto Embarcadero Blvd</text>
+                    <text x="320" y="140" fill="#94a3b8" font-size="9.5" font-weight="700" font-family="sans-serif" opacity="0.65">Next: 🏁 Ferry Building</text>
+                </svg>
+            `
+        },
+        {
+            id: 'car-seasons-share',
+            title: '3D Car Toy, Drive-Only Seasons FX & Safe Share',
+            desc: 'Customize your 3D EV paint, scale, and headlights. Activate Snow, Sakura, Autumn, Rain, or Earthquake FX — particles stack up only while driving! Save trip snapshots to History and share to Facebook safely when parked.',
+            tryLabel: '❄️ Open Seasons FX',
+            tryAction: () => {
+                closeTutorialModal(false);
+                openSeasonsModal();
+            },
+            highlights: [
+                { ico: '❄️', title: 'Drive-Only Stack', sub: 'Snow, leaves & rain accumulate as driving minutes grow' },
+                { ico: '🏎️', title: '3D Car Studio', sub: 'Custom paint hex, 3D size slider & interactive Car Toy' },
+                { ico: '📘', title: 'Safe Social Share', sub: 'Road-attention warning + scrollable captions + Facebook' }
+            ],
+            tips: {
+                tesla: '<strong>⚡ Tesla Tip:</strong> Try <em>Snow</em> or <em>Autumn</em> on long road trips — particles build up dynamically while moving, and pause immediately when you park.',
+                'other-car': '<strong>🚘 Other Car Displays:</strong> Tap the floating accumulation pill when parked to snapshot your drive card and review past driving summaries in History.',
+                phone: '<strong>📱 Phone Tip:</strong> Before sharing to Facebook, VoltNav displays a Road Safety Confirmation gate and lets you scroll through fun pre-written captions.'
+            },
+            svg: () => `
+                <svg viewBox="0 0 540 190" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="3D Car Toy with stacking snow particles and Safe Facebook Share card">
+                    <!-- Left Stage: Car + Stacking Snow -->
+                    <rect x="22" y="18" width="276" height="154" rx="18" fill="#0b1224" stroke="#38bdf8" stroke-width="2"/>
+                    <!-- Falling Snowflakes -->
+                    <circle cx="62" cy="46" r="3" fill="#e0f2fe" class="tut-float"/>
+                    <circle cx="112" cy="36" r="2.5" fill="#bae6fd" class="tut-float"/>
+                    <circle cx="164" cy="52" r="3.5" fill="#ffffff" class="tut-float"/>
+                    <circle cx="218" cy="40" r="2.8" fill="#7dd3fc" class="tut-float"/>
+                    <circle cx="262" cy="58" r="3" fill="#e0f2fe" class="tut-float"/>
+                    <!-- 3D EV Car Silhouette -->
+                    <path d="M88 122 L110 92 L202 92 L228 118 L244 124 L244 138 L78 138 L78 126 Z" fill="#f8fafc" stroke="#38bdf8" stroke-width="2"/>
+                    <path d="M116 98 L194 98 L210 116 L104 116 Z" fill="#0f172a"/>
+                    <circle cx="114" cy="138" r="13" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+                    <circle cx="210" cy="138" r="13" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+                    <!-- Stacked Snow Drift -->
+                    <path d="M24 148 Q95 130 165 144 T296 138 L296 170 L24 170 Z" fill="#e0f2fe" fill-opacity="0.88"/>
+                    <rect x="34" y="28" width="136" height="20" rx="9" fill="#0284c7" fill-opacity="0.35" stroke="#38bdf8"/>
+                    <text x="44" y="41" fill="#e0f2fe" font-size="8.5" font-weight="800" font-family="sans-serif">❄️ DRIVING STACK • 42%</text>
+
+                    <!-- Right Stage: Safe Share & Facebook Card -->
+                    <rect x="314" y="18" width="204" height="154" rx="18" fill="#0f172a" stroke="#60a5fa" stroke-width="2"/>
+                    <rect x="328" y="30" width="176" height="24" rx="8" fill="#f59e0b" fill-opacity="0.22" stroke="#fbbf24"/>
+                    <text x="338" y="45" fill="#fde68a" font-size="8.5" font-weight="900" font-family="sans-serif">⚠️ PARKED SAFETY CHECK</text>
+                    <rect x="328" y="64" width="176" height="52" rx="10" fill="#1e293b" stroke="#475569"/>
+                    <text x="338" y="81" fill="#e2e8f0" font-size="8.5" font-weight="700" font-family="sans-serif">“Just drove 28 mins through a</text>
+                    <text x="338" y="95" fill="#e2e8f0" font-size="8.5" font-weight="700" font-family="sans-serif">winter storm in VoltNav 3D! ❄️”</text>
+                    <text x="338" y="109" fill="#7dd3fc" font-size="7.8" font-weight="700" font-family="sans-serif">↕ Scrollable fun captions</text>
+                    <rect x="328" y="126" width="176" height="30" rx="10" fill="#1877f2"/>
+                    <text x="364" y="145" fill="#ffffff" font-size="10" font-weight="900" font-family="sans-serif">📘 Share to Facebook</text>
+                </svg>
+            `
+        },
+        {
+            id: 'car-connect',
+            title: 'Car Connect Pairing Over Local Wi-Fi',
+            desc: 'Switch to the Car Connect tab to pair your phone with your Tesla or in-car browser over your local phone hotspot. Keep VoltNav 3D open on your phone (screen stays awake automatically) to stream live GPS directly over LAN.',
+            tryLabel: '⚙️ Open Settings',
+            tryAction: () => {
+                closeTutorialModal(false);
+                openSettingsModal(false);
+            },
+            highlights: [
+                { ico: '📍', title: 'Live GPS Stream', sub: 'Shares accurate speed, heading & position while open' },
+                { ico: '📶', title: 'Local Wi-Fi LAN', sub: 'Direct :8080 link over phone hotspot — zero cloud relay' },
+                { ico: '🛑', title: '1-Tap Control', sub: 'Start or stop the local Companion Server anytime' }
+            ],
+            tips: {
+                tesla: '<strong>⚡ Tesla Pairing:</strong> In the Android app, tap the <strong>Car Connect</strong> tab, connect your Tesla Wi-Fi to your phone hotspot, and open the shown <code>http://...:8080</code> link in Tesla Browser.',
+                'other-car': '<strong>🚘 Other Car Displays:</strong> Connect your vehicle\'s Wi-Fi to your phone hotspot and scan the QR code or type the local IP URL shown in Car Connect — 100% private local LAN.',
+                phone: '<strong>📱 Privacy & Control:</strong> VoltNav 3D runs only while open on your device with no background services. Tap <em>Stop Server</em> anytime in Car Connect to disconnect.'
+            },
+            svg: () => `
+                <svg viewBox="0 0 540 190" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VoltNav 3D Car Connect streaming live GPS over local Wi-Fi hotspot to in-car display">
+                    <!-- Phone Car Connect Card -->
+                    <rect x="22" y="20" width="276" height="100" rx="16" fill="#0f172a" stroke="#34d399" stroke-width="2.2"/>
+                    <circle cx="46" cy="46" r="12" fill="#059669" class="tut-pulse"/>
+                    <text x="41" y="50" fill="#fff" font-size="11" font-weight="900" font-family="sans-serif">⚡</text>
+                    <text x="66" y="43" fill="#f8fafc" font-size="10.5" font-weight="900" font-family="sans-serif">COMPANION SERVER ONLINE</text>
+                    <text x="66" y="58" fill="#7dd3fc" font-size="8.8" font-weight="700" font-family="sans-serif">Open http://192.168.43.1:8080 in car browser</text>
+                    <!-- Feature Badges -->
+                    <rect x="34" y="72" width="110" height="18" rx="9" fill="#0ea5e9" fill-opacity="0.22" stroke="#38bdf8"/>
+                    <text x="44" y="84" fill="#bae6fd" font-size="7.8" font-weight="800" font-family="sans-serif">📍 LIVE GPS FIX</text>
+                    <rect x="152" y="72" width="120" height="18" rx="9" fill="#a855f7" fill-opacity="0.22" stroke="#c084fc"/>
+                    <text x="164" y="84" fill="#e9d5ff" font-size="7.8" font-weight="800" font-family="sans-serif">📶 LOCAL WI-FI</text>
+                    <!-- Stop Server Action -->
+                    <rect x="34" y="96" width="94" height="17" rx="8" fill="#ef4444" fill-opacity="0.25" stroke="#f87171"/>
+                    <text x="48" y="108" fill="#fecaca" font-size="8" font-weight="900" font-family="sans-serif">⏹ Stop Server</text>
+
+                    <!-- Telemetry Flow Arrow -->
+                    <path d="M304 70 L356 70" stroke="#34d399" stroke-width="3.5" stroke-linecap="round" class="tut-flow"/>
+                    <path d="M348 62 L360 70 L348 78" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+                    <!-- Connected In-Car Browser -->
+                    <rect x="366" y="20" width="152" height="100" rx="16" fill="#0b1224" stroke="#38bdf8" stroke-width="2"/>
+                    <text x="380" y="42" fill="#7dd3fc" font-size="9.5" font-weight="900" font-family="sans-serif">🚗 IN-CAR BROWSER</text>
+                    <text x="380" y="60" fill="#34d399" font-size="8.5" font-weight="800" font-family="sans-serif">● Connected Local LAN</text>
+                    <text x="380" y="78" fill="#cbd5e1" font-size="8.2" font-family="sans-serif">Lat/Lng • Speed • Heading</text>
+                    <text x="380" y="94" fill="#94a3b8" font-size="8" font-family="sans-serif">Zero external relay servers</text>
+
+                    <!-- Bottom Transparency Strip -->
+                    <rect x="22" y="132" width="496" height="38" rx="12" fill="#0b1224" stroke="#34d399" stroke-opacity="0.45"/>
+                    <text x="36" y="155" fill="#d1fae5" font-size="9.5" font-weight="800" font-family="sans-serif">✓ Active while app is open  •  ✓ Screen stays awake  •  ✓ 100% local LAN</text>
+                </svg>
+            `
+        }
+    ];
+
+    function setTutorialVehicle(veh) {
+        const valid = ['tesla', 'other-car', 'phone'].includes(veh) ? veh : 'tesla';
+        state.tutorialVehicle = valid;
+        try {
+            localStorage.setItem('mtvm_tutorial_vehicle', valid);
+        } catch (_) {}
+        document.querySelectorAll('#tutorial-vehicle-tabs .tut-veh-tab').forEach((btn) => {
+            const isActive = btn.dataset.vehicle === valid;
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-selected', String(isActive));
+        });
+        renderTutorialSlide();
+    }
+
+    function setTutorialStartupPref(enabled) {
+        state.tutorialShowOnStart = Boolean(enabled);
+        try {
+            localStorage.setItem('mtvm_tutorial_startup', String(state.tutorialShowOnStart));
+        } catch (_) {}
+        if (el.chkTutorialStartup) el.chkTutorialStartup.checked = state.tutorialShowOnStart;
+        if (el.toggleTutorialStartup) el.toggleTutorialStartup.checked = state.tutorialShowOnStart;
+    }
+
+    function renderTutorialSlide() {
+        if (!el.tutorialModal) return;
+        const total = TUTORIAL_SLIDES.length;
+        const idx = Math.max(0, Math.min(total - 1, state.tutorialSlideIdx));
+        state.tutorialSlideIdx = idx;
+        const slide = TUTORIAL_SLIDES[idx];
+
+        if (el.tutorialStepCounter) el.tutorialStepCounter.textContent = `${idx + 1} / ${total}`;
+        if (el.tutorialSlideTitle) el.tutorialSlideTitle.textContent = slide.title;
+        if (el.tutorialProgressFill) {
+            el.tutorialProgressFill.style.width = `${(((idx + 1) / total) * 100).toFixed(1)}%`;
+        }
+        if (el.tutorialGraphicStage) {
+            el.tutorialGraphicStage.innerHTML = slide.svg();
+        }
+        if (el.tutorialSlideDesc) el.tutorialSlideDesc.textContent = slide.desc;
+
+        if (el.tutorialHighlights) {
+            el.tutorialHighlights.innerHTML = slide.highlights.map((h) => `
+                <div class="tut-hl-card">
+                    <span class="tut-hl-ico">${h.ico}</span>
+                    <span class="tut-hl-title">${escapeHtml(h.title)}</span>
+                    <span class="tut-hl-sub">${escapeHtml(h.sub)}</span>
+                </div>
+            `).join('');
+        }
+
+        if (el.tutorialVehicleTip) {
+            el.tutorialVehicleTip.innerHTML = slide.tips[state.tutorialVehicle] || slide.tips.tesla;
+        }
+
+        if (el.tutorialDots) {
+            el.tutorialDots.innerHTML = TUTORIAL_SLIDES.map((s, i) => `
+                <button class="tut-dot-btn ${i === idx ? 'active' : ''}" data-slide-idx="${i}" aria-label="Slide ${i + 1}: ${escapeHtml(s.title)}" title="${escapeHtml(s.title)}"></button>
+            `).join('');
+            el.tutorialDots.querySelectorAll('.tut-dot-btn').forEach((dot) => {
+                dot.addEventListener('click', () => {
+                    state.tutorialSlideIdx = Number(dot.dataset.slideIdx) || 0;
+                    renderTutorialSlide();
+                });
+            });
+        }
+
+        if (el.btnTutorialTry) {
+            el.btnTutorialTry.textContent = slide.tryLabel || '✨ Try Now';
+        }
+        if (el.btnTutorialPrev) {
+            el.btnTutorialPrev.disabled = idx === 0;
+        }
+        if (el.btnTutorialNext) {
+            const isLast = idx === total - 1;
+            el.btnTutorialNext.textContent = isLast
+                ? (state.tutorialChainToWhereToGo ? '📍 Where to Go ▶' : '✓ Got It!')
+                : 'Next ▶';
+        }
+        if (el.chkTutorialStartup) el.chkTutorialStartup.checked = state.tutorialShowOnStart;
+
+        // Sync active vehicle tab pill
+        document.querySelectorAll('#tutorial-vehicle-tabs .tut-veh-tab').forEach((btn) => {
+            const isActive = btn.dataset.vehicle === state.tutorialVehicle;
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-selected', String(isActive));
+        });
+    }
+
+    function openTutorialModal(chainToWhere = false, startIdx = 0) {
+        if (!el.tutorialModal) return;
+        closePopovers();
+        state.tutorialChainToWhereToGo = Boolean(chainToWhere);
+        state.tutorialSlideIdx = Math.max(0, Math.min(TUTORIAL_SLIDES.length - 1, Number(startIdx) || 0));
+        renderTutorialSlide();
+        el.tutorialModal.classList.remove('hidden');
+    }
+
+    function closeTutorialModal(launchWhereIfChained = true) {
+        if (!el.tutorialModal) return;
+        try {
+            window.speechSynthesis?.cancel();
+        } catch (_) {}
+        const shouldChain = launchWhereIfChained && state.tutorialChainToWhereToGo;
+        state.tutorialChainToWhereToGo = false;
+        el.tutorialModal.classList.add('hidden');
+        if (shouldChain && !state.route && state.grokNavSteps.length === 0) {
+            openWhereToGoModal();
+        } else if (state.gestureHud) {
+            showGestureHint(3800);
+        }
+    }
+
+    function narrateCurrentTutorialSlide() {
+        const slide = TUTORIAL_SLIDES[state.tutorialSlideIdx];
+        if (!slide) return;
+        const plainTip = (slide.tips[state.tutorialVehicle] || '').replace(/<[^>]+>/g, '');
+        const spoken = `${slide.title}. ${slide.desc} ${plainTip}`;
+        if (window.VoltNavAndroidBridge?.speak) {
+            window.VoltNavAndroidBridge.speak(spoken);
+            showToast('🔊 Reading tutorial slide...');
+            return;
+        }
+        if ('speechSynthesis' in window) {
+            try {
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(spoken);
+                u.rate = 1.02;
+                window.speechSynthesis.speak(u);
+                showToast('🔊 Reading tutorial slide...');
+            } catch (_) {}
+        }
+    }
+
+    function tryCurrentTutorialAction() {
+        const slide = TUTORIAL_SLIDES[state.tutorialSlideIdx];
+        if (slide && typeof slide.tryAction === 'function') {
+            slide.tryAction();
+        }
+    }
+
     window.VoltNavMap = {
         setMapStyle,
         setTextOnlyMode: (enabled) => setTextOnlyMode(Boolean(enabled), false),
@@ -3954,6 +4463,7 @@
         backtrackToTrailhead,
         openSafetyHub: openSafetyHubModal,
         openSafetyDisclaimer: () => openSafetyDisclaimer(true),
+        openTutorial: (idx = 0) => openTutorialModal(false, idx),
         openWhereToGo: openWhereToGoModal,
         openPlanner: openPlannerModal,
         openHistory: openHistoryModal,
@@ -4325,6 +4835,85 @@
             }
         });
         el.btnAcceptDisclaimer?.addEventListener('click', acceptSafetyDisclaimer);
+
+        // Interactive Illustrated Vehicle Tutorial Controls (v2.3.0)
+        el.chipTutorial?.addEventListener('click', () => openTutorialModal(false, 0));
+        el.btnOpenTutorialSettings?.addEventListener('click', () => {
+            el.settingsModal?.classList.add('hidden');
+            openTutorialModal(false, 0);
+        });
+        el.btnWhereTutorial?.addEventListener('click', () => {
+            closeWhereToGoModal();
+            openTutorialModal(true, 0);
+        });
+        el.toggleTutorialStartup?.addEventListener('change', () => {
+            setTutorialStartupPref(el.toggleTutorialStartup.checked);
+        });
+        el.chkTutorialStartup?.addEventListener('change', () => {
+            setTutorialStartupPref(el.chkTutorialStartup.checked);
+        });
+        el.btnTutorialSkip?.addEventListener('click', () => closeTutorialModal(true));
+        el.tutorialModal?.addEventListener('click', (e) => {
+            if (e.target === el.tutorialModal) closeTutorialModal(true);
+        });
+        el.btnTutorialNarrate?.addEventListener('click', narrateCurrentTutorialSlide);
+        el.btnTutorialTry?.addEventListener('click', tryCurrentTutorialAction);
+        el.btnTutorialPrev?.addEventListener('click', () => {
+            if (state.tutorialSlideIdx > 0) {
+                state.tutorialSlideIdx -= 1;
+                renderTutorialSlide();
+            }
+        });
+        el.btnTutorialNext?.addEventListener('click', () => {
+            if (state.tutorialSlideIdx < TUTORIAL_SLIDES.length - 1) {
+                state.tutorialSlideIdx += 1;
+                renderTutorialSlide();
+            } else {
+                closeTutorialModal(true);
+            }
+        });
+        document.querySelectorAll('#tutorial-vehicle-tabs .tut-veh-tab').forEach((btn) => {
+            btn.addEventListener('click', () => setTutorialVehicle(btn.dataset.vehicle));
+        });
+        // Swipe Left / Right on the Graphic Stage
+        if (el.tutorialGraphicStage) {
+            let tutSwipeX = 0;
+            el.tutorialGraphicStage.addEventListener('touchstart', (e) => {
+                if (e.touches?.[0]) tutSwipeX = e.touches[0].clientX;
+            }, { passive: true });
+            el.tutorialGraphicStage.addEventListener('touchend', (e) => {
+                if (!tutSwipeX || !e.changedTouches?.[0]) return;
+                const dx = e.changedTouches[0].clientX - tutSwipeX;
+                tutSwipeX = 0;
+                if (Math.abs(dx) < 42) return;
+                if (dx < 0 && state.tutorialSlideIdx < TUTORIAL_SLIDES.length - 1) {
+                    state.tutorialSlideIdx += 1;
+                    renderTutorialSlide();
+                } else if (dx > 0 && state.tutorialSlideIdx > 0) {
+                    state.tutorialSlideIdx -= 1;
+                    renderTutorialSlide();
+                }
+            }, { passive: true });
+        }
+        // Keyboard Navigation for Tutorial (Left / Right / Escape)
+        document.addEventListener('keydown', (e) => {
+            if (!el.tutorialModal || el.tutorialModal.classList.contains('hidden')) return;
+            if (e.key === 'ArrowRight') {
+                if (state.tutorialSlideIdx < TUTORIAL_SLIDES.length - 1) {
+                    state.tutorialSlideIdx += 1;
+                    renderTutorialSlide();
+                } else {
+                    closeTutorialModal(true);
+                }
+            } else if (e.key === 'ArrowLeft') {
+                if (state.tutorialSlideIdx > 0) {
+                    state.tutorialSlideIdx -= 1;
+                    renderTutorialSlide();
+                }
+            } else if (e.key === 'Escape') {
+                closeTutorialModal(true);
+            }
+        });
 
         // Always-Visible Live GPS Coordinates Pill & Hiking Hub Controls
         el.btnCoordsFormat?.addEventListener('click', cycleCoordFormat);
@@ -4741,6 +5330,7 @@
         el.toggleTextOnlyMode.checked = state.textOnlyMode;
         if (el.toggleGestureHud) el.toggleGestureHud.checked = state.gestureHud;
         if (el.toggleAutoTheme) el.toggleAutoTheme.checked = state.autoTheme;
+        if (el.toggleTutorialStartup) el.toggleTutorialStartup.checked = state.tutorialShowOnStart;
         syncSfxUi();
         window.VoltNavViewport?.syncUi();
         el.settingsModal.classList.remove('hidden');
@@ -5124,7 +5714,11 @@
         el.safetyDisclaimerModal?.classList.add('hidden');
         acquireWakeLock();
         if (!wasReviewOnly && !state.route && state.grokNavSteps.length === 0) {
-            openWhereToGoModal();
+            if (state.tutorialShowOnStart && el.tutorialModal) {
+                openTutorialModal(true, 0);
+            } else {
+                openWhereToGoModal();
+            }
         } else if (state.gestureHud) {
             showGestureHint(4200);
         }
@@ -5138,7 +5732,11 @@
         if (!accepted) {
             openSafetyDisclaimer(false);
         } else if (!state.route && state.grokNavSteps.length === 0) {
-            openWhereToGoModal();
+            if (state.tutorialShowOnStart && el.tutorialModal) {
+                openTutorialModal(true, 0);
+            } else {
+                openWhereToGoModal();
+            }
         }
     }
 
