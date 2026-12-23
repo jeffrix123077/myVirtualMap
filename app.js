@@ -15,25 +15,11 @@
     const DEFAULT_POS = { lat: 37.7895, lng: -122.4018, heading: 46, speedMps: 0 };
 
     const DEFAULT_PARKED = {
-        name: 'Parked • Market St & 2nd St',
-        subtitle: '525 Market St, San Francisco, CA',
+        name: 'Parked • Current Location',
+        subtitle: 'Tap Where to Go? to enter or speak a destination',
         lat: 37.7895,
         lng: -122.4018,
         parkedAt: Date.now()
-    };
-
-    const DEMO_MID_STOP = {
-        name: 'DC Fast Charger — Embarcadero Center',
-        subtitle: '250 kW V3 • 4 Embarcadero Ctr, San Francisco, CA',
-        lat: 37.7946,
-        lng: -122.3995
-    };
-
-    const DEMO_DESTINATION = {
-        name: 'Ferry Building Marketplace',
-        subtitle: '1 Ferry Building, San Francisco, CA',
-        lat: 37.7955,
-        lng: -122.3937
     };
 
     // Quick offline/instant recognizable SF places for fallback search if offline
@@ -82,36 +68,10 @@
     // Load saved Parked Location (always defaults Start on launch!)
     const initialParked = loadJsonStorage('mtvm_parked_location', DEFAULT_PARKED);
 
-    // Load Navigation History (seed 2 clean initial examples on first ever run)
+    // Load Navigation History (empty until user navigates real trips)
     function loadInitialHistory() {
         const stored = loadJsonStorage('mtvm_nav_history', null);
-        if (Array.isArray(stored)) return stored;
-        const now = Date.now();
-        const seeded = [
-            {
-                id: 'hist_seed_1',
-                timestamp: now - 1000 * 60 * 95,
-                distance: 2150,
-                duration: 320,
-                stops: [
-                    { name: 'Parked • Market St & 2nd St', subtitle: '525 Market St, San Francisco, CA', lat: 37.7895, lng: -122.4018 },
-                    { name: 'DC Fast Charger — Embarcadero Center', subtitle: '250 kW V3 • San Francisco, CA', lat: 37.7946, lng: -122.3995 },
-                    { name: 'Ferry Building Marketplace', subtitle: '1 Ferry Building, San Francisco, CA', lat: 37.7955, lng: -122.3937 }
-                ]
-            },
-            {
-                id: 'hist_seed_2',
-                timestamp: now - 1000 * 60 * 60 * 18,
-                distance: 8450,
-                duration: 1080,
-                stops: [
-                    { name: 'Parked • Market St & 2nd St', subtitle: '525 Market St, San Francisco, CA', lat: 37.7895, lng: -122.4018 },
-                    { name: 'Golden Gate Bridge Vista', subtitle: 'San Francisco, CA', lat: 37.8199, lng: -122.4783 }
-                ]
-            }
-        ];
-        saveJsonStorage('mtvm_nav_history', seeded);
-        return seeded;
+        return Array.isArray(stored) ? stored : [];
     }
 
     // Application State
@@ -189,20 +149,6 @@
                 lat: initialParked.lat,
                 lng: initialParked.lng,
                 isParkedStart: true
-            },
-            {
-                id: genStopId(),
-                name: DEMO_MID_STOP.name,
-                subtitle: DEMO_MID_STOP.subtitle,
-                lat: DEMO_MID_STOP.lat,
-                lng: DEMO_MID_STOP.lng
-            },
-            {
-                id: genStopId(),
-                name: DEMO_DESTINATION.name,
-                subtitle: DEMO_DESTINATION.subtitle,
-                lat: DEMO_DESTINATION.lat,
-                lng: DEMO_DESTINATION.lng
             }
         ],
         editingStopId: null,
@@ -210,25 +156,24 @@
 
         // Active Route & Timeline State
         route: null, // { id, coords, cumDist, polylineLen, totalDist, totalDur, steps, stops, destName }
+        gpsProgressMeters: 0,
         activeStepIdx: 0,
         lastSpokenStep: -1,
         lastTimelineRenderKey: '',
         selectedPlace: null,
         isRerouting: false,
+        disclaimerReviewOnly: false,
 
-        // Grok AI Voice Bridge & Voice Command State
+        // Grok AI Voice Bridge, Live Transcribed Nav Steps & Voice Command State
         grokPendingPlace: null,
         grokCountdownSec: 0,
         grokCountdownTimer: null,
-        activeListenMode: null, // 'grok_reply' | 'grok_question' | 'driver_cmd'
+        grokNavSteps: [],
+        grokNavActiveIdx: 0,
+        grokNavRawTranscript: '',
+        activeListenMode: null, // 'grok_reply' | 'grok_question' | 'driver_cmd' | 'where_to_go'
         nativeVoiceAvailable: Boolean(window.VoltNavAndroidBridge?.hasNativeVoice?.()),
         companionConnected: false,
-
-        // Demo Simulation State
-        demoRunning: false,
-        demoProgressMeters: 0,
-        demoLastTs: 0,
-        demoAnimFrame: null,
 
         // Map & Markers
         map: null,
@@ -290,12 +235,11 @@
         btnCloseTopDrawer: document.getElementById('btn-close-top-drawer'),
         btnCloseBottomDrawer: document.getElementById('btn-close-bottom-drawer'),
         gestureHintPill: document.getElementById('gesture-hint-pill'),
-        btnWrongTurnDock: document.getElementById('btn-wrong-turn-dock'),
         btnSeasons: document.getElementById('btn-seasons'),
         seasonDockLabel: document.getElementById('season-dock-label'),
         btnCarToy: document.getElementById('btn-car-toy'),
         btnStudioOpenToy: document.getElementById('btn-studio-open-toy'),
-        btnBtmDemo: document.getElementById('btn-btm-demo'),
+        btnBtmWhere: document.getElementById('btn-btm-where'),
         btnBtmToy: document.getElementById('btn-btm-toy'),
         btnBtmSeasons: document.getElementById('btn-btm-seasons'),
         btnBtmPark: document.getElementById('btn-btm-park'),
@@ -361,7 +305,6 @@
         seasonAccumStatusTxt: document.getElementById('season-accum-status-txt'),
         seasonAccumStageBadge: document.getElementById('season-accum-stage-badge'),
         seasonAccumFill: document.getElementById('season-accum-fill'),
-        btnSeasonBoost: document.getElementById('btn-season-boost'),
         btnSeasonSnapNow: document.getElementById('btn-season-snap-now'),
         btnSeasonResetAccum: document.getElementById('btn-season-reset-accum'),
         btnOpenFxHistory: document.getElementById('btn-open-fx-history'),
@@ -412,7 +355,6 @@
         chipExtendView: document.getElementById('chip-extend-view'),
         chipSafetyHub: document.getElementById('chip-safety-hub'),
         chipGrokQuick: document.getElementById('chip-grok-quick'),
-        chipWrongTurn: document.getElementById('chip-wrong-turn'),
         chipPlannerQuick: document.getElementById('chip-planner-quick'),
         chipHistoryQuick: document.getElementById('chip-history-quick'),
         coordsHudPill: document.getElementById('coords-hud-pill'),
@@ -424,8 +366,36 @@
         coordsHudTrailhead: document.getElementById('coords-hud-trailhead'),
         btnCoordsCopy: document.getElementById('btn-coords-copy'),
         btnCoordsShare: document.getElementById('btn-coords-share'),
-        btnDemoQuick: document.getElementById('btn-demo-quick'),
-        demoQuickLabel: document.getElementById('demo-quick-label'),
+        btnWhereQuick: document.getElementById('btn-where-quick'),
+        // Startup Where to Go Modal Elements
+        whereToGoModal: document.getElementById('where-to-go-modal'),
+        btnCloseWhereToGo: document.getElementById('btn-close-where-to-go'),
+        whereToGoInput: document.getElementById('where-to-go-input'),
+        whereClear: document.getElementById('where-clear'),
+        btnWhereVoice: document.getElementById('btn-where-voice'),
+        whereVoiceBtnLabel: document.getElementById('where-voice-btn-label'),
+        whereVoiceStatus: document.getElementById('where-voice-status'),
+        whereVoiceStatusText: document.getElementById('where-voice-status-text'),
+        whereToGoResults: document.getElementById('where-to-go-results'),
+        btnWhereGo: document.getElementById('btn-where-go'),
+        btnWhereGrok: document.getElementById('btn-where-grok'),
+        whereRecentWrap: document.getElementById('where-recent-wrap'),
+        whereRecentList: document.getElementById('where-recent-list'),
+        btnWhereSkip: document.getElementById('btn-where-skip'),
+        // Grok Live Transcribed Nav Steps Main HUD Banner
+        grokNavBanner: document.getElementById('grok-nav-banner'),
+        grokNavCounter: document.getElementById('grok-nav-counter'),
+        btnGrokHudListen: document.getElementById('btn-grok-hud-listen'),
+        btnGrokHudAll: document.getElementById('btn-grok-hud-all'),
+        btnGrokHudClose: document.getElementById('btn-grok-hud-close'),
+        grokNavIcon: document.getElementById('grok-nav-icon'),
+        grokNavDist: document.getElementById('grok-nav-dist'),
+        grokNavActionTag: document.getElementById('grok-nav-action-tag'),
+        grokNavInstruction: document.getElementById('grok-nav-instruction'),
+        grokNavThen: document.getElementById('grok-nav-then'),
+        btnGrokStepPrev: document.getElementById('btn-grok-step-prev'),
+        btnGrokStepSpeak: document.getElementById('btn-grok-step-speak'),
+        btnGrokStepNext: document.getElementById('btn-grok-step-next'),
         parkedPillText: document.getElementById('parked-pill-text'),
         sourceDot: document.getElementById('source-dot'),
         sourceLabel: document.getElementById('source-label'),
@@ -500,11 +470,16 @@
         btnListenGrok: document.getElementById('btn-listen-grok'),
         grokWaveLabel: document.getElementById('grok-wave-label'),
         grokWaveBars: document.getElementById('grok-wave-bars'),
-        btnDemoGrokReply: document.getElementById('btn-demo-grok-reply'),
+        btnClearGrokTranscript: document.getElementById('btn-clear-grok-transcript'),
         grokSpokenPrompt: document.getElementById('grok-spoken-prompt'),
         grokTranscriptInput: document.getElementById('grok-transcript-input'),
         btnParseGrok: document.getElementById('btn-parse-grok'),
         btnStopGrokVoice: document.getElementById('btn-stop-grok-voice'),
+        grokStepsCard: document.getElementById('grok-steps-card'),
+        grokStepsCountPill: document.getElementById('grok-steps-count-pill'),
+        grokStepsList: document.getElementById('grok-steps-list'),
+        btnGrokShowStepsHud: document.getElementById('btn-grok-show-steps-hud'),
+        btnGrokReadSteps: document.getElementById('btn-grok-read-steps'),
         grokResultCard: document.getElementById('grok-result-card'),
         grokCountdownPill: document.getElementById('grok-countdown-pill'),
         grokMatchName: document.getElementById('grok-match-name'),
@@ -524,7 +499,6 @@
         btnReverseStops: document.getElementById('btn-reverse-stops'),
         btnResetParkedStart: document.getElementById('btn-reset-parked-start'),
         btnPlannerGo: document.getElementById('btn-planner-go'),
-        btnPlannerDemo: document.getElementById('btn-planner-demo'),
         // History Modal
         historyDrawer: document.getElementById('history-drawer'),
         btnCloseHistory: document.getElementById('btn-close-history'),
@@ -542,7 +516,6 @@
         btnClosePlace: document.getElementById('btn-close-place'),
         btnRoutePlace: document.getElementById('btn-route-place'),
         btnAddPlaceStop: document.getElementById('btn-add-place-stop'),
-        btnDemoPlace: document.getElementById('btn-demo-place'),
         // Settings & Text-Only Auto-Scrolling Timeline HUD
         settingsModal: document.getElementById('settings-modal'),
         btnCloseSettings: document.getElementById('btn-close-settings'),
@@ -569,11 +542,10 @@
         textHudRemDist: document.getElementById('text-hud-rem-dist'),
         textHudArrival: document.getElementById('text-hud-arrival'),
         btnTextHudGrok: document.getElementById('btn-text-hud-grok'),
-        btnTextHudWrongTurn: document.getElementById('btn-text-hud-wrong-turn'),
         btnTextHudPlanner: document.getElementById('btn-text-hud-planner'),
         btnTextHudSettings: document.getElementById('btn-text-hud-settings'),
         btnExitTextHud: document.getElementById('btn-exit-text-hud'),
-        btnTextHudDemo: document.getElementById('btn-text-hud-demo'),
+        btnTextHudWhere: document.getElementById('btn-text-hud-where'),
         btnTextHudIdleGrok: document.getElementById('btn-text-hud-idle-grok'),
         btnTextHudMap: document.getElementById('btn-text-hud-map'),
         grokApiKeyInput: document.getElementById('grok-api-key'),
@@ -984,8 +956,8 @@
 
             if (state.evVisible) renderEvMarkers();
 
-            // Pre-load initial multi-stop route starting from the user's Parked Location
-            computeMultiStopRoute(state.stops, false, false);
+            // Start clean without any demo route — user picks destination in "Where to Go?"
+            syncTextOnlyHud({ hasRoute: false });
         });
 
         state.map.on('style.load', () => {
@@ -1765,7 +1737,7 @@
                     isParkedStart: i === 0 && /parked/i.test(s.name)
                 }));
                 el.historyDrawer.classList.add('hidden');
-                computeMultiStopRoute(state.stops, false, true);
+                computeMultiStopRoute(state.stops, true);
             });
         });
 
@@ -1801,7 +1773,7 @@
     /* ========================================================================
      * 6. MULTI-STOP OSRM ROUTING ENGINE + TURN-BY-TURN + VOICE GUIDANCE
      * ======================================================================== */
-    async function computeMultiStopRoute(rawStops, autoStartDemo = false, recordHistory = true) {
+    async function computeMultiStopRoute(rawStops, recordHistory = true) {
         const validStops = (rawStops || []).filter((s) => typeof s.lat === 'number' && typeof s.lng === 'number');
         if (validStops.length < 2) {
             showToast('Please set both a Start and Destination address');
@@ -1872,10 +1844,10 @@
         state.activeStepIdx = 0;
         state.lastSpokenStep = -1;
         state.lastTimelineRenderKey = '';
-        state.demoProgressMeters = 0;
+        state.gpsProgressMeters = 0;
 
-        // Place car at start when starting a fresh planned route in demo/ready mode
-        if (state.sourceMode === 'READY' || autoStartDemo) {
+        // Place car at start when starting a fresh planned route in ready mode
+        if (state.sourceMode === 'READY') {
             state.pos.lat = validStops[0].lat;
             state.pos.lng = validStops[0].lng;
         }
@@ -1886,6 +1858,7 @@
 
         el.placeCard.classList.add('hidden');
         el.plannerDrawer.classList.add('hidden');
+        el.whereToGoModal?.classList.add('hidden');
         autoHideSearchOnUse();
         renderRouteOnMap();
         renderStepsDrawer();
@@ -1895,21 +1868,17 @@
 
         if (state.styleId === 'google-earth') syncGoogleEarthRoute();
 
-        if (autoStartDemo) {
-            beginDemoLoop();
-        } else {
-            if (routeData.coords.length >= 2) {
-                const [lng1, lat1] = routeData.coords[0];
-                const [lng2, lat2] = routeData.coords[1];
-                state.pos.heading = computeBearing(lat1, lng1, lat2, lng2);
-                updateVehicleVisuals();
-            }
-            const midCount = Math.max(0, validStops.length - 2);
-            const viaMsg = midCount > 0 ? ` with ${midCount} stop${midCount > 1 ? 's' : ''}` : '';
-            if (!state.isRerouting) {
-                window.VoltNavSfx?.playNavChime();
-                speak(`Route to ${routeData.destName}${viaMsg} ready. ${formatDistance(routeData.totalDist)}.`);
-            }
+        if (routeData.coords.length >= 2) {
+            const [lng1, lat1] = routeData.coords[0];
+            const [lng2, lat2] = routeData.coords[1];
+            state.pos.heading = computeBearing(lat1, lng1, lat2, lng2);
+            updateVehicleVisuals();
+        }
+        const midCount = Math.max(0, validStops.length - 2);
+        const viaMsg = midCount > 0 ? ` with ${midCount} stop${midCount > 1 ? 's' : ''}` : '';
+        if (!state.isRerouting) {
+            window.VoltNavSfx?.playNavChime();
+            speak(`Route to ${routeData.destName}${viaMsg} ready. ${formatDistance(routeData.totalDist)}.`);
         }
     }
 
@@ -1967,7 +1936,7 @@
     }
 
     // Convenience single-destination route starting from current/parked position
-    async function loadRouteTo(destLat, destLng, destName, autoStartDemo = false) {
+    async function loadRouteTo(destLat, destLng, destName) {
         const start = {
             id: genStopId(),
             name: state.sourceMode === 'READY' ? state.parkedLocation.name : 'Current Location',
@@ -1980,7 +1949,7 @@
             start,
             { id: genStopId(), name: destName, subtitle: `${destLat.toFixed(4)}, ${destLng.toFixed(4)}`, lat: destLat, lng: destLng }
         ];
-        await computeMultiStopRoute(state.stops, autoStartDemo, true);
+        await computeMultiStopRoute(state.stops, true);
     }
 
     function formatOsrmStep(step) {
@@ -2076,8 +2045,8 @@
     }
 
     function clearRoute() {
-        stopDemoDrive();
         state.route = null;
+        state.gpsProgressMeters = 0;
         state.lastTimelineRenderKey = '';
         el.navCard.classList.add('hidden');
         el.curveWarningBanner?.classList.add('hidden');
@@ -2150,7 +2119,7 @@
         el.lowBatteryBanner?.classList.add('hidden');
         showToast(`⚡ Added Fast Charger: ${best.name}`);
         speak(`Adding fast charger stop at ${best.name}`);
-        computeMultiStopRoute(state.stops, state.demoRunning, true);
+        computeMultiStopRoute(state.stops, true);
     }
 
     function updateNavHud(traveledMeters) {
@@ -2249,7 +2218,7 @@
             node.classList.toggle('active', idx === stepIdx);
         });
 
-        if ((state.demoRunning || state.sourceMode === 'GPS' || state.sourceMode === 'COMPANION') && stepIdx !== state.lastSpokenStep) {
+        if ((state.sourceMode === 'GPS' || state.sourceMode === 'COMPANION') && stepIdx !== state.lastSpokenStep) {
             state.lastSpokenStep = stepIdx;
             if (!state.isRerouting) {
                 speak(`In ${formatDistance(distToManeuver)}, ${curStep.instruction}`);
@@ -2349,70 +2318,8 @@
     }
 
     /* ========================================================================
-     * 8. DEMO DRIVE, VEHICLE RENDERING, STYLES & CAMERA MODES
+     * 8. VEHICLE RENDERING, STYLES & CAMERA MODES
      * ======================================================================== */
-    async function startDemoDrive() {
-        if (state.demoRunning) { stopDemoDrive(); return; }
-        if (!state.route) {
-            await computeMultiStopRoute(state.stops, true, true);
-        } else {
-            beginDemoLoop();
-        }
-    }
-
-    function beginDemoLoop() {
-        state.demoRunning = true;
-        state.cameraLocked = true;
-        state.sourceMode = 'DEMO';
-        state.demoLastTs = performance.now();
-        el.btnDemoQuick.classList.add('running');
-        el.demoQuickLabel.textContent = 'Stop';
-        if (el.btnBtmDemo) {
-            el.btnBtmDemo.textContent = '⏹ Stop';
-            el.btnBtmDemo.classList.add('active');
-        }
-        el.btnRecenter.classList.add('active');
-        setGear('D');
-        updateSourceBadge();
-        autoHideSearchOnUse();
-        showToast('VoltNav 3D Demo Drive Active');
-
-        const stepFrame = (now) => {
-            if (!state.demoRunning || !state.route) return;
-            const dt = Math.min(0.1, (now - state.demoLastTs) / 1000);
-            state.demoLastTs = now;
-            const speedMps = 13.8 + Math.sin(now * 0.0007) * 2.6;
-            state.demoProgressMeters += speedMps * dt;
-            if (state.demoProgressMeters >= state.route.polylineLen) state.demoProgressMeters = 0;
-
-            const sample = samplePolylineAtDistance(state.route.coords, state.route.cumDist, state.demoProgressMeters);
-            state.pos.lat = sample.lat;
-            state.pos.lng = sample.lng;
-            state.pos.heading = lerpAngle(state.pos.heading, sample.bearing, Math.min(1, dt * 4.5));
-            state.pos.speedMps = speedMps;
-
-            updateTripComputerSample(state.pos.lat, state.pos.lng, speedMps, null, null);
-            if (state.hikingMode) recordHikeBreadcrumb(state.pos.lat, state.pos.lng);
-            updateVehicleVisuals();
-            updateNavHud(state.demoProgressMeters);
-            state.demoAnimFrame = requestAnimationFrame(stepFrame);
-        };
-        state.demoAnimFrame = requestAnimationFrame(stepFrame);
-    }
-
-    function stopDemoDrive() {
-        state.demoRunning = false;
-        if (state.demoAnimFrame) { cancelAnimationFrame(state.demoAnimFrame); state.demoAnimFrame = null; }
-        state.pos.speedMps = 0;
-        el.btnDemoQuick.classList.remove('running');
-        el.demoQuickLabel.textContent = 'Demo';
-        if (el.btnBtmDemo) {
-            el.btnBtmDemo.textContent = '▶️ Demo';
-            el.btnBtmDemo.classList.remove('active');
-        }
-        if (state.sourceMode === 'DEMO') { state.sourceMode = 'READY'; updateSourceBadge(); }
-        updateTelemetryHud();
-    }
 
     function updateVehicleVisuals() {
         // Compute realistic dynamic cornering body roll, automatic front-wheel steering & braking pitch
@@ -2500,7 +2407,7 @@
         const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
         el.compassDir.textContent = dirs[Math.round(h / 45) % 8];
         el.compassDeg.textContent = `${h}°`;
-        if (!state.demoRunning) setGear(speedVal > 1 ? 'D' : 'P');
+        setGear(speedVal > 1 ? 'D' : 'P');
     }
 
     function setGear(gear) {
@@ -2511,7 +2418,6 @@
     function updateSourceBadge() {
         el.sourceDot.className = 'status-dot';
         if (state.sourceMode === 'COMPANION') { el.sourceDot.classList.add('companion'); el.sourceLabel.textContent = 'COMPANION GPS'; }
-        else if (state.sourceMode === 'DEMO') { el.sourceDot.classList.add('demo'); el.sourceLabel.textContent = 'VOLTNAV 3D DEMO'; }
         else if (state.sourceMode === 'GPS') { el.sourceDot.classList.add('companion'); el.sourceLabel.textContent = 'LIVE GPS'; }
         else { el.sourceLabel.textContent = '3D READY'; }
     }
@@ -2785,7 +2691,7 @@
         ];
     }
 
-    async function triggerMissedRouteAlert(reasonTitle, missedDetail, fromLat, fromLng, resumeDemoAfter = false) {
+    async function triggerMissedRouteAlert(reasonTitle, missedDetail, fromLat, fromLng) {
         if (state.isRerouting) return;
         state.isRerouting = true;
         clearTimeout(missedBannerHideTimer);
@@ -2809,7 +2715,7 @@
         state.stops = rerouteStops;
 
         try {
-            await computeMultiStopRoute(rerouteStops, resumeDemoAfter, false);
+            await computeMultiStopRoute(rerouteStops, false);
             if (el.missedRouteBar) el.missedRouteBar.style.width = '100%';
             if (el.missedRouteTitle) el.missedRouteTitle.textContent = '✅ NEW ROUTE LOCKED';
             if (el.missedRouteDetail && state.route) {
@@ -2825,36 +2731,6 @@
         }
     }
 
-    async function simulateWrongTurn() {
-        if (!state.route) {
-            await computeMultiStopRoute(state.stops, false, false);
-        }
-        if (!state.route) return;
-
-        const wasDemo = state.demoRunning;
-        if (wasDemo) stopDemoDrive();
-
-        const curStep = state.route.steps?.[state.activeStepIdx] || state.route.steps?.[0];
-        const missedInstruction = curStep?.instruction || 'the upcoming turn';
-
-        // Veer the vehicle ~145 meters off to the side of the planned route to simulate taking a wrong turn
-        const perpRad = ((state.pos.heading + 90) * Math.PI) / 180;
-        const dLat = (Math.cos(perpRad) * 145) / 111320;
-        const dLng = (Math.sin(perpRad) * 145) / (111320 * Math.cos((state.pos.lat * Math.PI) / 180));
-        state.pos.lat += dLat;
-        state.pos.lng += dLng;
-        state.pos.heading = (state.pos.heading + 90) % 360;
-        updateVehicleVisuals();
-
-        await triggerMissedRouteAlert(
-            '⚠️ WRONG TURN — WE MISSED THE ROUTE!',
-            `We missed: "${missedInstruction}"`,
-            state.pos.lat,
-            state.pos.lng,
-            wasDemo
-        );
-    }
-
     function connectCompanionStream() {
         if (!window.EventSource || window.location.protocol === 'file:') return;
         try {
@@ -2868,7 +2744,7 @@
                 const d = JSON.parse(ev.data);
                 if (d.lat && d.lng) {
                     showToast(`Destination from phone: ${d.name || 'Location'}`);
-                    loadRouteTo(d.lat, d.lng, d.name || 'Phone Destination', false);
+                    loadRouteTo(d.lat, d.lng, d.name || 'Phone Destination');
                 }
             });
             es.addEventListener('settings', (ev) => applyExternalSettings(JSON.parse(ev.data)));
@@ -2880,7 +2756,7 @@
         if (!navigator.geolocation) return;
         navigator.geolocation.watchPosition(
             (pos) => {
-                if (state.demoRunning || state.sourceMode === 'COMPANION') return;
+                if (state.sourceMode === 'COMPANION') return;
                 const { latitude, longitude, speed, heading, accuracy, altitude } = pos.coords;
                 applyIncomingTelemetry({
                     lat: latitude,
@@ -2928,7 +2804,6 @@
     }
 
     function applyIncomingTelemetry(data, source) {
-        if (state.demoRunning) return;
         if (typeof data.lat !== 'number' || typeof data.lng !== 'number') return;
         if (Math.abs(data.lat) < 0.001 && Math.abs(data.lng) < 0.001) return;
 
@@ -2981,18 +2856,16 @@
             }
         }
 
-        if (wasUnfixed && state.route && state.route.destName === DEMO_DESTINATION.name) {
-            if (haversineMeters(data.lat, data.lng, DEMO_DESTINATION.lat, DEMO_DESTINATION.lng) > 50000) clearRoute();
-        }
-
         if (state.route && !state.isRerouting) {
             const proj = projectOntoRoute(data.lat, data.lng, state.route);
+            state.gpsProgressMeters = proj.traveledMeters;
             const distToDest = haversineMeters(data.lat, data.lng, state.route.destLat, state.route.destLng);
             const headingErr = angleDiffDeg(state.pos.heading, proj.routeBearing);
             const curStep = state.route.steps?.[state.activeStepIdx];
             const missedName = curStep?.instruction || 'the planned turn';
 
             if (distToDest < 30) {
+                state.gpsProgressMeters = state.route.totalDist;
                 updateNavHud(state.route.totalDist);
                 speak(`You have arrived at ${state.route.destName}`);
                 showToast(`Arrived at ${state.route.destName}`);
@@ -3006,8 +2879,7 @@
                     isWrongDir ? '⚠️ WRONG DIRECTION — MISSED ROUTE!' : '⚠️ WRONG TURN — WE MISSED THE TURN!',
                     isWrongDir ? `Heading away from "${missedName}"` : `We missed: "${missedName}"`,
                     data.lat,
-                    data.lng,
-                    false
+                    data.lng
                 );
             } else {
                 updateNavHud(proj.traveledMeters);
@@ -3063,10 +2935,10 @@
     }
 
     function buildClearGrokPrompt(userNeed) {
-        const cleanNeed = (userNeed || 'a great place to eat nearby').trim();
+        const cleanNeed = (userNeed || 'step-by-step directions to a great place to eat nearby').trim();
         const area = state.currentAreaLabel || state.parkedLocation?.subtitle || 'my current location';
         const destCtx = state.route ? ` on my way to ${state.route.destName}` : '';
-        return `Hey Grok, I am driving near ${area}${destCtx}. Please recommend one great ${cleanNeed} and clearly say its exact name and street address.`;
+        return `Hey Grok, I am driving near ${area}${destCtx}. Please give me clear turn-by-turn directions (such as turn left onto, turn right onto) and the street address for ${cleanNeed}.`;
     }
 
     async function speakPromptToGrok(customNeed = null) {
@@ -3151,7 +3023,7 @@
                     messages: [
                         {
                             role: 'system',
-                            content: 'You are an in-car EV navigation assistant. Reply in 1-2 short spoken sentences recommending ONE specific real place with its exact name and full street address near the user coordinates.'
+                            content: 'You are an in-car EV navigation assistant. Reply concisely with the recommended place name, street address, and clear turn-by-turn driving steps (e.g. "Turn left onto..., then turn right onto..., arrive at...").'
                         },
                         {
                             role: 'user',
@@ -3165,7 +3037,7 @@
             const reply = data.choices?.[0]?.message?.content?.trim() || '';
             if (!reply) throw new Error('Empty Grok reply');
             el.grokTranscriptInput.value = reply;
-            setGrokStatus('PARSING GROK REPLY', '');
+            setGrokStatus('TRANSCRIBING NAV STEPS...', '');
             speak(reply);
             await extractAndRouteFromGrokText(reply);
         } catch (err) {
@@ -3178,7 +3050,9 @@
         state.activeListenMode = mode;
         if (mode === 'driver_cmd') {
             el.btnVoiceCmd?.classList.add('listening');
-            showToast('🎙️ Listening... Say "Ask Grok...", "Navigate to...", or "Wrong turn"');
+            showToast('🎙️ Listening... Say an address, "Ask Grok...", or a command');
+        } else if (mode === 'where_to_go') {
+            setWhereVoiceUi(true, 'Listening — speak an address or place name...');
         } else {
             setGrokStatus(mode === 'grok_question' ? 'SPEAK YOUR QUESTION' : 'LISTENING TO GROK', 'listening');
         }
@@ -3188,7 +3062,7 @@
             const ok = window.VoltNavAndroidBridge.startListening(mode);
             if (ok) return;
         } else if (state.companionConnected) {
-            // 2) Try Android Companion Server voice relay (powers Tesla Model 3 browser via phone mic!)
+            // 2) Try Android Companion Server voice relay (powers Tesla browser via phone mic!)
             try {
                 const res = await fetch('/api/voice/listen', {
                     method: 'POST',
@@ -3203,13 +3077,17 @@
         // 3) Browser Web Speech API fallback
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRec) {
+            state.activeListenMode = null;
             if (mode === 'driver_cmd') {
                 el.btnVoiceCmd?.classList.remove('listening');
-                openGrokModal();
-                showToast('Browser mic unavailable — use Android Companion or type/demo Grok reply');
+                openWhereToGoModal();
+                showToast('Browser mic unavailable — type your destination or connect Android Companion');
+            } else if (mode === 'where_to_go') {
+                setWhereVoiceUi(false);
+                showToast('Voice mic unavailable in this browser — type an address or use the Android app');
             } else {
-                setGrokStatus('TYPE / DEMO REPLY', '');
-                showToast('Browser Speech Recognition unavailable — connect Android Companion or tap Demo Reply');
+                setGrokStatus('TYPE OR PASTE GROK REPLY', '');
+                showToast('Browser mic unavailable — connect Android Companion or paste Grok reply');
             }
             return;
         }
@@ -3234,13 +3112,13 @@
                 const combined = `${finalText}${interim}`.trim();
                 handleIncomingVoiceEvent({ type: 'transcript_partial', mode, text: combined });
 
-                // Auto-finalize after 2.6s of silence when capturing Grok's full reply
+                // Longer silence window for Grok multi-step spoken directions
                 clearTimeout(silenceTimer);
                 silenceTimer = setTimeout(() => {
                     if (combined.length > 2) {
                         rec.stop();
                     }
-                }, mode === 'grok_reply' ? 2800 : 1400);
+                }, mode === 'grok_reply' ? 4200 : (mode === 'where_to_go' ? 2000 : 1600));
             };
 
             rec.onerror = (ev) => {
@@ -3250,12 +3128,21 @@
 
             rec.onend = () => {
                 clearTimeout(silenceTimer);
-                const finished = (finalText || (mode === 'grok_reply' ? el.grokTranscriptInput.value : '')).trim();
+                const finished = (
+                    finalText ||
+                    (mode === 'grok_reply'
+                        ? el.grokTranscriptInput?.value
+                        : mode === 'where_to_go'
+                            ? el.whereToGoInput?.value
+                            : '')
+                ).trim();
                 if (finished && state.activeListenMode === mode) {
                     handleIncomingVoiceEvent({ type: 'transcript_final', mode, text: finished });
                 } else {
+                    state.activeListenMode = null;
                     el.btnVoiceCmd?.classList.remove('listening');
-                    if (mode !== 'driver_cmd') setGrokStatus('READY', '');
+                    if (mode === 'where_to_go') setWhereVoiceUi(false);
+                    else if (mode !== 'driver_cmd') setGrokStatus('READY', '');
                 }
             };
 
@@ -3276,6 +3163,7 @@
         state.activeListenMode = null;
         stopBrowserRecognition();
         el.btnVoiceCmd?.classList.remove('listening');
+        setWhereVoiceUi(false);
         try { window.speechSynthesis?.cancel(); } catch (_) {}
         window.VoltNavAndroidBridge?.stopVoice?.();
         if (state.companionConnected) fetch('/api/voice/stop', { method: 'POST' }).catch(() => {});
@@ -3290,37 +3178,308 @@
             setGrokStatus('SPEAKING TO GROK', 'speaking');
         } else if (ev.type === 'listening_start' || ev.type === 'speech_detected') {
             if (mode === 'driver_cmd') el.btnVoiceCmd?.classList.add('listening');
+            else if (mode === 'where_to_go') setWhereVoiceUi(true, 'Listening — speak destination address...');
             else setGrokStatus(mode === 'grok_question' ? 'SPEAK QUESTION' : 'LISTENING TO GROK', 'listening');
         } else if (ev.type === 'transcript_partial') {
+            const partial = ev.text || '';
             if (mode === 'grok_reply') {
-                el.grokTranscriptInput.value = ev.text || '';
+                el.grokTranscriptInput.value = partial;
+                previewGrokNavStepsLive(partial);
             } else if (mode === 'grok_question') {
-                el.grokQuestionInput.value = ev.text || '';
+                el.grokQuestionInput.value = partial;
+            } else if (mode === 'where_to_go') {
+                if (el.whereToGoInput) el.whereToGoInput.value = partial;
+                el.whereClear?.classList.toggle('hidden', partial.length === 0);
+                setWhereVoiceUi(true, partial ? `Heard: "${partial}"` : 'Listening — speak destination address...');
             } else if (mode === 'driver_cmd') {
-                el.searchInput.value = ev.text || '';
+                el.searchInput.value = partial;
             }
         } else if (ev.type === 'transcript_final') {
             const text = (ev.text || '').trim();
             state.activeListenMode = null;
             el.btnVoiceCmd?.classList.remove('listening');
+            if (mode === 'where_to_go') setWhereVoiceUi(false);
             if (!text) return;
 
             if (mode === 'grok_reply') {
                 el.grokTranscriptInput.value = text;
-                setGrokStatus('ANALYZING REPLY...', '');
+                setGrokStatus('TRANSCRIBING NAV STEPS...', '');
                 extractAndRouteFromGrokText(text);
             } else if (mode === 'grok_question') {
                 el.grokQuestionInput.value = text;
                 setGrokStatus('READY', '');
                 speakPromptToGrok(text);
+            } else if (mode === 'where_to_go') {
+                handleWhereToGoVoiceResult(text);
             } else if (mode === 'driver_cmd') {
                 handleDriverVoiceCommand(text);
             }
         } else if (ev.type === 'listen_error' || ev.type === 'permission_required') {
             state.activeListenMode = null;
             el.btnVoiceCmd?.classList.remove('listening');
+            setWhereVoiceUi(false);
             setGrokStatus('MIC READY', '');
             if (ev.error) showToast(ev.error);
+        }
+    }
+
+    /**
+     * Grok Spoken Turn-by-Turn Navigation Step Parser
+     * Listens to Grok's transcribed reply and extracts structured on-screen driving steps
+     * (e.g. "Turn left onto Market Street", "In 500 feet turn right onto Van Ness Ave",
+     * "Continue straight on Oak St", "Take exit 2B", "Arrive at destination").
+     */
+    function classifyGrokStepManeuver(clause) {
+        const lower = clause.toLowerCase();
+        if (/\b(u[\s-]?turn|turn around|make a u)\b/.test(lower)) {
+            return { type: 'turn', modifier: 'uturn', icon: '↩️', tag: 'U-TURN' };
+        }
+        if (/\b(roundabout|traffic circle|rotary)\b/.test(lower)) {
+            return { type: 'roundabout', modifier: 'right', icon: '🔄', tag: 'ROUNDABOUT' };
+        }
+        if (/\b(arrive|you(?:'ve| have)? arrived|destination (?:is|will be)|on your (?:left|right)|you(?:'ll| will) see it)\b/.test(lower)) {
+            return { type: 'arrive', modifier: /\bleft\b/.test(lower) ? 'left' : 'right', icon: '🏁', tag: 'ARRIVE' };
+        }
+        if (/\b(exit|off[\s-]?ramp|take the ramp|take exit)\b/.test(lower)) {
+            return { type: 'off ramp', modifier: /\bleft\b/.test(lower) ? 'left' : 'right', icon: /\bleft\b/.test(lower) ? '↖️' : '↗️', tag: 'EXIT' };
+        }
+        if (/\b(merge|get on|enter (?:the )?(?:highway|freeway|interstate|i-\d+|us-\d+|hwy))\b/.test(lower)) {
+            return { type: 'merge', modifier: /\bleft\b/.test(lower) ? 'left' : (/\bright\b/.test(lower) ? 'right' : 'straight'), icon: '🔀', tag: 'MERGE' };
+        }
+        if (/\b(slight left|bear left|keep left|stay left|veer left|fork left)\b/.test(lower)) {
+            return { type: 'fork', modifier: 'slight left', icon: '↖️', tag: 'KEEP LEFT' };
+        }
+        if (/\b(slight right|bear right|keep right|stay right|veer right|fork right)\b/.test(lower)) {
+            return { type: 'fork', modifier: 'slight right', icon: '↗️', tag: 'KEEP RIGHT' };
+        }
+        if (/\b(turn left|make a left|take a left|take the .*? left|hang a left|go left|left (?:onto|on|to|at|toward))\b/.test(lower)) {
+            return { type: 'turn', modifier: 'left', icon: '⬅️', tag: 'TURN LEFT' };
+        }
+        if (/\b(turn right|make a right|take a right|take the .*? right|hang a right|go right|right (?:onto|on|to|at|toward))\b/.test(lower)) {
+            return { type: 'turn', modifier: 'right', icon: '➡️', tag: 'TURN RIGHT' };
+        }
+        if (/\b(head|start|depart|leave)\s+(?:north|south|east|west|northeast|northwest|southeast|southwest|straight|out|on|down|toward)\b/.test(lower)) {
+            return { type: 'depart', modifier: 'straight', icon: '🧭', tag: 'HEAD OUT' };
+        }
+        if (/\b(continue|go straight|keep going|keep straight|follow|stay on|proceed|drive|pass|cross)\b/.test(lower)) {
+            return { type: 'continue', modifier: 'straight', icon: '⬆️', tag: 'CONTINUE' };
+        }
+        return null;
+    }
+
+    function extractSpokenDistanceLabel(clause) {
+        const m = clause.match(/\b((?:in|for|after|about|around)\s+)?(\d+(?:\.\d+)?|a|one|half(?:\s+a)?|quarter(?:\s+a)?)\s*(miles?|mi|feet|foot|ft|meters?|m|kilometers?|km|blocks?|yards?|yd)\b/i);
+        if (m) {
+            return `${m[2]} ${m[3]}`.replace(/\s+/g, ' ').trim();
+        }
+        const landmark = clause.match(/\b(at the (?:next )?(?:traffic light|light|stop sign|intersection|corner|end of the road))\b/i);
+        if (landmark) return landmark[1];
+        return '';
+    }
+
+    function extractNavStepsFromGrokTranscript(rawText) {
+        const normalized = String(rawText || '')
+            .replace(/\r?\n+/g, '. ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (!normalized) return [];
+
+        // Split by sentence breaks, numbered steps, semicolons, and spoken connectors ("then", "after that", "next")
+        const rawSegments = normalized
+            .split(/(?:[.!?;]+|\b(?:step\s*\d+\s*[:.)-]|\d+\s*[.):-])\s*|,?\s+\b(?:and\s+then|then|after\s+that|next|followed\s+by|finally)\b[,\s]*)/gi)
+            .map((s) => s.trim())
+            .filter((s) => s.length >= 6);
+
+        // Also split chained directions joined with "and" + maneuver verb ("turn left onto Main St and turn right onto 2nd Ave")
+        const expanded = [];
+        rawSegments.forEach((seg) => {
+            const subParts = seg.split(/,?\s+\band\s+(?=(?:turn|make\s+a|take\s+(?:a|the|exit)|keep|stay|bear|slight|merge|continue|go\s+straight|follow|head|arrive|exit|make\s+a\s+u)\b)/i);
+            subParts.forEach((p) => {
+                const trimmed = p.trim();
+                if (trimmed.length >= 6) expanded.push(trimmed);
+            });
+        });
+
+        const steps = [];
+        expanded.forEach((rawClause) => {
+            // Strip conversational lead-in before the maneuver verb
+            let clause = rawClause
+                .replace(/^(?:sure|okay|ok|alright|great|here(?:'s| are)(?: the)?(?: turn[- ]by[- ]turn)?(?: driving)? directions?(?: to [^:,-]+)?|to get there|from here|first|second|third|start by|you(?:'ll| will| should| can)?(?: want to| need to)?)\s*[,:-]?\s*/i, '')
+                .replace(/^[,.\-•:\s]+|[,.\s]+$/g, '')
+                .trim();
+
+            if (clause.length < 5) return;
+            const maneuver = classifyGrokStepManeuver(clause);
+            if (!maneuver) return;
+
+            const distLabel = extractSpokenDistanceLabel(clause);
+            const prettyText = clause.charAt(0).toUpperCase() + clause.slice(1);
+
+            // Avoid near-duplicate consecutive steps
+            const prev = steps[steps.length - 1];
+            if (prev && prev.instruction.toLowerCase() === prettyText.toLowerCase()) return;
+
+            steps.push({
+                id: `gstep_${steps.length + 1}`,
+                instruction: prettyText,
+                distanceText: distLabel || `Step ${steps.length + 1}`,
+                icon: maneuver.icon,
+                tag: maneuver.tag,
+                maneuver: { type: maneuver.type, modifier: maneuver.modifier }
+            });
+        });
+
+        return steps;
+    }
+
+    function renderGrokStepsCard(steps) {
+        if (!el.grokStepsCard || !el.grokStepsList) return;
+        if (!steps || steps.length === 0) {
+            el.grokStepsCard.classList.add('hidden');
+            el.grokStepsList.innerHTML = '';
+            return;
+        }
+        el.grokStepsCard.classList.remove('hidden');
+        if (el.grokStepsCountPill) {
+            el.grokStepsCountPill.textContent = `${steps.length} step${steps.length === 1 ? '' : 's'} transcribed`;
+        }
+        el.grokStepsList.innerHTML = steps.map((s, idx) => `
+            <li class="grok-step-row ${idx === state.grokNavActiveIdx ? 'active' : ''}" data-gstep-idx="${idx}">
+                <span class="grok-step-num">${idx + 1}</span>
+                <span class="grok-step-ico" aria-hidden="true">${s.icon}</span>
+                <span class="grok-step-body">
+                    <span class="grok-step-text">${escapeHtml(s.instruction)}</span>
+                    <span class="grok-step-dist">${escapeHtml(s.tag)}${s.distanceText && s.distanceText !== `Step ${idx + 1}` ? ` • ${escapeHtml(s.distanceText)}` : ''}</span>
+                </span>
+            </li>
+        `).join('');
+
+        el.grokStepsList.querySelectorAll('.grok-step-row').forEach((row) => {
+            row.addEventListener('click', () => {
+                const idx = Number(row.dataset.gstepIdx || 0);
+                state.grokNavActiveIdx = Math.max(0, Math.min(state.grokNavSteps.length - 1, idx));
+                renderGrokNavBanner();
+                renderGrokStepsCard(state.grokNavSteps);
+                speak(state.grokNavSteps[state.grokNavActiveIdx]?.instruction || '');
+            });
+        });
+    }
+
+    function previewGrokNavStepsLive(partialText) {
+        const steps = extractNavStepsFromGrokTranscript(partialText);
+        if (steps.length > 0) {
+            state.grokNavSteps = steps;
+            if (state.grokNavActiveIdx >= steps.length) state.grokNavActiveIdx = 0;
+            renderGrokStepsCard(steps);
+            renderGrokNavBanner();
+        }
+    }
+
+    function activateGrokNavSteps(steps, rawTranscript = '', closeModal = false) {
+        state.grokNavSteps = Array.isArray(steps) ? steps : [];
+        state.grokNavActiveIdx = 0;
+        state.grokNavRawTranscript = rawTranscript || '';
+        renderGrokStepsCard(state.grokNavSteps);
+        renderGrokNavBanner();
+        if (state.grokNavSteps.length > 0) {
+            renderStepsDrawerFromGrok();
+            syncGrokStepsToTextHud();
+            if (closeModal) el.grokModal?.classList.add('hidden');
+        }
+    }
+
+    function renderGrokNavBanner() {
+        if (!el.grokNavBanner) return;
+        const steps = state.grokNavSteps || [];
+        if (steps.length === 0) {
+            el.grokNavBanner.classList.add('hidden');
+            return;
+        }
+        const idx = Math.max(0, Math.min(steps.length - 1, state.grokNavActiveIdx));
+        state.grokNavActiveIdx = idx;
+        const cur = steps[idx];
+        const next = steps[idx + 1];
+
+        el.grokNavBanner.classList.remove('hidden');
+        if (el.grokNavCounter) el.grokNavCounter.textContent = `Step ${idx + 1} of ${steps.length}`;
+        if (el.grokNavIcon) el.grokNavIcon.textContent = cur.icon || '⬆️';
+        if (el.grokNavDist) el.grokNavDist.textContent = cur.distanceText || `Step ${idx + 1}`;
+        if (el.grokNavActionTag) el.grokNavActionTag.textContent = cur.tag || 'GROK';
+        if (el.grokNavInstruction) el.grokNavInstruction.textContent = cur.instruction;
+        if (el.grokNavThen) {
+            el.grokNavThen.textContent = next
+                ? `Then → ${next.icon} ${next.instruction}`
+                : 'Final transcribed Grok navigation step';
+        }
+        if (el.btnGrokStepPrev) el.btnGrokStepPrev.disabled = idx <= 0;
+        if (el.btnGrokStepNext) el.btnGrokStepNext.disabled = idx >= steps.length - 1;
+        syncGrokStepsToTextHud();
+    }
+
+    function renderStepsDrawerFromGrok() {
+        if (!el.stepsList || state.route || state.grokNavSteps.length === 0) return;
+        el.stepsList.innerHTML = state.grokNavSteps.map((s, idx) => `
+            <li class="step-item ${idx === state.grokNavActiveIdx ? 'active' : ''}" data-gdrawer-idx="${idx}">
+                <span>${s.icon} ${escapeHtml(s.instruction)}</span>
+                <span class="step-item-dist">${escapeHtml(s.distanceText || s.tag)}</span>
+            </li>
+        `).join('');
+        el.stepsList.querySelectorAll('.step-item[data-gdrawer-idx]').forEach((item) => {
+            item.addEventListener('click', () => {
+                state.grokNavActiveIdx = Number(item.dataset.gdrawerIdx || 0);
+                renderGrokNavBanner();
+                renderStepsDrawerFromGrok();
+            });
+        });
+    }
+
+    function syncGrokStepsToTextHud() {
+        if (state.route || !state.grokNavSteps || state.grokNavSteps.length === 0) return;
+        const syntheticRoute = {
+            id: `grok_steps_${state.grokNavSteps.length}_${state.grokNavSteps[0]?.instruction?.slice(0, 12) || ''}`,
+            destName: 'Grok Transcribed Route',
+            stops: [{ name: state.currentAreaLabel || 'Current Location' }],
+            steps: state.grokNavSteps.map((s) => ({
+                instruction: s.instruction,
+                distance: 0,
+                distanceLabelOverride: s.distanceText || s.tag,
+                maneuver: s.maneuver
+            }))
+        };
+        syncTextOnlyHud({
+            hasRoute: true,
+            syntheticRoute,
+            routeId: syntheticRoute.id,
+            stepIdx: state.grokNavActiveIdx,
+            steps: syntheticRoute.steps,
+            destName: `🤖 GROK VOICE NAV • STEP ${state.grokNavActiveIdx + 1}/${state.grokNavSteps.length}`,
+            maneuverDist: state.grokNavSteps[state.grokNavActiveIdx]?.distanceText || `STEP ${state.grokNavActiveIdx + 1}`,
+            etaText: `${state.grokNavSteps.length} steps`,
+            remDistText: 'GROK AI',
+            arrivalText: 'LIVE VOICE'
+        });
+    }
+
+    function stepGrokNav(delta) {
+        if (!state.grokNavSteps || state.grokNavSteps.length === 0) return;
+        const nextIdx = Math.max(0, Math.min(state.grokNavSteps.length - 1, state.grokNavActiveIdx + delta));
+        if (nextIdx === state.grokNavActiveIdx) return;
+        state.grokNavActiveIdx = nextIdx;
+        renderGrokNavBanner();
+        renderGrokStepsCard(state.grokNavSteps);
+        renderStepsDrawerFromGrok();
+        speak(state.grokNavSteps[nextIdx].instruction);
+    }
+
+    function clearGrokNavSteps() {
+        state.grokNavSteps = [];
+        state.grokNavActiveIdx = 0;
+        state.grokNavRawTranscript = '';
+        el.grokNavBanner?.classList.add('hidden');
+        el.grokStepsCard?.classList.add('hidden');
+        if (!state.route) {
+            state.lastTimelineRenderKey = '';
+            syncTextOnlyHud({ hasRoute: false });
         }
     }
 
@@ -3350,7 +3509,7 @@
         addrMatches.forEach((m) => addCandidate(m, 100));
 
         // 2) Venue + "at / on / located at" + Address/Street
-        const venueAtRegex = /(?:try|recommend|check out|head to|visit|go to|stop by|how about|called|named)\s+(?:the\s+)?([A-Za-z0-9&'.\-\s]{3,48}?)\s+(?:located\s+)?(?:at|on|near|in)\s+([A-Za-z0-9&',.\-\s]{4,60}?)(?:[.!?;]|$|\s+(?:it|they|which|for|and\s+they))/gi;
+        const venueAtRegex = /(?:try|recommend|check out|head to|visit|go to|stop by|how about|called|named|arrive at)\s+(?:the\s+)?([A-Za-z0-9&'.\-\s]{3,48}?)\s+(?:located\s+)?(?:at|on|near|in)\s+([A-Za-z0-9&',.\-\s]{4,60}?)(?:[.!?;]|$|\s+(?:it|they|which|for|and\s+they))/gi;
         let match;
         while ((match = venueAtRegex.exec(text)) !== null) {
             addCandidate(`${match[1].trim()} ${match[2].trim()}`, 95);
@@ -3365,13 +3524,13 @@
         }
 
         // 4) Conversational recommendation verb followed by place name
-        const verbVenueRegex = /(?:recommend|suggest|try|check out|head to|visit|go to|stop at|eat at|how about)\s+(?:the\s+)?([A-Z][A-Za-z0-9&'.\-]+(?:\s+(?:[A-Z][A-Za-z0-9&'.\-]+|&|of|the|at)){0,5})/g;
+        const verbVenueRegex = /(?:recommend|suggest|try|check out|head to|visit|go to|stop at|eat at|how about|arrive at)\s+(?:the\s+)?([A-Z][A-Za-z0-9&'.\-]+(?:\s+(?:[A-Z][A-Za-z0-9&'.\-]+|&|of|the|at)){0,5})/g;
         while ((match = verbVenueRegex.exec(text)) !== null) {
             addCandidate(match[1], 78);
         }
 
         // 5) Capitalized multi-word proper nouns (excluding common greetings/fillers)
-        const stopPhrases = /^(Hey Grok|Sure Thing|Great Choice|You Should|Right Now|San Francisco|United States|I Recommend|One Great)$/i;
+        const stopPhrases = /^(Hey Grok|Sure Thing|Great Choice|You Should|Right Now|San Francisco|United States|I Recommend|One Great|Turn Left|Turn Right|Keep Left|Keep Right|Take Exit)$/i;
         const properRegex = /\b([A-Z][A-Za-z0-9'.\-]+(?:\s+(?:[A-Z][A-Za-z0-9'.\-]+|&|Co\.?)){1,4})\b/g;
         while ((match = properRegex.exec(text)) !== null) {
             if (!stopPhrases.test(match[1].trim())) addCandidate(match[1], 65);
@@ -3386,18 +3545,28 @@
     async function extractAndRouteFromGrokText(transcript) {
         const clean = (transcript || '').trim();
         if (!clean) {
-            showToast('No Grok text to parse yet');
+            showToast('No Grok transcript yet — tap Listen to Grok first');
             return;
         }
         cancelGrokRedirectCountdown();
-        setGrokStatus('VERIFYING ADDRESS...', '');
 
+        // 1) Extract spoken turn-by-turn navigation steps (e.g. "Turn left onto...", "Turn right onto...")
+        const parsedSteps = extractNavStepsFromGrokTranscript(clean);
+        if (parsedSteps.length > 0) {
+            activateGrokNavSteps(parsedSteps, clean, false);
+            setGrokStatus(`${parsedSteps.length} NAV STEP${parsedSteps.length > 1 ? 'S' : ''} READY`, '');
+            showToast(`🧭 Transcribed ${parsedSteps.length} Grok nav step${parsedSteps.length > 1 ? 's' : ''} onto app HUD!`);
+        } else {
+            renderGrokStepsCard([]);
+            setGrokStatus('VERIFYING ADDRESS...', '');
+        }
+
+        // 2) Also try extracting a destination place/address so user can lock onto the 3D map route
         const candidates = extractCandidateQueriesFromTranscript(clean);
         let bestPlace = null;
         let bestScore = -Infinity;
 
         for (const cand of candidates) {
-            // Check local quick places first for instant offline match
             const lowerQ = cand.q.toLowerCase();
             const quickHit = QUICK_PLACES.find((p) =>
                 p.name.toLowerCase().includes(lowerQ) || lowerQ.includes(p.name.toLowerCase().split('—')[0].trim())
@@ -3407,7 +3576,6 @@
 
             for (const h of hits.slice(0, 3)) {
                 const distMeters = haversineMeters(state.pos.lat, state.pos.lng, h.lat, h.lng);
-                // Strongly prefer places within 80km of the car
                 const proximityBonus = distMeters < 5000 ? 60 : distMeters < 25000 ? 40 : distMeters < 80000 ? 15 : -40;
                 const score = cand.priority + proximityBonus - distMeters / 8000;
                 if (score > bestScore) {
@@ -3419,20 +3587,31 @@
         }
 
         if (!bestPlace) {
-            setGrokStatus('NO ADDRESS FOUND', '');
-            showToast('Could not locate a specific place in Grok reply — try asking Grok for the street address');
+            if (parsedSteps.length > 0) {
+                el.grokResultCard?.classList.add('hidden');
+                speak(`Transcribed ${parsedSteps.length} navigation steps from Grok. First: ${parsedSteps[0].instruction}`);
+            } else {
+                setGrokStatus('NO STEPS OR ADDRESS FOUND', '');
+                showToast('Could not detect turn steps or a place — ask Grok for turn-by-turn directions or a street address');
+            }
             return;
         }
 
         state.grokPendingPlace = bestPlace;
-        setGrokStatus('DESTINATION LOCKED', '');
+        setGrokStatus(parsedSteps.length > 0 ? `${parsedSteps.length} STEPS + DESTINATION` : 'DESTINATION LOCKED', '');
         el.grokMatchName.textContent = bestPlace.name;
         el.grokMatchAddr.textContent = bestPlace.subtitle || `${bestPlace.lat.toFixed(5)}, ${bestPlace.lng.toFixed(5)}`;
         el.grokMatchMeta.textContent = `${formatDistance(bestPlace.distMeters)} away • Matched from Grok: "${bestPlace.matchedQuery}"`;
         el.grokResultCard.classList.remove('hidden');
 
-        speak(`Grok recommended ${bestPlace.name}, ${formatDistance(bestPlace.distMeters)} away. Redirecting in 6 seconds.`);
-        startGrokRedirectCountdown();
+        if (parsedSteps.length > 0) {
+            // Steps are already displayed live on the app HUD; keep destination card ready for 1-tap map routing
+            el.grokCountdownPill.textContent = 'Tap GO for 3D Map Route';
+            speak(`Transcribed ${parsedSteps.length} Grok navigation steps. First: ${parsedSteps[0].instruction}`);
+        } else {
+            speak(`Grok recommended ${bestPlace.name}, ${formatDistance(bestPlace.distMeters)} away. Redirecting in 6 seconds.`);
+            startGrokRedirectCountdown();
+        }
     }
 
     function startGrokRedirectCountdown() {
@@ -3467,30 +3646,11 @@
         if (asIntermediateStop && state.stops.length >= 2) {
             addIntermediateStop(place);
             showToast(`🤖 Added Grok pick as stop: ${place.name}`);
-            await computeMultiStopRoute(state.stops, state.demoRunning, true);
+            await computeMultiStopRoute(state.stops, true);
         } else {
             showToast(`🤖 Redirecting to Grok pick: ${place.name}`);
-            await loadRouteTo(place.lat, place.lng, place.name, state.demoRunning);
+            await loadRouteTo(place.lat, place.lng, place.name);
         }
-    }
-
-    async function demoGrokReply() {
-        const samples = [
-            'Hey! For an awesome meal nearby, I recommend trying Ferry Building Marketplace at 1 Ferry Building, San Francisco. Tons of great food stalls right on the water!',
-            'You should definitely check out Salesforce Tower at 415 Mission St, San Francisco — great coffee and lunch spots right in the park.',
-            'Head to Union Square at 333 Post St, San Francisco for dozens of top-rated restaurants and cafes.'
-        ];
-        const sample = samples[Math.floor(Math.random() * samples.length)];
-        el.grokTranscriptInput.value = '';
-        setGrokStatus('TRANSCRIBING GROK...', 'listening');
-
-        // Animate word-by-word live transcription so user sees real-time transcription in action
-        const words = sample.split(' ');
-        for (let i = 0; i < words.length; i++) {
-            el.grokTranscriptInput.value = words.slice(0, i + 1).join(' ');
-            await new Promise((r) => setTimeout(r, 42));
-        }
-        await extractAndRouteFromGrokText(sample);
     }
 
     async function handleDriverVoiceCommand(rawCmd) {
@@ -3499,13 +3659,14 @@
         showToast(`🎙️ Heard: "${cmd}"`);
 
         if (/\b(ask grok|hey grok|grok|good place to eat|hungry|restaurant|food|dinner|lunch|breakfast|coffee)\b/i.test(lower)) {
-            const need = cmd.replace(/^(hey|ok)?\s*ask\s+grok\s*(to|for|about)?\s*/i, '').trim() || 'a great place to eat nearby';
+            const need = cmd.replace(/^(hey|ok)?\s*ask\s+grok\s*(to|for|about)?\s*/i, '').trim() || 'step-by-step directions to a great place to eat nearby';
             openGrokModal(need);
             speakPromptToGrok(need);
             return;
         }
-        if (/\b(wrong turn|missed|reroute|re-route|recalculate)\b/i.test(lower)) {
-            simulateWrongTurn();
+        if (/\b(listen to grok|transcribe grok)\b/i.test(lower)) {
+            openGrokModal();
+            startVoiceListening('grok_reply');
             return;
         }
         if (/\b(text mode|text only|large text|big text)\b/i.test(lower)) {
@@ -3571,7 +3732,7 @@
             const hits = await geocodeAddress(addStopMatch[1], state.pos.lat, state.pos.lng);
             if (hits[0]) {
                 addIntermediateStop(hits[0]);
-                computeMultiStopRoute(state.stops, state.demoRunning, true);
+                computeMultiStopRoute(state.stops, true);
             }
             return;
         }
@@ -3579,7 +3740,7 @@
         const target = navMatch ? navMatch[1] : cmd;
         const hits = await geocodeAddress(target, state.pos.lat, state.pos.lng);
         if (hits[0]) {
-            await loadRouteTo(hits[0].lat, hits[0].lng, hits[0].name, state.demoRunning);
+            await loadRouteTo(hits[0].lat, hits[0].lng, hits[0].name);
         } else {
             el.searchInput.value = target;
             performTopSearch(target);
@@ -3604,11 +3765,163 @@
             localStorage.setItem('mtvm_battery_pct', String(state.startingBatteryPct));
             if (el.batterySlider) el.batterySlider.value = String(state.startingBatteryPct);
             if (el.batteryVal) el.batteryVal.textContent = `${state.startingBatteryPct}%`;
-            if (state.route) updateNavHud(state.demoProgressMeters);
+            if (state.route) updateNavHud(state.gpsProgressMeters);
         }
         if (cfg.styleId && cfg.styleId !== state.styleId) setMapStyle(cfg.styleId);
         if (typeof cfg.textOnlyMode === 'boolean' && cfg.textOnlyMode !== state.textOnlyMode) setTextOnlyMode(cfg.textOnlyMode, false);
         if (typeof cfg.orientationMode === 'string') window.VoltNavViewport?.setOrientationMode(cfg.orientationMode, false, false);
+    }
+
+    /* ========================================================================
+     * 10C. STARTUP "WHERE TO GO?" MODAL (ADDRESS INPUT, VOICE MIC & GROK)
+     * ======================================================================== */
+    let whereSearchTimer = null;
+    let whereSelectedPlace = null;
+
+    function openWhereToGoModal() {
+        if (!el.whereToGoModal) return;
+        closePopovers();
+        whereSelectedPlace = null;
+        if (el.whereToGoInput) el.whereToGoInput.value = '';
+        el.whereClear?.classList.add('hidden');
+        el.whereToGoResults?.classList.add('hidden');
+        setWhereVoiceUi(false);
+        renderWhereRecentDestinations();
+        el.whereToGoModal.classList.remove('hidden');
+    }
+
+    function closeWhereToGoModal() {
+        if (state.activeListenMode === 'where_to_go') stopAllVoiceActivity();
+        el.whereToGoModal?.classList.add('hidden');
+    }
+
+    function setWhereVoiceUi(listening, statusMsg = '') {
+        el.btnWhereVoice?.classList.toggle('listening', Boolean(listening));
+        if (el.whereVoiceBtnLabel) {
+            el.whereVoiceBtnLabel.textContent = listening ? 'Stop' : 'Voice';
+        }
+        if (el.whereVoiceStatus) {
+            el.whereVoiceStatus.classList.toggle('hidden', !listening);
+            if (listening && el.whereVoiceStatusText) {
+                el.whereVoiceStatusText.textContent = statusMsg || 'Listening — speak an address or place name...';
+            }
+        }
+    }
+
+    function renderWhereRecentDestinations() {
+        if (!el.whereRecentWrap || !el.whereRecentList) return;
+        const recent = [];
+        (state.history || []).forEach((h) => {
+            const dest = h.stops?.[h.stops.length - 1];
+            if (!dest || typeof dest.lat !== 'number' || typeof dest.lng !== 'number') return;
+            if (!recent.some((r) => r.name.toLowerCase() === dest.name.toLowerCase())) {
+                recent.push(dest);
+            }
+        });
+        const top = recent.slice(0, 4);
+        if (top.length === 0) {
+            el.whereRecentWrap.classList.add('hidden');
+            el.whereRecentList.innerHTML = '';
+            return;
+        }
+        el.whereRecentWrap.classList.remove('hidden');
+        el.whereRecentList.innerHTML = top.map((dest, idx) => `
+            <button class="where-recent-chip" data-recent-idx="${idx}" title="${escapeHtml(dest.subtitle || dest.name)}">📍 ${escapeHtml(dest.name)}</button>
+        `).join('');
+        el.whereRecentList.querySelectorAll('.where-recent-chip').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const target = top[Number(btn.dataset.recentIdx || 0)];
+                if (!target) return;
+                closeWhereToGoModal();
+                loadRouteTo(target.lat, target.lng, target.name);
+            });
+        });
+    }
+
+    async function performWhereToGoSearch(query) {
+        const q = (query || '').trim();
+        if (q.length < 2) {
+            el.whereToGoResults?.classList.add('hidden');
+            return;
+        }
+        const hits = await geocodeAddress(q, state.pos.lat, state.pos.lng);
+        if (!el.whereToGoResults) return;
+        if (!hits.length) {
+            el.whereToGoResults.innerHTML = `<div class="where-result-item"><span class="where-result-title">No matching address found</span><span class="where-result-sub">Try a full street address, city, or tap Ask &amp; Listen to Grok</span></div>`;
+            el.whereToGoResults.classList.remove('hidden');
+            return;
+        }
+        el.whereToGoResults.innerHTML = hits.slice(0, 5).map((h, i) => `
+            <button class="where-result-item" data-widx="${i}" role="option">
+                <span class="where-result-title">${escapeHtml(h.name)}</span>
+                <span class="where-result-sub">${escapeHtml(h.subtitle || `${h.lat.toFixed(4)}, ${h.lng.toFixed(4)}`)}</span>
+            </button>
+        `).join('');
+        el.whereToGoResults.classList.remove('hidden');
+        el.whereToGoResults.querySelectorAll('.where-result-item[data-widx]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const picked = hits[Number(btn.dataset.widx || 0)];
+                if (!picked) return;
+                whereSelectedPlace = picked;
+                if (el.whereToGoInput) el.whereToGoInput.value = picked.name;
+                el.whereToGoResults.classList.add('hidden');
+                closeWhereToGoModal();
+                loadRouteTo(picked.lat, picked.lng, picked.name);
+            });
+        });
+    }
+
+    async function submitWhereToGo() {
+        if (whereSelectedPlace) {
+            const p = whereSelectedPlace;
+            closeWhereToGoModal();
+            await loadRouteTo(p.lat, p.lng, p.name);
+            return;
+        }
+        const q = (el.whereToGoInput?.value || '').trim();
+        if (!q) {
+            showToast('Type an address or tap 🎙️ Voice to speak your destination');
+            el.whereToGoInput?.focus();
+            return;
+        }
+        showToast(`Finding route to "${q}"...`);
+        const hits = await geocodeAddress(q, state.pos.lat, state.pos.lng);
+        if (hits[0]) {
+            closeWhereToGoModal();
+            await loadRouteTo(hits[0].lat, hits[0].lng, hits[0].name);
+        } else {
+            showToast(`Could not locate "${q}" — try adding a street or city name`);
+        }
+    }
+
+    async function handleWhereToGoVoiceResult(spokenText) {
+        const clean = (spokenText || '').trim();
+        if (!clean) return;
+        const lower = clean.toLowerCase();
+
+        // If user says "ask Grok..." or "listen to Grok", jump straight into Grok voice bridge!
+        if (/\b(ask grok|hey grok|grok|listen to grok)\b/i.test(lower)) {
+            closeWhereToGoModal();
+            const need = clean.replace(/^(hey|ok)?\s*(?:ask|listen to)\s+grok\s*(to|for|about)?\s*/i, '').trim();
+            openGrokModal(need);
+            if (/\blisten to grok\b/i.test(lower)) startVoiceListening('grok_reply');
+            else speakPromptToGrok(need || 'step-by-step directions to a great place nearby');
+            return;
+        }
+
+        const stripped = clean.replace(/^(?:navigate\s+to|take\s+me\s+to|drive\s+to|go\s+to|route\s+to|directions\s+to)\s+/i, '').trim() || clean;
+        if (el.whereToGoInput) el.whereToGoInput.value = stripped;
+        el.whereClear?.classList.remove('hidden');
+        showToast(`🎙️ Routing to "${stripped}"...`);
+
+        const hits = await geocodeAddress(stripped, state.pos.lat, state.pos.lng);
+        if (hits[0]) {
+            closeWhereToGoModal();
+            await loadRouteTo(hits[0].lat, hits[0].lng, hits[0].name);
+        } else {
+            await performWhereToGoSearch(stripped);
+            showToast(`Couldn't find "${stripped}" — pick a suggestion or edit the address`);
+        }
     }
 
     window.VoltNavMap = {
@@ -3641,17 +3954,17 @@
         backtrackToTrailhead,
         openSafetyHub: openSafetyHubModal,
         openSafetyDisclaimer: () => openSafetyDisclaimer(true),
+        openWhereToGo: openWhereToGoModal,
         openPlanner: openPlannerModal,
         openHistory: openHistoryModal,
         openGrok: openGrokModal,
         askGrok: (q) => { openGrokModal(q); speakPromptToGrok(q); },
-        simulateWrongTurn,
+        listenToGrok: () => { openGrokModal(); startVoiceListening('grok_reply'); },
+        parseGrokNavSteps: (txt) => extractAndRouteFromGrokText(txt),
         saveParkedNow: () => saveParkedLocation(state.pos.lat, state.pos.lng, false),
-        startDemoDrive,
-        stopDemoDrive,
         toggleEvLayer,
         cycleCameraMode,
-        navigateTo: (lat, lng, name, simulate = false) => loadRouteTo(lat, lng, name || 'Destination', simulate),
+        navigateTo: (lat, lng, name) => loadRouteTo(lat, lng, name || 'Destination'),
         updateTelemetry: (lat, lng, speedMps, heading) => applyIncomingTelemetry({ lat, lng, speedMps, heading }, 'COMPANION'),
         applySettings: applyExternalSettings,
         openSettings: () => openSettingsModal(false)
@@ -3687,17 +4000,69 @@
         // Low EV Battery Insert Fast Charger
         el.btnInsertCharger?.addEventListener('click', insertNearestChargerStop);
 
-        // Quick Chips & Grok / Wrong Turn / Planner / History triggers
+        // Quick Chips & Grok / Where to Go / Planner / History triggers
         el.chipGrokQuick?.addEventListener('click', () => openGrokModal());
         el.btnGrok?.addEventListener('click', () => openGrokModal());
         el.btnTextHudQuick?.addEventListener('click', () => setTextOnlyMode(!state.textOnlyMode, true));
-        el.chipWrongTurn?.addEventListener('click', simulateWrongTurn);
+        el.btnWhereQuick?.addEventListener('click', openWhereToGoModal);
         el.btnOpenPlannerTop.addEventListener('click', openPlannerModal);
         el.chipPlannerQuick.addEventListener('click', openPlannerModal);
         el.chipHistoryQuick.addEventListener('click', openHistoryModal);
         el.btnPlanner.addEventListener('click', openPlannerModal);
         el.btnHistory.addEventListener('click', openHistoryModal);
         el.btnTripEdit.addEventListener('click', openPlannerModal);
+
+        // Startup "Where to Go?" Modal Bindings (Address, Voice Mic, Grok)
+        el.btnCloseWhereToGo?.addEventListener('click', closeWhereToGoModal);
+        el.btnWhereSkip?.addEventListener('click', closeWhereToGoModal);
+        el.whereToGoModal?.addEventListener('click', (e) => {
+            if (e.target === el.whereToGoModal) closeWhereToGoModal();
+        });
+        el.whereToGoInput?.addEventListener('input', () => {
+            whereSelectedPlace = null;
+            const val = el.whereToGoInput.value;
+            el.whereClear?.classList.toggle('hidden', val.length === 0);
+            clearTimeout(whereSearchTimer);
+            whereSearchTimer = setTimeout(() => performWhereToGoSearch(val), 240);
+        });
+        el.whereToGoInput?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                clearTimeout(whereSearchTimer);
+                submitWhereToGo();
+            }
+        });
+        el.whereClear?.addEventListener('click', () => {
+            whereSelectedPlace = null;
+            if (el.whereToGoInput) el.whereToGoInput.value = '';
+            el.whereClear.classList.add('hidden');
+            el.whereToGoResults?.classList.add('hidden');
+        });
+        el.btnWhereVoice?.addEventListener('click', () => {
+            if (state.activeListenMode === 'where_to_go') stopAllVoiceActivity();
+            else startVoiceListening('where_to_go');
+        });
+        el.btnWhereGo?.addEventListener('click', submitWhereToGo);
+        el.btnWhereGrok?.addEventListener('click', () => {
+            closeWhereToGoModal();
+            openGrokModal();
+        });
+
+        // Grok Live Transcribed Navigation Steps Banner Controls
+        el.btnGrokStepPrev?.addEventListener('click', () => stepGrokNav(-1));
+        el.btnGrokStepNext?.addEventListener('click', () => stepGrokNav(1));
+        el.btnGrokStepSpeak?.addEventListener('click', () => {
+            const cur = state.grokNavSteps[state.grokNavActiveIdx];
+            if (cur) speak(cur.instruction);
+        });
+        el.btnGrokHudAll?.addEventListener('click', () => {
+            renderStepsDrawerFromGrok();
+            el.stepsDrawer?.classList.toggle('hidden');
+        });
+        el.btnGrokHudListen?.addEventListener('click', () => {
+            openGrokModal();
+            startVoiceListening('grok_reply');
+        });
+        el.btnGrokHudClose?.addEventListener('click', clearGrokNavSteps);
 
         document.querySelectorAll('.poi-chip[data-poi]').forEach((chip) => {
             chip.addEventListener('click', () => {
@@ -3735,9 +4100,26 @@
         el.btnGrokDictateQ?.addEventListener('click', () => startVoiceListening('grok_question'));
         el.btnSpeakToGrok?.addEventListener('click', () => speakPromptToGrok());
         el.btnListenGrok?.addEventListener('click', () => startVoiceListening('grok_reply'));
-        el.btnDemoGrokReply?.addEventListener('click', demoGrokReply);
+        el.btnClearGrokTranscript?.addEventListener('click', () => {
+            el.grokTranscriptInput.value = '';
+            el.grokResultCard?.classList.add('hidden');
+            clearGrokNavSteps();
+            setGrokStatus('READY', '');
+        });
         el.btnParseGrok?.addEventListener('click', () => extractAndRouteFromGrokText(el.grokTranscriptInput.value));
         el.btnStopGrokVoice?.addEventListener('click', stopAllVoiceActivity);
+        el.btnGrokShowStepsHud?.addEventListener('click', () => {
+            if (state.grokNavSteps.length > 0) {
+                activateGrokNavSteps(state.grokNavSteps, el.grokTranscriptInput.value, true);
+                showToast(`🧭 Showing ${state.grokNavSteps.length} Grok steps on app HUD`);
+            }
+        });
+        el.btnGrokReadSteps?.addEventListener('click', () => {
+            if (state.grokNavSteps.length > 0) {
+                const spoken = state.grokNavSteps.map((s, i) => `Step ${i + 1}: ${s.instruction}`).join('. ');
+                speak(spoken);
+            }
+        });
         el.btnGrokGoNow?.addEventListener('click', () => confirmGrokRedirect(false));
         el.btnGrokAddStop?.addEventListener('click', () => confirmGrokRedirect(true));
         el.btnGrokCancelRedirect?.addEventListener('click', () => {
@@ -3763,8 +4145,7 @@
             showToast('Route order reversed');
         });
         el.btnResetParkedStart.addEventListener('click', resetStartToParked);
-        el.btnPlannerGo.addEventListener('click', () => computeMultiStopRoute(state.stops, false, true));
-        el.btnPlannerDemo.addEventListener('click', () => computeMultiStopRoute(state.stops, true, true));
+        el.btnPlannerGo.addEventListener('click', () => computeMultiStopRoute(state.stops, true));
 
         // History Modal Actions
         el.btnCloseHistory.addEventListener('click', () => el.historyDrawer.classList.add('hidden'));
@@ -3779,8 +4160,7 @@
             showToast('Navigation history cleared');
         });
 
-        // Demo, Dock & Trip controls
-        el.btnDemoQuick.addEventListener('click', startDemoDrive);
+        // Dock & Trip controls
         el.btnCameraMode.addEventListener('click', cycleCameraMode);
         el.btnCarStudio?.addEventListener('click', () => openCarStudioPopover(false));
         el.btnCarReset?.addEventListener('click', () => {
@@ -3830,17 +4210,13 @@
         el.btnClosePlace.addEventListener('click', () => el.placeCard.classList.add('hidden'));
         el.btnRoutePlace.addEventListener('click', () => {
             if (!state.selectedPlace) return;
-            loadRouteTo(state.selectedPlace.lat, state.selectedPlace.lng, state.selectedPlace.name, false);
+            loadRouteTo(state.selectedPlace.lat, state.selectedPlace.lng, state.selectedPlace.name);
         });
         el.btnAddPlaceStop.addEventListener('click', () => {
             if (!state.selectedPlace) return;
             addIntermediateStop(state.selectedPlace);
             el.placeCard.classList.add('hidden');
             openPlannerModal();
-        });
-        el.btnDemoPlace.addEventListener('click', () => {
-            if (!state.selectedPlace) return;
-            loadRouteTo(state.selectedPlace.lat, state.selectedPlace.lng, state.selectedPlace.name, true);
         });
 
         // Settings Modal
@@ -3852,7 +4228,7 @@
             if (el.batteryVal) el.batteryVal.textContent = `${state.startingBatteryPct}%`;
             localStorage.setItem('mtvm_battery_pct', String(state.startingBatteryPct));
             window.VoltNavAndroidBridge?.saveStartingBatteryPct?.(state.startingBatteryPct);
-            if (state.route) updateNavHud(state.demoProgressMeters);
+            if (state.route) updateNavHud(state.gpsProgressMeters);
         });
         el.carPaintSwatches?.querySelectorAll('.paint-swatch[data-color]').forEach((btn) => {
             btn.addEventListener('click', () => setCarColor(btn.dataset.color, null, true));
@@ -3874,13 +4250,12 @@
         });
         el.toggleTextOnlyMode.addEventListener('change', () => setTextOnlyMode(el.toggleTextOnlyMode.checked, true));
         el.btnTextHudGrok?.addEventListener('click', () => openGrokModal());
-        el.btnTextHudWrongTurn?.addEventListener('click', simulateWrongTurn);
         el.btnTextHudIdleGrok?.addEventListener('click', () => openGrokModal());
         el.btnTextHudPlanner.addEventListener('click', openPlannerModal);
         el.btnTextHudSettings.addEventListener('click', () => openSettingsModal(false));
         el.btnExitTextHud.addEventListener('click', () => setTextOnlyMode(false, true));
         el.btnTextHudMap.addEventListener('click', () => setTextOnlyMode(false, true));
-        el.btnTextHudDemo.addEventListener('click', () => startDemoDrive());
+        el.btnTextHudWhere?.addEventListener('click', openWhereToGoModal);
 
         el.btnSaveGrokKey?.addEventListener('click', () => {
             const key = el.grokApiKeyInput.value.trim();
@@ -3975,10 +4350,6 @@
 
         // 4-Edge Swipe Clean Cockpit, Left/Right Docks & Bottom Quick Strip Controls
         el.toggleGestureHud?.addEventListener('change', () => setGestureHud(el.toggleGestureHud.checked));
-        el.btnWrongTurnDock?.addEventListener('click', () => {
-            closeAllEdgeDrawers();
-            simulateWrongTurn();
-        });
         el.btnCloseTopDrawer?.addEventListener('click', () => setEdgeDrawer('top', false));
         el.btnCloseBottomDrawer?.addEventListener('click', () => setEdgeDrawer('bottom', false));
         el.gestureHintPill?.addEventListener('click', hideGestureHint);
@@ -3996,10 +4367,9 @@
         wireEdgeHandleTap(el.edgeHandleBottom, 'bottom');
 
         // Bottom Swipe-Up Tray Quick Command Buttons
-        el.btnBtmDemo?.addEventListener('click', () => {
-            if (state.demoRunning) stopDemoDrive();
-            else startDemoDrive();
+        el.btnBtmWhere?.addEventListener('click', () => {
             setEdgeDrawer('bottom', false);
+            openWhereToGoModal();
         });
         el.btnBtmPark?.addEventListener('click', () => {
             saveParkedLocation(state.pos.lat, state.pos.lng, false);
@@ -4238,20 +4608,6 @@
                 showToast(`⏱️ Full-screen fill goal set to ${mins} min driving`);
             });
         });
-        el.btnSeasonBoost?.addEventListener('click', () => {
-            if (!state.seasonFx) return;
-            if (state.seasonFx.getMode() === 'off') {
-                applySeasonMode('snow', false);
-            }
-            if (!state.seasonFx.isAccumulateEnabled()) {
-                state.seasonFx.setAccumulateEnabled(true);
-            }
-            const goalSec = state.seasonFx.getFillGoalMinutes() * 60;
-            const st = state.seasonFx.addDriveSeconds(goalSec * 0.15);
-            window.VoltNavSfx?.playCustomizePop(1.12);
-            syncSeasonsUi();
-            showToast(`${st.icon} ${st.stackNoun}: ${st.fillPercent}% stacked (${st.drivingMinutes.toFixed(1)}m)`);
-        });
         el.btnSeasonResetAccum?.addEventListener('click', () => {
             state.seasonFx?.resetAccumulation();
             window.VoltNavSfx?.playUiTap();
@@ -4359,7 +4715,7 @@
             el.btnSettings,
             el.btnAllClear, el.chipAllClear,
             el.btnTextHudQuick,
-            el.chipWrongTurn
+            el.btnWhereQuick
         ].forEach((node) => {
             node?.addEventListener('click', () => {
                 if (state.gestureHud) closeAllEdgeDrawers();
@@ -4401,8 +4757,14 @@
         if (state.textOnlyMode) {
             closePopovers();
             state.lastTimelineRenderKey = '';
-            syncTextOnlyHud({ hasRoute: Boolean(state.route) });
-            if (state.route) updateNavHud(state.demoProgressMeters);
+            if (state.route) {
+                syncTextOnlyHud({ hasRoute: true });
+                updateNavHud(state.gpsProgressMeters);
+            } else if (state.grokNavSteps.length > 0) {
+                syncGrokStepsToTextHud();
+            } else {
+                syncTextOnlyHud({ hasRoute: false });
+            }
             showToast('Auto-Scrolling Text-Only Navigation Mode ON');
         } else {
             showToast('3D Virtual Map View Restored');
@@ -4420,7 +4782,8 @@
      */
     function syncTextOnlyHud(info) {
         if (!el.textOnlyHud) return;
-        const hasRoute = Boolean(info && info.hasRoute && state.route);
+        const activeRoute = (info && info.syntheticRoute) || state.route;
+        const hasRoute = Boolean(info && info.hasRoute && activeRoute);
         el.textHudTimelineWrap?.classList.toggle('hidden', !hasRoute);
         el.textHudIdle?.classList.toggle('hidden', hasRoute);
         if (!hasRoute) {
@@ -4435,7 +4798,7 @@
         if (info.remDistText) el.textHudRemDist.textContent = info.remDistText;
         if (info.arrivalText) el.textHudArrival.textContent = info.arrivalText;
 
-        const r = state.route;
+        const r = activeRoute;
         const activeStepIdx = typeof info.stepIdx === 'number' ? info.stepIdx : state.activeStepIdx;
         const renderKey = `${r.id}:${activeStepIdx}`;
 
@@ -4463,7 +4826,7 @@
             ...route.steps.map((s) => ({
                 kind: 'step',
                 instruction: s.instruction,
-                distanceText: formatDistance(s.distance || 0),
+                distanceText: s.distanceLabelOverride || formatDistance(s.distance || 0),
                 iconHtml: getManeuverSvg(s.maneuver?.type, s.maneuver?.modifier),
                 maneuver: s.maneuver
             })),
@@ -4551,7 +4914,7 @@
         el.unitToggle.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.unit === unit));
         updateTelemetryHud();
         updateLiveCoordinatesHud();
-        if (state.route) updateNavHud(state.demoProgressMeters);
+        if (state.route) updateNavHud(state.gpsProgressMeters);
     }
 
     function updateVoiceButton() {
@@ -4738,6 +5101,7 @@
 
     function openSafetyDisclaimer(reviewOnly = false) {
         if (!el.safetyDisclaimerModal) return;
+        state.disclaimerReviewOnly = Boolean(reviewOnly);
         if (el.disclaimerCheckbox) {
             el.disclaimerCheckbox.checked = false;
         }
@@ -4752,12 +5116,16 @@
 
     function acceptSafetyDisclaimer() {
         if (!el.disclaimerCheckbox?.checked) return;
+        const wasReviewOnly = state.disclaimerReviewOnly;
+        state.disclaimerReviewOnly = false;
         try {
             sessionStorage.setItem('mtvm_disclaimer_accepted', '1');
         } catch (_) {}
         el.safetyDisclaimerModal?.classList.add('hidden');
         acquireWakeLock();
-        if (state.gestureHud) {
+        if (!wasReviewOnly && !state.route && state.grokNavSteps.length === 0) {
+            openWhereToGoModal();
+        } else if (state.gestureHud) {
             showGestureHint(4200);
         }
     }
@@ -4769,6 +5137,8 @@
         } catch (_) {}
         if (!accepted) {
             openSafetyDisclaimer(false);
+        } else if (!state.route && state.grokNavSteps.length === 0) {
+            openWhereToGoModal();
         }
     }
 
@@ -4870,9 +5240,9 @@
         if (el.tcAvgSpeed) el.tcAvgSpeed.textContent = `${avgVal} ${unitLabel}`;
         if (el.tcMaxSpeed) el.tcMaxSpeed.textContent = `${maxVal} ${unitLabel}`;
         if (el.tcGpsAcc) {
-            el.tcGpsAcc.textContent = state.demoRunning
-                ? '3D Demo'
-                : (ts.gpsAccuracy !== null ? `±${Math.round(ts.gpsAccuracy)} m` : (state.sourceMode === 'READY' ? 'Ready' : 'Locked'));
+            el.tcGpsAcc.textContent = ts.gpsAccuracy !== null
+                ? `±${Math.round(ts.gpsAccuracy)} m`
+                : (state.sourceMode === 'READY' ? 'Ready' : 'Locked');
         }
         if (el.tcAltitude) {
             el.tcAltitude.textContent = ts.altitudeMeters !== null
@@ -4901,7 +5271,7 @@
             }
             if (nearest) {
                 speak(`Routing to nearest fast charger, ${nearest.name}.`);
-                await loadRouteTo(nearest.lat, nearest.lng, nearest.name, state.demoRunning);
+                await loadRouteTo(nearest.lat, nearest.lng, nearest.name);
                 return;
             }
         }
@@ -4914,7 +5284,7 @@
             );
             const target = hits[0];
             speak(`Routing immediately to nearest ${target.name}.`);
-            await loadRouteTo(target.lat, target.lng, target.name, state.demoRunning);
+            await loadRouteTo(target.lat, target.lng, target.name);
         } else {
             showToast(`No nearby "${query}" found offline — check internet or dial emergency services`);
         }
@@ -5069,13 +5439,13 @@
         if (el.hikeAccuracy) {
             el.hikeAccuracy.textContent = state.tripStats.gpsAccuracy !== null
                 ? `±${Math.round(state.tripStats.gpsAccuracy)} m`
-                : (state.demoRunning ? 'Demo' : 'GPS');
+                : 'GPS';
         }
         if (el.hikeCrumbDist) el.hikeCrumbDist.textContent = formatDistance(computeBreadcrumbLengthMeters());
         if (el.hikeGpsStatus) {
             el.hikeGpsStatus.textContent = state.sourceMode === 'GPS' || state.sourceMode === 'COMPANION'
                 ? '🛰️ Live GPS Fix'
-                : (state.demoRunning ? '🥾 Demo Track' : '🛰️ GPS Ready');
+                : '🛰️ GPS Ready';
         }
         if (el.hikeTrailheadStatus) {
             if (state.hikeTrailhead) {
@@ -5377,7 +5747,7 @@
                 const wp = state.hikeWaypoints.find((w) => w.id === btn.dataset.wpGo);
                 if (!wp) return;
                 el.hikeModal?.classList.add('hidden');
-                loadRouteTo(wp.lat, wp.lng, wp.name, false);
+                loadRouteTo(wp.lat, wp.lng, wp.name);
             });
         });
         el.hikeWaypointsList.querySelectorAll('[data-wp-del]').forEach((btn) => {
@@ -5402,7 +5772,7 @@
         const dist = haversineMeters(state.pos.lat, state.pos.lng, target.lat, target.lng);
         const brg = computeBearing(state.pos.lat, state.pos.lng, target.lat, target.lng);
         speak(`Backtracking to trailhead, ${formatDistance(dist)} ${headingToCardinal(brg).split(' ')[0]}.`);
-        await loadRouteTo(target.lat, target.lng, '⛺ Trailhead / Basecamp', false);
+        await loadRouteTo(target.lat, target.lng, '⛺ Trailhead / Basecamp');
     }
 
     function setHikingMode(enabled) {
@@ -5699,9 +6069,8 @@
         if (el.seasonFxCanvas && window.VoltNavSeasons) {
             state.seasonFx = window.VoltNavSeasons.create(el.seasonFxCanvas, {
                 getDriveTelemetry: () => ({
-                    isDriving: state.pos.speedMps >= 0.8 || state.demoRunning,
-                    speedMps: state.pos.speedMps,
-                    demoRunning: state.demoRunning
+                    isDriving: state.pos.speedMps >= 0.8,
+                    speedMps: state.pos.speedMps
                 }),
                 onAccumulationUpdate: (st) => {
                     renderSeasonAccumulationUi(st);
@@ -6500,7 +6869,7 @@
 
     function syncShareSafetyGate() {
         const confirmed = Boolean(el.chkShareRoadSafety?.checked);
-        const isMovingLive = state.pos.speedMps >= 0.8 && !state.demoRunning;
+        const isMovingLive = state.pos.speedMps >= 0.8;
 
         el.fxShareSafetyBox?.classList.toggle('confirmed', confirmed);
         el.fxShareMotionAlert?.classList.toggle('hidden', !isMovingLive);

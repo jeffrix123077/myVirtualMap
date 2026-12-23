@@ -5450,6 +5450,406 @@ body.vp-landscape-compact .season-accum-pill {
     filter: grayscale(0.45);
 }
 
+/* ============================================================================
+ * 21. STARTUP "WHERE TO GO?" MODAL & GROK LIVE TRANSCRIBED NAV STEPS (v2.2.0)
+ * ============================================================================ */
+.chip-where {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.34), rgba(99, 102, 241, 0.32));
+    color: #f8fafc;
+    font-size: 11.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.14s ease, filter 0.16s ease;
+}
+
+.chip-where:active {
+    transform: scale(0.95);
+}
+
+.btm-quick-where {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.34), rgba(99, 102, 241, 0.28));
+    border-color: rgba(56, 189, 248, 0.58);
+    color: #f0f9ff;
+}
+
+/* Startup "Where to Go?" Modal */
+.where-to-go-card {
+    max-width: 540px;
+}
+
+.where-input-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.where-input-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 14px;
+    border-radius: 14px;
+    border: 1.5px solid rgba(56, 189, 248, 0.48);
+    background: rgba(8, 13, 25, 0.88);
+    min-height: 48px;
+}
+
+.where-input-wrap:focus-within {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+}
+
+.where-input-wrap input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: #f8fafc;
+    font-size: 14.5px;
+    font-weight: 600;
+    outline: none;
+}
+
+.where-input-wrap input::placeholder {
+    color: #94a3b8;
+}
+
+.where-mic-btn {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 72px;
+    padding: 6px 12px;
+    border-radius: 14px;
+    border: 1.5px solid rgba(167, 139, 250, 0.65);
+    background: linear-gradient(145deg, rgba(124, 58, 237, 0.42), rgba(56, 189, 248, 0.32));
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.14s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.where-mic-btn:active {
+    transform: scale(0.95);
+}
+
+.where-mic-btn.listening {
+    border-color: #f43f5e;
+    background: linear-gradient(145deg, rgba(225, 29, 72, 0.62), rgba(249, 115, 22, 0.45));
+    box-shadow: 0 0 22px rgba(244, 63, 94, 0.48);
+}
+
+.where-mic-ico {
+    font-size: 19px;
+    line-height: 1;
+}
+
+.where-voice-status {
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(124, 58, 237, 0.22);
+    border: 1px solid rgba(167, 139, 250, 0.55);
+    color: #ede9fe;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.where-voice-pulse {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #fb7185;
+    box-shadow: 0 0 12px #fb7185;
+    animation: wherePulse 1s ease-in-out infinite;
+    flex-shrink: 0;
+}
+
+@keyframes wherePulse {
+    0%, 100% { transform: scale(0.85); opacity: 0.7; }
+    50% { transform: scale(1.25); opacity: 1; }
+}
+
+.where-to-go-results {
+    margin-top: 8px;
+    max-height: 195px;
+    overflow-y: auto;
+    border-radius: 14px;
+    background: rgba(8, 13, 25, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    display: flex;
+    flex-direction: column;
+}
+
+.where-result-item {
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border: none;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    background: transparent;
+    color: #f8fafc;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.where-result-item:last-child {
+    border-bottom: none;
+}
+
+.where-result-item:hover,
+.where-result-item:active {
+    background: rgba(56, 189, 248, 0.18);
+}
+
+.where-result-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: #f8fafc;
+}
+
+.where-result-sub {
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.where-actions-row {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+}
+
+.where-grok-btn {
+    border-color: rgba(167, 139, 250, 0.55);
+    background: linear-gradient(135deg, rgba(124, 58, 237, 0.28), rgba(56, 189, 248, 0.22));
+    color: #f5f3ff;
+    font-weight: 800;
+}
+
+.where-recent-wrap {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.where-recent-label {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #94a3b8;
+}
+
+.where-recent-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.where-recent-chip {
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.85);
+    color: #e2e8f0;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.where-recent-chip:active {
+    transform: scale(0.96);
+    border-color: #38bdf8;
+}
+
+.where-footer-row {
+    margin-top: 12px;
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* Grok Extracted Navigation Steps Card (inside Grok Modal) */
+.grok-steps-card {
+    margin-top: 10px;
+    padding: 11px 12px;
+    border-radius: 16px;
+    background: linear-gradient(150deg, rgba(14, 28, 56, 0.90), rgba(30, 27, 75, 0.78));
+    border: 1.5px solid rgba(56, 189, 248, 0.52);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.grok-steps-badge {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: rgba(56, 189, 248, 0.65);
+    color: #bae6fd;
+}
+
+.grok-steps-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 195px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.grok-step-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(8, 13, 25, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.20);
+    cursor: pointer;
+    transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.grok-step-row.active {
+    border-color: #38bdf8;
+    background: rgba(14, 165, 233, 0.22);
+}
+
+.grok-step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(56, 189, 248, 0.24);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    color: #7dd3fc;
+    font-size: 11px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.grok-step-ico {
+    font-size: 18px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.grok-step-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.grok-step-text {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #f8fafc;
+    line-height: 1.3;
+}
+
+.grok-step-dist {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #7dd3fc;
+}
+
+/* Main App HUD Banner for Live Grok Transcribed Navigation Steps */
+.grok-nav-banner {
+    border: 1.5px solid rgba(167, 139, 250, 0.72) !important;
+    background: linear-gradient(155deg, rgba(16, 22, 46, 0.94), rgba(30, 20, 66, 0.90)) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 24px rgba(139, 92, 246, 0.25) !important;
+}
+
+.grok-nav-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 10px 4px;
+    border-bottom: 1px solid rgba(167, 139, 250, 0.22);
+    flex-wrap: wrap;
+}
+
+.grok-nav-badge {
+    font-size: 10.5px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: #ddd6fe;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(139, 92, 246, 0.30);
+    border: 1px solid rgba(167, 139, 250, 0.55);
+}
+
+.grok-nav-counter {
+    font-size: 11px;
+    font-weight: 800;
+    color: #7dd3fc;
+}
+
+.grok-nav-top-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.grok-nav-icon {
+    font-size: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.grok-nav-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 10px 9px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.grok-nav-controls button {
+    flex: 1;
+}
+
+@media (max-width: 520px) {
+    .where-actions-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+
 
 
 

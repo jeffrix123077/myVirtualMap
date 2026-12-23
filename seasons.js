@@ -6,7 +6,7 @@
  *   off | snow | rain | storm | fall | christmas | halloween | spring
  *
  * How Accumulation Works:
- *   - Tracks active driving minutes (live GPS speed OR 3D Demo Drive).
+ *   - Tracks active driving minutes strictly from live GPS vehicle movement.
  *   - Falling particles physically stick when they hit the rising ground contour.
  *   - Stack rises smoothly from 0% -> buries the 3D car (~55%) -> fills 100% screen!
  *   - Triggers milestone callbacks so VoltNav 3D auto-saves Driving Summary
@@ -34,7 +34,7 @@
         const ctx = canvas.getContext('2d');
         const getDriveTelemetry = typeof options.getDriveTelemetry === 'function'
             ? options.getDriveTelemetry
-            : () => ({ isDriving: false, speedMps: 0, demoRunning: false });
+            : () => ({ isDriving: false, speedMps: 0 });
         const onAccumulationUpdate = typeof options.onAccumulationUpdate === 'function'
             ? options.onAccumulationUpdate
             : null;
@@ -889,7 +889,7 @@
             if (accumulateEnabled && mode !== 'off') {
                 const tele = getDriveTelemetry() || {};
                 const speedMps = Number(tele.speedMps || 0);
-                const isDriving = Boolean(tele.isDriving || tele.demoRunning || speedMps >= 0.8);
+                const isDriving = Boolean(tele.isDriving || speedMps >= 0.8);
                 lastIsDriving = isDriving;
                 canStackNow = !driveOnlyStacking || isDriving;
 

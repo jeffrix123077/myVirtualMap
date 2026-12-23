@@ -10,7 +10,7 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="lib/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=210" />
+    <link rel="stylesheet" href="styles.css?v=220" />
 </head>
 <body class="theme-dark">
     <!-- Primary 3D MapLibre GL Canvas -->
@@ -88,6 +88,35 @@
             <div id="nav-next-step" class="volt-nav-then">Then: Turn left onto The Embarcadero</div>
         </section>
 
+        <!-- GROK LIVE-TRANSCRIBED TURN-BY-TURN NAVIGATION STEPS BANNER -->
+        <section id="grok-nav-banner" class="volt-nav-card grok-nav-banner hidden" aria-live="polite" aria-label="Grok Transcribed Navigation Steps">
+            <div class="grok-nav-top-row">
+                <span class="grok-nav-badge">🤖 GROK VOICE NAV STEPS</span>
+                <span id="grok-nav-counter" class="grok-nav-counter">Step 1 of 1</span>
+                <div class="grok-nav-top-btns">
+                    <button id="btn-grok-hud-listen" class="pill-btn pill-btn-cyan pill-btn-mini" title="Listen to Grok again">🎧 Listen</button>
+                    <button id="btn-grok-hud-all" class="pill-btn pill-btn-mini" title="View all transcribed steps">📋 Steps</button>
+                    <button id="btn-grok-hud-close" class="icon-mini" aria-label="Close Grok steps">✕</button>
+                </div>
+            </div>
+            <div class="volt-nav-main grok-nav-main">
+                <div class="nav-maneuver-icon grok-nav-icon" id="grok-nav-icon" aria-hidden="true">⬆️</div>
+                <div class="nav-maneuver-body">
+                    <div class="nav-distance-row">
+                        <span id="grok-nav-dist" class="nav-distance">NEXT STEP</span>
+                        <span id="grok-nav-action-tag" class="nav-lane-pill">GROK</span>
+                    </div>
+                    <div id="grok-nav-instruction" class="nav-instruction">Listening for Grok turn-by-turn steps...</div>
+                </div>
+            </div>
+            <div id="grok-nav-then" class="volt-nav-then">Then: —</div>
+            <div class="grok-nav-controls">
+                <button id="btn-grok-step-prev" class="pill-btn pill-btn-mini">◀ Prev Step</button>
+                <button id="btn-grok-step-speak" class="pill-btn pill-btn-purple pill-btn-mini">🔊 Read Step</button>
+                <button id="btn-grok-step-next" class="pill-btn pill-btn-cyan pill-btn-mini">Next Step ▶</button>
+            </div>
+        </section>
+
         <!-- Neon-Style Search, Voice Copilot & Multi-Stop Trigger Bar (Swipe Down from Top Edge) -->
         <section id="search-shell" class="search-shell" aria-label="Search and Quick Actions Drawer">
             <div class="glass-card search-bar">
@@ -118,9 +147,8 @@
                     </svg>
                     <span>Stops</span>
                 </button>
-                <button id="btn-demo-quick" class="chip-demo" title="Start or Stop 3D Demo Drive">
-                    <span class="pulse-dot"></span>
-                    <span id="demo-quick-label">Demo</span>
+                <button id="btn-where-quick" class="chip-where" title="Open Where to Go? (Address or Voice Mic)">
+                    <span>📍 Where to?</span>
                 </button>
             </div>
 
@@ -131,9 +159,8 @@
                 <button id="chip-hike-mode" class="poi-chip poi-chip-hike" title="Hiking Mode: Live GPS Coordinates, Breadcrumbs, Waypoints &amp; Trailhead Return">🥾 Hike &amp; Coords</button>
                 <button id="chip-all-clear" class="poi-chip poi-chip-clear" title="All Clear Clean Mode (Nav-Only / Full Map)">✨ All Clear</button>
                 <button id="chip-extend-view" class="poi-chip poi-chip-cyan" title="Extend Full-Bleed Panoramic View">⛶ Extend View</button>
-                <button id="chip-grok-quick" class="poi-chip poi-chip-grok">🤖 Ask Grok AI</button>
+                <button id="chip-grok-quick" class="poi-chip poi-chip-grok">🤖 Ask &amp; Listen Grok</button>
                 <button id="chip-safety-hub" class="poi-chip poi-chip-safety" title="Live Trip Computer &amp; Emergency Assist">🛡️ Trip &amp; Safety</button>
-                <button id="chip-wrong-turn" class="poi-chip poi-chip-danger" title="Test Missed Turn Screen Quake &amp; Auto-Reroute">⚠️ Wrong Turn</button>
                 <button id="chip-planner-quick" class="poi-chip poi-chip-purple">🧭 Route Planner</button>
                 <button id="chip-history-quick" class="poi-chip poi-chip-cyan">🕒 History</button>
                 <button class="poi-chip poi-chip-ev" data-poi="fastcharger">⚡ Fast Chargers</button>
@@ -247,15 +274,6 @@
                 <path d="M12 8v4M12 16h.01" />
             </svg>
             <span>Trip</span>
-        </button>
-
-        <button id="btn-wrong-turn-dock" class="dock-btn dock-btn-danger" title="Test Wrong-Turn Screen Quake &amp; Auto-Reroute">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-                <line x1="12" y1="9" x2="12" y2="13" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-            </svg>
-            <span>Quake</span>
         </button>
 
         <button id="btn-seasons" class="dock-btn dock-btn-season" title="Seasonal &amp; Weather Effects (Snow, Rain, Storm, Fall, Christmas, Halloween)">
@@ -519,7 +537,7 @@
 
             <!-- Bottom Quick-Action Command Strip -->
             <div class="glass-card bottom-quick-strip" role="toolbar" aria-label="Quick Bottom Actions">
-                <button id="btn-btm-demo" class="btm-quick-btn">▶️ Demo</button>
+                <button id="btn-btm-where" class="btm-quick-btn btm-quick-where">📍 Where to?</button>
                 <button id="btn-btm-toy" class="btm-quick-btn btm-quick-toy">🎡 3D Toy</button>
                 <button id="btn-btm-seasons" class="btm-quick-btn">❄️ Seasons</button>
                 <button id="btn-btm-park" class="btm-quick-btn">🅿️ Park Here</button>
@@ -531,7 +549,7 @@
         </div>
     </footer>
 
-    <!-- GROK AI VOICE CO-PILOT BRIDGE MODAL (SPEAK TO GROK -> TRANSCRIBE -> AUTO-REDIRECT) -->
+    <!-- GROK AI VOICE CO-PILOT BRIDGE MODAL (LISTEN TO GROK -> LIVE TRANSCRIBE -> NAV STEPS & AUTO-ROUTE) -->
     <section id="grok-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Grok AI Voice Co-Pilot">
         <div class="glass-card planner-card grok-card">
             <div class="drawer-header">
@@ -539,7 +557,7 @@
                     <span class="volt-badge-dot grok-dot"></span>
                     <div>
                         <h3>Grok AI Voice Co-Pilot</h3>
-                        <p class="planner-subtitle">Speaks clearly to Grok • Transcribes reply • Auto-redirects navigation</p>
+                        <p class="planner-subtitle">Listens to Grok • Live transcribes reply • Extracts turn-by-turn nav steps &amp; routes</p>
                     </div>
                 </div>
                 <button id="btn-close-grok" class="icon-mini" aria-label="Close">✕</button>
@@ -556,42 +574,55 @@
 
             <!-- 1-Tap Quick Prompts to Speak Clearly to Grok -->
             <div class="grok-quick-grid">
-                <button class="grok-prompt-chip" data-ask="a great place to eat nearby">🍜 Great Food Nearby</button>
-                <button class="grok-prompt-chip" data-ask="the best coffee shop along my route">☕ Best Coffee</button>
-                <button class="grok-prompt-chip" data-ask="a fast EV charger with good food nearby">⚡ Charger + Food</button>
-                <button class="grok-prompt-chip" data-ask="a scenic overlook or cool landmark nearby">🌉 Scenic Spot</button>
+                <button class="grok-prompt-chip" data-ask="step-by-step directions to a great place to eat nearby">🍜 Food + Directions</button>
+                <button class="grok-prompt-chip" data-ask="step-by-step directions to the best coffee shop along my route">☕ Coffee + Steps</button>
+                <button class="grok-prompt-chip" data-ask="step-by-step directions to a fast EV charger nearby">⚡ Fast Charger</button>
+                <button class="grok-prompt-chip" data-ask="step-by-step directions to a scenic overlook or landmark nearby">🌉 Scenic Spot</button>
             </div>
 
             <!-- Custom Request Input + Voice Ask -->
             <div class="grok-ask-row">
-                <input id="grok-question-input" type="text" aria-label="Ask Grok a navigation question" placeholder="Ask Grok (e.g. best ramen or tacos near me)..." autocomplete="off" />
+                <input id="grok-question-input" type="text" aria-label="Ask Grok a navigation question" placeholder="Ask Grok (e.g. give me turn-by-turn directions to...)..." autocomplete="off" />
                 <button id="btn-grok-dictate-q" class="pill-btn pill-btn-purple" title="Speak your question">🎙️ Speak</button>
             </div>
 
             <!-- Main Action Controls -->
             <div class="grok-action-row">
-                <button id="btn-speak-to-grok" class="volt-go-btn grok-speak-btn">🔊 Speak Clearly to Grok &amp; Listen</button>
-                <button id="btn-listen-grok" class="secondary-btn btn-compact">🎧 Listen Now</button>
+                <button id="btn-speak-to-grok" class="volt-go-btn grok-speak-btn">🔊 Speak to Grok &amp; Listen</button>
+                <button id="btn-listen-grok" class="secondary-btn btn-compact">🎧 Listen to Grok</button>
             </div>
 
             <!-- Live Grok Prompt + Live Acoustic Transcription Box -->
             <div class="grok-transcript-box">
                 <div class="grok-transcript-header">
-                    <span id="grok-wave-label" class="grok-wave-label">GROK TRANSCRIPT</span>
+                    <span id="grok-wave-label" class="grok-wave-label">LIVE GROK TRANSCRIPT</span>
                     <div id="grok-wave-bars" class="grok-wave-bars hidden" aria-hidden="true">
                         <span></span><span></span><span></span><span></span><span></span>
                     </div>
-                    <button id="btn-demo-grok-reply" class="pill-btn pill-btn-cyan" title="Test transcription parser with sample Grok response">Demo Reply</button>
+                    <button id="btn-clear-grok-transcript" class="pill-btn pill-btn-mini" title="Clear transcript">Clear</button>
                 </div>
                 <div id="grok-spoken-prompt" class="grok-spoken-prompt hidden"></div>
                 <textarea
                     id="grok-transcript-input"
                     rows="3"
-                    placeholder="Grok's spoken reply appears here in real time — or paste/type any Grok recommendation to auto-parse & redirect..."
+                    placeholder="Tap 'Listen to Grok' while Grok speaks directions (e.g. 'Turn left onto Main St, then turn right onto Oak Ave') — steps appear live below..."
                 ></textarea>
                 <div class="grok-parse-row">
-                    <button id="btn-parse-grok" class="secondary-btn">🧠 Extract Location &amp; Route</button>
+                    <button id="btn-parse-grok" class="secondary-btn">🧠 Transcribe Nav Steps &amp; Route</button>
                     <button id="btn-stop-grok-voice" class="pill-btn pill-btn-danger">Stop Mic</button>
+                </div>
+            </div>
+
+            <!-- Extracted Turn-by-Turn Navigation Steps from Grok Speech -->
+            <div id="grok-steps-card" class="grok-steps-card hidden">
+                <div class="grok-result-top">
+                    <span class="grok-match-badge grok-steps-badge">🧭 GROK NAVIGATION STEPS</span>
+                    <span id="grok-steps-count-pill" class="grok-countdown-pill">0 steps</span>
+                </div>
+                <ol id="grok-steps-list" class="grok-steps-list"></ol>
+                <div class="grok-result-actions">
+                    <button id="btn-grok-show-steps-hud" class="volt-go-btn">🧭 Show Steps on App HUD</button>
+                    <button id="btn-grok-read-steps" class="secondary-btn">🔊 Read Steps</button>
                 </div>
             </div>
 
@@ -601,9 +632,9 @@
                     <span class="grok-match-badge">🎯 GROK DESTINATION LOCKED</span>
                     <span id="grok-countdown-pill" class="grok-countdown-pill">Auto-redirecting in 6s</span>
                 </div>
-                <div id="grok-match-name" class="grok-match-name">Hog Island Oyster Co</div>
-                <div id="grok-match-addr" class="grok-match-addr">1 Ferry Building, San Francisco, CA</div>
-                <div id="grok-match-meta" class="grok-match-meta">1.1 mi away • Verified location</div>
+                <div id="grok-match-name" class="grok-match-name">Destination</div>
+                <div id="grok-match-addr" class="grok-match-addr">—</div>
+                <div id="grok-match-meta" class="grok-match-meta">Verified location</div>
                 <div class="grok-result-actions">
                     <button id="btn-grok-go-now" class="volt-go-btn">GO — Redirect Now</button>
                     <button id="btn-grok-add-stop" class="secondary-btn">+ Add as Stop</button>
@@ -655,7 +686,6 @@
             <!-- Route Summary & GO Action -->
             <div class="planner-footer">
                 <button id="btn-planner-go" class="volt-go-btn">GO — Start Multi-Stop Nav</button>
-                <button id="btn-planner-demo" class="secondary-btn btn-compact">3D Demo</button>
             </div>
         </div>
     </section>
@@ -707,7 +737,6 @@
         <div class="place-actions">
             <button id="btn-route-place" class="volt-go-btn btn-place-go">GO Now</button>
             <button id="btn-add-place-stop" class="secondary-btn">+ Add Stop</button>
-            <button id="btn-demo-place" class="secondary-btn btn-compact">Demo</button>
         </div>
     </div>
 
@@ -1108,6 +1137,66 @@
         </div>
     </section>
 
+    <!-- STARTUP "WHERE TO GO?" DESTINATION MODAL (SHOWN RIGHT AFTER SAFETY DISCLAIMER) -->
+    <section id="where-to-go-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="where-to-go-title">
+        <div class="glass-card planner-card where-to-go-card">
+            <div class="drawer-header">
+                <div class="planner-title-group">
+                    <span class="volt-badge-dot cyan"></span>
+                    <div>
+                        <h3 id="where-to-go-title">📍 Where to Go?</h3>
+                        <p class="planner-subtitle">Type an address, tap the mic to speak, or listen to Grok for turn-by-turn steps</p>
+                    </div>
+                </div>
+                <button id="btn-close-where-to-go" class="icon-mini" aria-label="Close Where to Go">✕</button>
+            </div>
+
+            <!-- Address / Place Input + Mic Button -->
+            <div class="where-input-row">
+                <div class="where-input-wrap">
+                    <input
+                        id="where-to-go-input"
+                        type="search"
+                        aria-label="Enter destination address or place"
+                        placeholder="Enter address, city, or place..."
+                        autocomplete="off"
+                        spellcheck="false"
+                    />
+                    <button id="where-clear" class="icon-mini hidden" title="Clear destination" aria-label="Clear">✕</button>
+                </div>
+                <button id="btn-where-voice" class="where-mic-btn" title="Tap &amp; Speak your destination address">
+                    <span class="where-mic-ico">🎙️</span>
+                    <span id="where-voice-btn-label">Voice</span>
+                </button>
+            </div>
+
+            <!-- Live Voice Listening Feedback Strip -->
+            <div id="where-voice-status" class="where-voice-status hidden" aria-live="polite">
+                <span class="where-voice-pulse"></span>
+                <span id="where-voice-status-text">Listening — say an address or place name...</span>
+            </div>
+
+            <!-- Live Address Autocomplete Results -->
+            <div id="where-to-go-results" class="where-to-go-results hidden" role="listbox" aria-label="Address suggestions"></div>
+
+            <!-- Primary Action Buttons -->
+            <div class="where-actions-row">
+                <button id="btn-where-go" class="volt-go-btn">🚀 Start Navigation</button>
+                <button id="btn-where-grok" class="secondary-btn where-grok-btn">🤖 Ask &amp; Listen to Grok</button>
+            </div>
+
+            <!-- Recent Destinations Quick-Pick -->
+            <div id="where-recent-wrap" class="where-recent-wrap hidden">
+                <div class="where-recent-label">🕒 Recent Destinations</div>
+                <div id="where-recent-list" class="where-recent-list"></div>
+            </div>
+
+            <div class="where-footer-row">
+                <button id="btn-where-skip" class="pill-btn">🗺️ Open Map Only</button>
+            </div>
+        </div>
+    </section>
+
     <!-- EXTRA-LARGE AUTO-SCROLLING NAVIGATION TEXT-ONLY HUD (PAST GREY / CURRENT 100% / NEXT 50%) -->
     <section id="text-only-hud" class="text-only-hud hidden" aria-live="polite" aria-label="Large Auto-Scrolling Text Navigation Display">
         <div class="text-hud-topbar">
@@ -1117,7 +1206,6 @@
             </div>
             <div class="text-hud-controls">
                 <button id="btn-text-hud-grok" class="text-hud-btn text-hud-btn-grok">🤖 Ask Grok</button>
-                <button id="btn-text-hud-wrong-turn" class="text-hud-btn text-hud-btn-danger">⚠️ Wrong Turn</button>
                 <button id="btn-text-hud-planner" class="text-hud-btn">Stops</button>
                 <button id="btn-text-hud-settings" class="text-hud-btn">Settings</button>
                 <button id="btn-exit-text-hud" class="text-hud-btn text-hud-btn-primary">Show 3D Map</button>
@@ -1133,10 +1221,10 @@
 
         <div id="text-hud-idle" class="text-hud-idle hidden">
             <div class="text-hud-idle-title">Ready for Navigation</div>
-            <div class="text-hud-idle-sub">Start a multi-stop route, ask Grok AI for a destination, or launch 3D Demo</div>
+            <div class="text-hud-idle-sub">Enter an address, speak your destination, or listen to Grok for turn-by-turn steps</div>
             <div class="text-hud-idle-actions">
-                <button id="btn-text-hud-demo" class="volt-go-btn">Start 3D Demo Route</button>
-                <button id="btn-text-hud-idle-grok" class="secondary-btn">🤖 Ask Grok Where to Go</button>
+                <button id="btn-text-hud-where" class="volt-go-btn">📍 Where to Go?</button>
+                <button id="btn-text-hud-idle-grok" class="secondary-btn">🤖 Ask &amp; Listen to Grok</button>
                 <button id="btn-text-hud-map" class="secondary-btn">Open Map &amp; Planner</button>
             </div>
         </div>
@@ -1360,7 +1448,7 @@
                 <div class="season-goal-row">
                     <span class="season-int-label">Full-Screen Drive Time</span>
                     <div class="segmented season-goal-seg" id="season-goal-toggle">
-                        <button class="seg-btn" data-goal="1">1m Demo</button>
+                        <button class="seg-btn" data-goal="1">1m</button>
                         <button class="seg-btn" data-goal="5">5m</button>
                         <button class="seg-btn active" data-goal="15">15m</button>
                         <button class="seg-btn" data-goal="30">30m</button>
@@ -1380,7 +1468,6 @@
                 </div>
 
                 <div class="season-accum-actions">
-                    <button id="btn-season-boost" class="pill-btn pill-btn-mini" title="Preview +15% driving stack">🧪 Preview +15%</button>
                     <button id="btn-season-snap-now" class="pill-btn pill-btn-cyan pill-btn-mini" title="Save snapshot &amp; drive summary to History">📸 Save Snapshot</button>
                     <button id="btn-season-reset-accum" class="pill-btn pill-btn-mini" title="Melt &amp; clear current pile">🧹 Clear Stack</button>
                 </div>
@@ -1532,10 +1619,10 @@
     <div id="toast" class="toast hidden" role="status"></div>
 
     <script src="lib/maplibre-gl.js"></script>
-    <script src="car3d.js?v=210"></script>
-    <script src="sfx.js?v=210"></script>
-    <script src="car-toy.js?v=210"></script>
-    <script src="seasons.js?v=210"></script>
-    <script src="app.js?v=210"></script>
+    <script src="car3d.js?v=220"></script>
+    <script src="sfx.js?v=220"></script>
+    <script src="car-toy.js?v=220"></script>
+    <script src="seasons.js?v=220"></script>
+    <script src="app.js?v=220"></script>
 </body>
 </html>
