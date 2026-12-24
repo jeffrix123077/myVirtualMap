@@ -1388,9 +1388,21 @@
 
         let snowActive = false;
         let shovelMode = false;
+        let isDrivingNow = false;
         let targetSnowBaseline = 0;
         let seasonSnowTarget = 0;
         let lastReportedPct = -1;
+        let lastReportedDriving = null;
+
+        const getDriveTelemetry = typeof options.getDriveTelemetry === 'function'
+            ? options.getDriveTelemetry
+            : () => ({ isDriving: false, speedMps: 0 });
+
+        function checkDrivingNow() {
+            const tele = getDriveTelemetry() || {};
+            const speedMps = Number(tele.speedMps || 0);
+            return Boolean(tele.isDriving) && speedMps >= 1.2;
+        }
 
         // Falling snowflakes & flung scooped snow-cone chunks
         const flakes = [];
@@ -1473,12 +1485,14 @@
 
         function notifyStatus(force = false) {
             const pct = getSnowPercent();
-            if (!force && pct === lastReportedPct) return;
+            if (!force && pct === lastReportedPct && isDrivingNow === lastReportedDriving) return;
             lastReportedPct = pct;
+            lastReportedDriving = isDrivingNow;
             if (typeof options.onSnowChange === 'function') {
                 options.onSnowChange({
                     active: snowActive,
                     shovelMode,
+                    isDriving: isDrivingNow,
                     percent: pct
                 });
             }
@@ -1719,7 +1733,20 @@
         });
 
         function stepSimulation(dt, now) {
-            if (!snowActive) return;
+            const driving = checkDrivingNow();
+            const driveChanged = driving !== isDrivingNow;
+            isDrivingNow = driving;
+
+            // If shovel mode is armed and the car starts driving, begin stacking fresh snow!
+            if (driving && shovelMode && !snowActive) {
+                snowActive = true;
+                if (flakes.length === 0) seedFlakes();
+            }
+
+            if (!snowActive) {
+                if (driveChanged) notifyStatus(true);
+                return;
+            }
 
             if (deepBlockedTimer > 0) {
                 deepBlockedTimer = Math.max(0, deepBlockedTimer - dt);
@@ -1734,75 +1761,73 @@
                 : -0.32;
             shovelTiltRad += (targetTilt - shovelTiltRad) * Math.min(1, dt * 14);
 
-            // Slowly raise baseline target while snowing so drifts keep growing cleanly
-            const desiredTarget = Math.min(
-                MAX_SNOW_HEIGHT,
-                Math.max(targetSnowBaseline, seasonSnowTarget)
-            );
-            if (shovelMode && targetSnowBaseline < MAX_SNOW_HEIGHT - 0.05) {
-                targetSnowBaseline = Math.min(MAX_SNOW_HEIGHT - 0.05, targetSnowBaseline + dt * 0.0042);
-            }
+            // STRICT DRIVING-ONLY STACKING:
+            // Snow only falls, sticks, grows, and refills scooped holes while actively driving.
+            // Immediately pauses whenever parked or not moving at all!
+            if (driving) {
+                const desiredTarget = Math.min(
+                    MAX_SNOW_HEIGHT,
+                    Math.max(targetSnowBaseline, seasonSnowTarget)
+                );
+                if (shovelMode && targetSnowBaseline < MAX_SNOW_HEIGHT - 0.05) {
+                    targetSnowBaseline = Math.min(MAX_SNOW_HEIGHT - 0.05, targetSnowBaseline + dt * 0.0042);
+                }
 
-            // 1. Update falling snowflakes: every flake hitting snow sticks & stacks!
-            for (let i = 0; i < flakes.length; i++) {
-                const f = flakes[i];
-                f.y += f.vy * dt;
-                f.x += (f.vx + Math.sin(now * 0.0016 + f.swayPhase) * f.swayAmp) * dt;
+                // 1. Update falling snowflakes: flakes stick & stack only while driving
+                for (let i = 0; i < flakes.length; i++) {
+                    const f = flakes[i];
+                    f.y += f.vy * dt;
+                    f.x += (f.vx + Math.sin(now * 0.0016 + f.swayPhase) * f.swayAmp) * dt;
 
-                if (f.x < -10) f.x = cssW + 8;
-                else if (f.x > cssW + 10) f.x = -8;
+                    if (f.x < -10) f.x = cssW + 8;
+                    else if (f.x > cssW + 10) f.x = -8;
 
-                const col = Math.max(0, Math.min(NUM_COLS - 1, Math.round((f.x / Math.max(1, cssW)) * (NUM_COLS - 1))));
-                const surfY = cssH * (1 - heights[col]);
+                    const col = Math.max(0, Math.min(NUM_COLS - 1, Math.round((f.x / Math.max(1, cssW)) * (NUM_COLS - 1))));
+                    const surfY = cssH * (1 - heights[col]);
 
-                if (f.y >= surfY) {
-                    // Check if this column is inside a scooped hole (lower than nearby rim or target)
-                    const leftRim = heights[Math.max(0, col - 5)];
-                    const rightRim = heights[Math.min(NUM_COLS - 1, col + 5)];
-                    const localRim = Math.max(leftRim, rightRim, desiredTarget + driftShape[col]);
-                    const holeDeficit = Math.max(0, localRim - heights[col]);
+                    if (f.y >= surfY) {
+                        const leftRim = heights[Math.max(0, col - 5)];
+                        const rightRim = heights[Math.min(NUM_COLS - 1, col + 5)];
+                        const localRim = Math.max(leftRim, rightRim, desiredTarget + driftShape[col]);
+                        const holeDeficit = Math.max(0, localRim - heights[col]);
 
-                    // Deposit sticks to snow; scooped holes catch & fill noticeably faster!
-                    const deposit = (0.0048 + holeDeficit * 0.036) * (f.r / 2.6);
-                    heights[col] = Math.min(MAX_SNOW_HEIGHT, heights[col] + deposit * 0.56);
-                    if (col > 0) heights[col - 1] = Math.min(MAX_SNOW_HEIGHT, heights[col - 1] + deposit * 0.22);
-                    if (col < NUM_COLS - 1) heights[col + 1] = Math.min(MAX_SNOW_HEIGHT, heights[col + 1] + deposit * 0.22);
+                        const deposit = (0.0048 + holeDeficit * 0.036) * (f.r / 2.6);
+                        heights[col] = Math.min(MAX_SNOW_HEIGHT, heights[col] + deposit * 0.56);
+                        if (col > 0) heights[col - 1] = Math.min(MAX_SNOW_HEIGHT, heights[col - 1] + deposit * 0.22);
+                        if (col < NUM_COLS - 1) heights[col + 1] = Math.min(MAX_SNOW_HEIGHT, heights[col + 1] + deposit * 0.22);
 
-                    // Respawn flake at top of stage
-                    const fresh = makeFlake(false);
-                    f.x = fresh.x;
-                    f.y = fresh.y;
-                    f.r = fresh.r;
-                    f.vy = fresh.vy;
-                    f.vx = fresh.vx;
+                        const fresh = makeFlake(false);
+                        f.x = fresh.x;
+                        f.y = fresh.y;
+                        f.r = fresh.r;
+                        f.vy = fresh.vy;
+                        f.vx = fresh.vx;
+                    }
+                }
+
+                // 2. Continuous snowfall refill + gentle natural snowdrift angle-of-repose
+                const MAX_SLOPE = 0.026;
+                for (let i = 0; i < NUM_COLS; i++) {
+                    const colTarget = Math.min(MAX_SNOW_HEIGHT, Math.max(0.18, desiredTarget + driftShape[i]));
+                    if (heights[i] < colTarget) {
+                        const deficit = colTarget - heights[i];
+                        heights[i] = Math.min(colTarget, heights[i] + (0.0055 + deficit * 0.055) * dt);
+                    }
+                }
+                for (let i = 0; i < NUM_COLS - 1; i++) {
+                    const diff = heights[i] - heights[i + 1];
+                    if (Math.abs(diff) > MAX_SLOPE) {
+                        const transfer = (diff - Math.sign(diff) * MAX_SLOPE) * Math.min(0.45, dt * 7.5);
+                        heights[i] -= transfer * 0.5;
+                        heights[i + 1] += transfer * 0.5;
+                    }
                 }
             }
 
-            // 2. Continuous snowfall refill + gentle natural snowdrift angle-of-repose
-            //    Ensures any scooped snow-cone hole smoothly fills back in!
-            const MAX_SLOPE = 0.026;
-            for (let i = 0; i < NUM_COLS; i++) {
-                const colTarget = Math.min(MAX_SNOW_HEIGHT, Math.max(0.18, desiredTarget + driftShape[i]));
-                if (heights[i] < colTarget) {
-                    const deficit = colTarget - heights[i];
-                    // Deeper scooped craters refill slightly faster with drifting snow
-                    heights[i] = Math.min(colTarget, heights[i] + (0.0055 + deficit * 0.055) * dt);
-                }
-            }
-            // Two-pass symmetric slope relaxation for soft, realistic snow-cone crater edges
-            for (let i = 0; i < NUM_COLS - 1; i++) {
-                const diff = heights[i] - heights[i + 1];
-                if (Math.abs(diff) > MAX_SLOPE) {
-                    const transfer = (diff - Math.sign(diff) * MAX_SLOPE) * Math.min(0.45, dt * 7.5);
-                    heights[i] -= transfer * 0.5;
-                    heights[i + 1] += transfer * 0.5;
-                }
-            }
-
-            // 3. Update flung snow-cone chunks & frosty powder spray
+            // 3. Always finish animating any already-flung snow-cone chunks
             for (let i = chunks.length - 1; i >= 0; i--) {
                 const c = chunks[i];
-                c.vy += 540 * dt; // Gravity
+                c.vy += 540 * dt;
                 c.vx *= Math.pow(0.28, dt);
                 c.x += c.vx * dt;
                 c.y += c.vy * dt;
@@ -1813,7 +1838,7 @@
                 }
             }
 
-            notifyStatus(false);
+            notifyStatus(driveChanged);
         }
 
         function traceSnowTopPath(c) {
@@ -1934,13 +1959,15 @@
             ctx.clearRect(0, 0, cssW, cssH);
             if (!snowActive) return;
 
-            // 1. Falling snowflakes in background/midground
-            for (let i = 0; i < flakes.length; i++) {
-                const f = flakes[i];
-                ctx.fillStyle = `rgba(240, 249, 255, ${f.alpha.toFixed(2)})`;
-                ctx.beginPath();
-                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-                ctx.fill();
+            // 1. Falling snowflakes only fall & stack while the car is actively driving
+            if (isDrivingNow) {
+                for (let i = 0; i < flakes.length; i++) {
+                    const f = flakes[i];
+                    ctx.fillStyle = `rgba(240, 249, 255, ${f.alpha.toFixed(2)})`;
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
             }
 
             // 2. Layered Snowbank Heightfield
@@ -2049,13 +2076,14 @@
         function setShovelMode(enabled) {
             const next = Boolean(enabled);
             shovelMode = next;
+            isDrivingNow = checkDrivingNow();
             stageEl?.classList.toggle('shovel-active', shovelMode);
             if (shovelMode) {
-                if (getAverageHeight() < 0.28) {
+                // Only seed/stack fresh snow when actively driving; if parked, keep existing earned snow frozen
+                if (isDrivingNow && getAverageHeight() < 0.28) {
                     seedStarterSnowbank(Math.max(STARTER_BASE_HEIGHT, seasonSnowTarget));
-                } else {
+                } else if (getAverageHeight() >= 0.03) {
                     snowActive = true;
-                    if (flakes.length === 0) seedFlakes();
                 }
                 if (!running) start();
             } else {
@@ -2068,7 +2096,7 @@
             return shovelMode;
         }
 
-        function syncSeasonSnow(fillRatio, mode) {
+        function syncSeasonSnow(fillRatio, mode, isDriving = false) {
             const isSnowy = mode === 'snow' || mode === 'christmas';
             if (!isSnowy) {
                 seasonSnowTarget = 0;
@@ -2076,31 +2104,44 @@
             }
             const clamped = Math.min(MAX_SNOW_HEIGHT, Math.max(0, Number(fillRatio) || 0));
             seasonSnowTarget = clamped;
+            const driving = Boolean(isDriving) && checkDrivingNow();
             if (clamped >= 0.05) {
-                if (!snowActive) {
+                const hadNoSnow = !snowActive && getAverageHeight() < 0.01;
+                if (hadNoSnow) {
+                    // Show already-earned driving snow on initial open without stacking further while parked
                     snowActive = true;
                     if (flakes.length === 0) seedFlakes();
-                }
-                targetSnowBaseline = Math.max(targetSnowBaseline, clamped);
-                // Gently lift snow columns if global driving snow is rising
-                for (let i = 0; i < NUM_COLS; i++) {
-                    const desired = Math.min(MAX_SNOW_HEIGHT, clamped + driftShape[i] * 0.65);
-                    if (heights[i] < desired * 0.65 && !pointerDown) {
-                        heights[i] += (desired - heights[i]) * 0.08;
+                    targetSnowBaseline = clamped;
+                    for (let i = 0; i < NUM_COLS; i++) {
+                        heights[i] = Math.min(MAX_SNOW_HEIGHT, Math.max(0.05, clamped + driftShape[i] * 0.65));
                     }
+                    notifyStatus(true);
+                } else if (driving) {
+                    // Actively driving: lift snow columns as global driving accumulation grows
+                    if (!snowActive) {
+                        snowActive = true;
+                        if (flakes.length === 0) seedFlakes();
+                    }
+                    targetSnowBaseline = Math.max(targetSnowBaseline, clamped);
+                    for (let i = 0; i < NUM_COLS; i++) {
+                        const desired = Math.min(MAX_SNOW_HEIGHT, clamped + driftShape[i] * 0.65);
+                        if (heights[i] < desired * 0.65 && !pointerDown) {
+                            heights[i] += (desired - heights[i]) * 0.08;
+                        }
+                    }
+                    notifyStatus(false);
                 }
-                notifyStatus(false);
             }
         }
 
         function resetSnow() {
-            if (shovelMode) {
+            heights.fill(0);
+            chunks.length = 0;
+            targetSnowBaseline = 0;
+            snowActive = false;
+            if (shovelMode && checkDrivingNow()) {
                 seedStarterSnowbank(STARTER_BASE_HEIGHT);
             } else {
-                heights.fill(0);
-                chunks.length = 0;
-                targetSnowBaseline = 0;
-                snowActive = false;
                 notifyStatus(true);
             }
         }
@@ -2131,6 +2172,7 @@
             toggleShovelMode: () => setShovelMode(!shovelMode),
             isShovelMode: () => shovelMode,
             isActive: () => snowActive,
+            isDriving: () => isDrivingNow,
             syncSeasonSnow,
             getSnowPercent,
             resetSnow,

@@ -136,6 +136,10 @@
         currentAreaLabel: 'Market St, San Francisco',
         wasDriving: false,
         stationarySinceMs: 0,
+        lastTelemetryTs: 0,
+        lastMovementTs: 0,
+        moveAnchorLat: null,
+        moveAnchorLng: null,
         sourceMode: 'READY',
         gear: 'P',
         currentSpeedLimitMph: 35,
@@ -2837,12 +2841,32 @@
         return diff;
     }
 
+    const DRIVING_MIN_SPEED_MPS = 1.2; // ~2.7 MPH / 4.3 KM/H — filters stationary GPS jitter
+    const TELEMETRY_STALE_MS = 5000;   // If no GPS update for 5s, treat vehicle as stationary/parked
+
+    function isVehicleDrivingNow() {
+        if (state.gear === 'P') return false;
+        const speed = Number(state.pos.speedMps || 0);
+        if (speed < DRIVING_MIN_SPEED_MPS) return false;
+        const now = Date.now();
+        if (!state.lastTelemetryTs || (now - state.lastTelemetryTs) > TELEMETRY_STALE_MS) {
+            return false;
+        }
+        // For browser GPS at borderline low speeds, require actual displacement so parked GPS drift never stacks
+        if (state.sourceMode === 'GPS' && speed < 2.2 && (!state.lastMovementTs || (now - state.lastMovementTs) > 6500)) {
+            return false;
+        }
+        return true;
+    }
+
     function applyIncomingTelemetry(data, source) {
         if (typeof data.lat !== 'number' || typeof data.lng !== 'number') return;
         if (Math.abs(data.lat) < 0.001 && Math.abs(data.lng) < 0.001) return;
 
+        const now = Date.now();
         const wasUnfixed = state.sourceMode === 'READY';
         state.sourceMode = source;
+        state.lastTelemetryTs = now;
         updateSourceBadge();
 
         let nextHeading = state.pos.heading;
@@ -2852,11 +2876,31 @@
             nextHeading = computeBearing(state.pos.lat, state.pos.lng, data.lat, data.lng);
         }
 
-        const speed = Math.max(0, data.speedMps || 0);
+        const rawSpeed = Math.max(0, Number(data.speedMps) || 0);
+        // Snap sub-0.5 m/s (~1.1 MPH) GPS noise cleanly to 0 so parked cars stay strictly stopped
+        const speed = rawSpeed < 0.5 ? 0 : rawSpeed;
         state.pos.lat = data.lat;
         state.pos.lng = data.lng;
         state.pos.speedMps = speed;
         state.pos.heading = lerpAngle(state.pos.heading, nextHeading, 0.45);
+
+        // Track actual physical displacement to prevent parked GPS jitter from triggering driving
+        if (state.moveAnchorLat === null || state.moveAnchorLng === null) {
+            state.moveAnchorLat = data.lat;
+            state.moveAnchorLng = data.lng;
+            if (speed >= 2.2) state.lastMovementTs = now;
+        } else {
+            const movedMeters = haversineMeters(state.moveAnchorLat, state.moveAnchorLng, data.lat, data.lng);
+            if (movedMeters >= 4.0 || speed >= 2.2) {
+                state.moveAnchorLat = data.lat;
+                state.moveAnchorLng = data.lng;
+                if (speed >= DRIVING_MIN_SPEED_MPS) {
+                    state.lastMovementTs = now;
+                }
+            }
+        }
+        setGear(speed >= DRIVING_MIN_SPEED_MPS ? 'D' : 'P');
+
         const accVal = typeof data.accuracyMeters === 'number'
             ? data.accuracyMeters
             : (typeof data.accuracy === 'number' ? data.accuracy : null);
@@ -2882,8 +2926,8 @@
             state.stationarySinceMs = 0;
         } else if (state.wasDriving && speed < 0.5) {
             if (state.stationarySinceMs === 0) {
-                state.stationarySinceMs = Date.now();
-            } else if (Date.now() - state.stationarySinceMs >= 4000) {
+                state.stationarySinceMs = now;
+            } else if (now - state.stationarySinceMs >= 4000) {
                 state.wasDriving = false;
                 state.stationarySinceMs = 0;
                 saveParkedLocation(data.lat, data.lng, false);
@@ -5196,11 +5240,11 @@
             showToast(on ? '🏔️ Driving Ground Stacking ON' : '☀️ Ground Stacking Paused');
         });
         el.toggleSeasonDriveOnly?.addEventListener('change', () => {
-            const on = Boolean(el.toggleSeasonDriveOnly.checked);
-            state.seasonFx?.setDriveOnlyStacking(on);
+            el.toggleSeasonDriveOnly.checked = true;
+            state.seasonFx?.setDriveOnlyStacking(true);
             window.VoltNavSfx?.playUiTap();
             syncSeasonsUi();
-            showToast(on ? '🚗 Stacking now runs ONLY while car is driving' : '❄️ Stacking enabled even when parked');
+            showToast('🚗 Snow stacking is locked to Driving Only — stops automatically when parked');
         });
         el.seasonGoalToggle?.querySelectorAll('.seg-btn[data-goal]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -6678,12 +6722,17 @@
     }
 
     function initCarToyAndSeasons() {
+        const readDriveTelemetry = () => {
+            const driving = isVehicleDrivingNow();
+            return {
+                isDriving: driving,
+                speedMps: driving ? state.pos.speedMps : 0,
+                gear: state.gear
+            };
+        };
         if (el.seasonFxCanvas && window.VoltNavSeasons) {
             state.seasonFx = window.VoltNavSeasons.create(el.seasonFxCanvas, {
-                getDriveTelemetry: () => ({
-                    isDriving: state.pos.speedMps >= 0.8,
-                    speedMps: state.pos.speedMps
-                }),
+                getDriveTelemetry: readDriveTelemetry,
                 onAccumulationUpdate: (st) => {
                     renderSeasonAccumulationUi(st);
                     if (el.fxShareModal && !el.fxShareModal.classList.contains('hidden')) {
@@ -6755,6 +6804,7 @@
                 el.carToySnowCanvas,
                 el.carToyStage,
                 {
+                    getDriveTelemetry: readDriveTelemetry,
                     onSnowChange: (st) => syncToyShovelUi(st),
                     onTopOnlyWarning: () => flashToyTopOnlyHint()
                 }
@@ -6767,6 +6817,9 @@
         const snow = state.carToySnow;
         const active = statusOverride ? statusOverride.active : Boolean(snow?.isActive());
         const shovelOn = statusOverride ? statusOverride.shovelMode : Boolean(snow?.isShovelMode());
+        const driving = statusOverride && typeof statusOverride.isDriving === 'boolean'
+            ? statusOverride.isDriving
+            : isVehicleDrivingNow();
         const pct = statusOverride ? statusOverride.percent : (snow?.getSnowPercent() || 0);
 
         el.btnToyShovel?.classList.toggle('active', shovelOn);
@@ -6774,14 +6827,20 @@
         el.carToyStage?.classList.toggle('shovel-active', shovelOn);
 
         if (el.toySnowPctBadge) {
-            el.toySnowPctBadge.classList.toggle('hidden', !active);
-            el.toySnowPctBadge.textContent = `❄️ ${pct}%`;
+            el.toySnowPctBadge.classList.toggle('hidden', !active && !shovelOn);
+            el.toySnowPctBadge.textContent = driving ? `❄️ ${pct}%` : `🅿️ ❄️ ${pct}%`;
         }
 
         if (el.toyStageHint && !el.toyStageHint.classList.contains('shovel-warn')) {
-            el.toyStageHint.textContent = shovelOn
-                ? '❄️ Shovel ON: Swipe TOP snow layer by layer • Snow refills scooped holes!'
-                : 'Drag 360° • Flick to spin • Pinch to zoom • Tap car to honk';
+            if (shovelOn) {
+                el.toyStageHint.textContent = driving
+                    ? '❄️ Driving • Shovel ON: Swipe TOP snow layer by layer — fresh snow refills holes!'
+                    : (pct > 0
+                        ? '🅿️ Parked • Snow stacking paused (Drive to stack more) • Swipe TOP snow to scoop'
+                        : '🅿️ Parked • Snow stacking pauses when stopped — Start driving to stack snow!');
+            } else {
+                el.toyStageHint.textContent = 'Drag 360° • Flick to spin • Pinch to zoom • Tap car to honk';
+            }
         }
     }
 
@@ -6804,7 +6863,13 @@
         syncToyShovelUi();
         if (on) {
             window.VoltNavSfx?.playSnowScoop(1.0);
-            showToast('❄️ Shovel Ready! Swipe the TOP snow layer by layer — fresh snow refills holes!');
+            if (isVehicleDrivingNow()) {
+                showToast('❄️ Shovel Ready! Swipe the TOP snow layer by layer — fresh snow refills holes while driving!');
+            } else if ((state.carToySnow.getSnowPercent?.() || 0) > 0) {
+                showToast('🅿️ Parked — Snow stacking paused. You can scoop existing snow; drive to stack more!');
+            } else {
+                showToast('🅿️ Parked — Snow only stacks while driving! Start driving to stack snow on your 3D EV.');
+            }
         } else {
             window.VoltNavSfx?.playUiTap();
             showToast('🚗 Shovel OFF — Drag to orbit 360°');
@@ -6858,7 +6923,7 @@
         state.carToy?.start();
         if (state.carToySnow) {
             const seasonSt = state.seasonFx?.getAccumulationStatus?.();
-            if (seasonSt) state.carToySnow.syncSeasonSnow(seasonSt.fillRatio, seasonSt.mode);
+            if (seasonSt) state.carToySnow.syncSeasonSnow(seasonSt.fillRatio, seasonSt.mode, seasonSt.isDriving);
             state.carToySnow.start();
             syncToyShovelUi();
         }
@@ -6953,7 +7018,7 @@
             }
         }
         if (state.carToySnow) {
-            state.carToySnow.syncSeasonSnow(st.fillRatio, st.mode);
+            state.carToySnow.syncSeasonSnow(st.fillRatio, st.mode, st.isDriving);
         }
     }
 
@@ -8085,6 +8150,16 @@
         updateClock();
         setInterval(updateClock, 15000);
         setInterval(() => {
+            // Stationary / Stale GPS watchdog: if no fresh movement arrives for 5s, snap speed to 0 & Parked
+            if (state.pos.speedMps > 0 && state.lastTelemetryTs > 0 && (Date.now() - state.lastTelemetryTs) > TELEMETRY_STALE_MS) {
+                state.pos.speedMps = 0;
+                setGear('P');
+                updateTelemetryHud();
+                if (state.seasonFx) {
+                    renderSeasonAccumulationUi(state.seasonFx.getAccumulationStatus());
+                }
+                syncToyShovelUi();
+            }
             if (el.safetyHubModal && !el.safetyHubModal.classList.contains('hidden')) {
                 renderTripComputerUi();
             }

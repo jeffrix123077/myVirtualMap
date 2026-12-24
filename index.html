@@ -10,7 +10,7 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="lib/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=250" />
+    <link rel="stylesheet" href="styles.css?v=251" />
 </head>
 <body class="theme-dark">
     <!-- Primary 3D MapLibre GL Canvas -->
@@ -1538,10 +1538,10 @@
                 <div class="season-accum-hdr season-drive-only-row">
                     <div>
                         <div class="season-int-label">🚗 Only Stack When Car Is Driving</div>
-                        <div class="season-tip">Stacking runs strictly while moving and pauses automatically whenever parked or stopped</div>
+                        <div class="season-tip">Always active — snow &amp; weather stacking stops immediately when parked or not moving</div>
                     </div>
-                    <label class="switch">
-                        <input id="toggle-season-drive-only" type="checkbox" checked />
+                    <label class="switch" title="Always enabled while driving">
+                        <input id="toggle-season-drive-only" type="checkbox" checked disabled />
                         <span class="slider"></span>
                     </label>
                 </div>
@@ -1720,10 +1720,10 @@
     <div id="toast" class="toast hidden" role="status"></div>
 
     <script src="lib/maplibre-gl.js"></script>
-    <script src="car3d.js?v=250"></script>
-    <script src="sfx.js?v=250"></script>
-    <script src="car-toy.js?v=250"></script>
-    <script src="seasons.js?v=250"></script>
-    <script src="app.js?v=250"></script>
+    <script src="car3d.js?v=251"></script>
+    <script src="sfx.js?v=251"></script>
+    <script src="car-toy.js?v=251"></script>
+    <script src="seasons.js?v=251"></script>
+    <script src="app.js?v=251"></script>
 </body>
 </html>

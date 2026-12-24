@@ -52,7 +52,8 @@
         if (!INTENSITY_MULT[intensity]) intensity = 'medium';
 
         let accumulateEnabled = localStorage.getItem('mtvm_season_accum_enabled') !== 'false';
-        let driveOnlyStacking = localStorage.getItem('mtvm_season_drive_only') !== 'false';
+        // Strictly stack ONLY while driving — always stops when parked or not moving
+        let driveOnlyStacking = true;
         let fillGoalMinutes = Number(localStorage.getItem('mtvm_season_accum_goal_min') || 15);
         if (!VALID_GOAL_MINS.includes(fillGoalMinutes)) fillGoalMinutes = 15;
 
@@ -856,14 +857,14 @@
         function getAccumulationStatus() {
             const fillRatio = computeTargetFillRatio();
             const info = SEASON_MODES[mode] || SEASON_MODES.off;
-            const isStackingActive = accumulateEnabled && mode !== 'off' && (!driveOnlyStacking || lastIsDriving);
+            const isStackingActive = accumulateEnabled && mode !== 'off' && lastIsDriving;
             return {
                 mode,
                 icon: info.icon,
                 label: info.label,
                 stackNoun: info.stackNoun,
                 enabled: accumulateEnabled,
-                driveOnlyStacking,
+                driveOnlyStacking: true,
                 isStackingActive,
                 drivingSeconds,
                 drivingMinutes: drivingSeconds / 60,
@@ -884,14 +885,16 @@
             lastTs = now;
             const timeSec = now * 0.001;
 
-            // Only advance stacking when the car is actually driving (when driveOnlyStacking is ON)
+            // Strictly advance stacking ONLY when the car is actively driving.
+            // Immediately pauses whenever parked or not moving at all.
             let canStackNow = false;
             if (accumulateEnabled && mode !== 'off') {
                 const tele = getDriveTelemetry() || {};
                 const speedMps = Number(tele.speedMps || 0);
-                const isDriving = Boolean(tele.isDriving || speedMps >= 0.8);
+                const isDriving = Boolean(tele.isDriving) && speedMps >= 1.2;
+                const driveStateChanged = isDriving !== lastIsDriving;
                 lastIsDriving = isDriving;
-                canStackNow = !driveOnlyStacking || isDriving;
+                canStackNow = isDriving;
 
                 if (canStackNow) {
                     const goalSec = Math.max(30, fillGoalMinutes * 60);
@@ -925,11 +928,12 @@
                     lastPersistTs = now;
                     try { localStorage.setItem('mtvm_season_accum_secs', drivingSeconds.toFixed(1)); } catch (_) {}
                 }
-                if (onAccumulationUpdate && now - lastUiEmitTs > 260) {
+                if (onAccumulationUpdate && (driveStateChanged || now - lastUiEmitTs > 260)) {
                     lastUiEmitTs = now;
                     onAccumulationUpdate(getAccumulationStatus());
                 }
             } else {
+                lastIsDriving = false;
                 displayedFillRatio *= Math.pow(0.05, dt);
             }
 
@@ -1202,11 +1206,12 @@
             return accumulateEnabled;
         }
 
-        function setDriveOnlyStacking(enabled) {
-            driveOnlyStacking = Boolean(enabled);
-            localStorage.setItem('mtvm_season_drive_only', String(driveOnlyStacking));
+        function setDriveOnlyStacking() {
+            // Always strictly enforced: stacking only works while driving
+            driveOnlyStacking = true;
+            try { localStorage.setItem('mtvm_season_drive_only', 'true'); } catch (_) {}
             onAccumulationUpdate?.(getAccumulationStatus());
-            return driveOnlyStacking;
+            return true;
         }
 
         function setFillGoalMinutes(mins) {
