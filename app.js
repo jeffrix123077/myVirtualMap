@@ -14,28 +14,6 @@
 
     const DEFAULT_POS = { lat: 37.7895, lng: -122.4018, heading: 46, speedMps: 0 };
 
-    const DEFAULT_PARKED = {
-        name: 'Parked • Current Location',
-        subtitle: 'Tap Where to Go? to enter or speak a destination',
-        lat: 37.7895,
-        lng: -122.4018,
-        parkedAt: Date.now()
-    };
-
-    // Quick offline/instant recognizable SF places for fallback search if offline
-    const QUICK_PLACES = [
-        { name: 'Ferry Building Marketplace', subtitle: '1 Ferry Building, San Francisco, CA', lat: 37.7955, lng: -122.3937 },
-        { name: 'Salesforce Tower', subtitle: '415 Mission St, San Francisco, CA', lat: 37.7897, lng: -122.3969 },
-        { name: 'Transamerica Pyramid', subtitle: '600 Montgomery St, San Francisco, CA', lat: 37.7952, lng: -122.4027 },
-        { name: 'DC Fast Charger — Embarcadero Center', subtitle: '250 kW V3 • 12 stalls • San Francisco, CA', lat: 37.7946, lng: -122.3995 },
-        { name: 'DC Fast Charger — Market St', subtitle: '250 kW V3 • 16 stalls • San Francisco, CA', lat: 37.7866, lng: -122.4052 },
-        { name: 'DC Fast Charger — SOMA Harrison St', subtitle: '325 kW V4 • 24 stalls • San Francisco, CA', lat: 37.7798, lng: -122.3976 },
-        { name: 'Golden Gate Bridge Vista', subtitle: 'Golden Gate Bridge, San Francisco, CA', lat: 37.8199, lng: -122.4783 },
-        { name: 'Union Square', subtitle: '333 Post St, San Francisco, CA', lat: 37.7880, lng: -122.4075 },
-        { name: 'Fisherman\'s Wharf', subtitle: 'Jefferson St, San Francisco, CA', lat: 37.8080, lng: -122.4177 },
-        { name: 'Chase Center — Mission Bay', subtitle: '1 Warriors Way, San Francisco, CA', lat: 37.7680, lng: -122.3877 }
-    ];
-
     const CURATED_EV_CHARGERS = [
         { name: 'DC Fast Charger — San Francisco Market St', lat: 37.7866, lng: -122.4052, power: '250 kW V3', stalls: '16 stalls', voltnav: true },
         { name: 'DC Fast Charger — Embarcadero Center', lat: 37.7946, lng: -122.3995, power: '250 kW V3', stalls: '12 stalls', voltnav: true },
@@ -65,12 +43,18 @@
         return `stop_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     }
 
-    // Load saved Parked Location (always defaults Start on launch!)
-    const initialParked = loadJsonStorage('mtvm_parked_location', DEFAULT_PARKED);
+    // Load saved Parked Location (null on first install/visit — saved only from real user location!)
+    const initialParked = loadJsonStorage('mtvm_parked_location', null);
 
     // Load Navigation History (empty until user navigates real trips)
     function loadInitialHistory() {
         const stored = loadJsonStorage('mtvm_nav_history', null);
+        return Array.isArray(stored) ? stored : [];
+    }
+
+    // Load Recent User Destinations (empty on first install/visit; grows as user parks, drives, or enters addresses)
+    function loadInitialRecentDestinations() {
+        const stored = loadJsonStorage('mtvm_recent_destinations', null);
         return Array.isArray(stored) ? stored : [];
     }
 
@@ -127,13 +111,13 @@
 
         // Vehicle & Auto-Parking State
         pos: {
-            lat: initialParked.lat,
-            lng: initialParked.lng,
+            lat: initialParked ? initialParked.lat : DEFAULT_POS.lat,
+            lng: initialParked ? initialParked.lng : DEFAULT_POS.lng,
             heading: DEFAULT_POS.heading,
             speedMps: 0
         },
         parkedLocation: initialParked,
-        currentAreaLabel: 'Market St, San Francisco',
+        currentAreaLabel: initialParked?.subtitle || 'Current Location',
         wasDriving: false,
         stationarySinceMs: 0,
         lastTelemetryTs: 0,
@@ -144,19 +128,20 @@
         gear: 'P',
         currentSpeedLimitMph: 35,
 
-        // Multi-Stop Planner State (Always starts with user's Parked Location!)
+        // Multi-Stop Planner State (Starts with saved Parked Location once user parks, or live GPS)
         stops: [
             {
                 id: genStopId(),
-                name: initialParked.name,
-                subtitle: initialParked.subtitle,
-                lat: initialParked.lat,
-                lng: initialParked.lng,
+                name: initialParked ? initialParked.name : 'Current Location',
+                subtitle: initialParked ? initialParked.subtitle : 'Waiting for GPS or enter start address',
+                lat: initialParked ? initialParked.lat : DEFAULT_POS.lat,
+                lng: initialParked ? initialParked.lng : DEFAULT_POS.lng,
                 isParkedStart: true
             }
         ],
         editingStopId: null,
         history: loadInitialHistory(),
+        recentDestinations: loadInitialRecentDestinations(),
 
         // Active Route & Timeline State
         route: null, // { id, coords, cumDist, polylineLen, totalDist, totalDur, steps, stops, destName }
@@ -177,6 +162,7 @@
         grokNavRawTranscript: '',
         activeListenMode: null, // 'grok_reply' | 'grok_question' | 'driver_cmd' | 'where_to_go'
         nativeVoiceAvailable: Boolean(window.VoltNavAndroidBridge?.hasNativeVoice?.()),
+        isPro: Boolean(window.VoltNavAndroidBridge?.isProUser?.()),
         companionConnected: false,
 
         // Map & Markers
@@ -536,6 +522,9 @@
         // Settings & Text-Only Auto-Scrolling Timeline HUD
         settingsModal: document.getElementById('settings-modal'),
         btnCloseSettings: document.getElementById('btn-close-settings'),
+        webProRow: document.getElementById('web-pro-row'),
+        webProDesc: document.getElementById('web-pro-desc'),
+        btnWebUpgradePro: document.getElementById('btn-web-upgrade-pro'),
         unitToggle: document.getElementById('unit-toggle'),
         batterySlider: document.getElementById('battery-slider'),
         batteryVal: document.getElementById('battery-val'),
@@ -1313,10 +1302,61 @@
     }
 
     /* ========================================================================
-     * 3. AUTO PARKED LOCATION MANAGEMENT (ALWAYS START WHERE PARKED!)
+     * 3. AUTO PARKED LOCATION & REAL USER RECENT DESTINATIONS
      * ======================================================================== */
+    function saveRecentDestination(place) {
+        if (!place || typeof place.lat !== 'number' || typeof place.lng !== 'number') return;
+        if (!Number.isFinite(place.lat) || !Number.isFinite(place.lng)) return;
+        if (Math.abs(place.lat) < 0.001 && Math.abs(place.lng) < 0.001) return;
+        const cleanName = String(place.name || '').trim();
+        if (!cleanName || /^current location$/i.test(cleanName) || /^parked\s*•\s*current location$/i.test(cleanName)) return;
+
+        const cleanSubtitle = String(place.subtitle || `${place.lat.toFixed(4)}, ${place.lng.toFixed(4)}`).trim();
+        const isEv = Boolean(place.isEv || /charger|supercharger|voltnav/i.test(cleanName));
+        const entry = {
+            name: cleanName,
+            subtitle: cleanSubtitle,
+            lat: place.lat,
+            lng: place.lng,
+            kind: place.kind || 'destination',
+            isEv,
+            savedAt: Date.now()
+        };
+
+        const filtered = (state.recentDestinations || []).filter((existing) => {
+            const sameName = existing.name && existing.name.toLowerCase() === cleanName.toLowerCase();
+            const sameCoords = typeof existing.lat === 'number' && typeof existing.lng === 'number' &&
+                Math.abs(existing.lat - entry.lat) < 0.00035 &&
+                Math.abs(existing.lng - entry.lng) < 0.00035;
+            return !sameName && !sameCoords;
+        });
+
+        state.recentDestinations = [entry, ...filtered].slice(0, 20);
+        saveJsonStorage('mtvm_recent_destinations', state.recentDestinations);
+        try {
+            window.VoltNavAndroidBridge?.saveRecentDestination?.(
+                entry.name,
+                entry.subtitle,
+                entry.lat,
+                entry.lng,
+                entry.isEv
+            );
+        } catch (_) {}
+        if (typeof renderWhereRecentDestinations === 'function') {
+            renderWhereRecentDestinations();
+        }
+    }
+
     function renderParkedMarker() {
-        if (!state.map || !state.parkedLocation) return;
+        if (!state.map) return;
+        if (!state.parkedLocation) {
+            if (state.parkedMarker) {
+                state.parkedMarker.remove();
+                state.parkedMarker = null;
+            }
+            updateParkedUiLabels();
+            return;
+        }
         if (state.parkedMarker) state.parkedMarker.remove();
         const node = document.createElement('div');
         node.className = 'parked-map-marker';
@@ -1330,7 +1370,11 @@
 
     function updateParkedUiLabels() {
         const p = state.parkedLocation;
-        if (!p) return;
+        if (!p) {
+            if (el.parkedPillText) el.parkedPillText.textContent = 'Park: Waiting for GPS';
+            if (el.parkedBannerAddr) el.parkedBannerAddr.textContent = 'Auto-saves where you park once GPS connects';
+            return;
+        }
         const timeStr = p.parkedAt
             ? new Date(p.parkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
             : '';
@@ -1366,6 +1410,13 @@
             parkedAt: Date.now()
         };
         saveJsonStorage('mtvm_parked_location', state.parkedLocation);
+        saveRecentDestination({
+            name: state.parkedLocation.name,
+            subtitle: state.parkedLocation.subtitle,
+            lat,
+            lng,
+            kind: 'parked'
+        });
 
         // Automatically update Start stop (index 0) to the newly parked location
         if (state.stops.length > 0 && state.stops[0].isParkedStart) {
@@ -1388,7 +1439,12 @@
     }
 
     function resetStartToParked() {
-        const p = state.parkedLocation || DEFAULT_PARKED;
+        const p = state.parkedLocation || {
+            name: 'Current Location',
+            subtitle: state.currentAreaLabel || `${state.pos.lat.toFixed(4)}, ${state.pos.lng.toFixed(4)}`,
+            lat: state.pos.lat,
+            lng: state.pos.lng
+        };
         const startStop = {
             id: state.stops[0]?.id || genStopId(),
             name: p.name,
@@ -1403,7 +1459,7 @@
             state.stops[0] = startStop;
         }
         renderStopsList();
-        showToast('Start set to your Parked Location');
+        showToast(state.parkedLocation ? 'Start set to your Parked Location' : 'Start set to your Current Location');
     }
 
     /* ========================================================================
@@ -1602,7 +1658,41 @@
         if (!silentRender) renderStopsList();
     }
 
+    function syncProUi() {
+        const hasAndroidBilling = Boolean(window.VoltNavAndroidBridge?.openPaywall);
+        if (!el.webProRow) return;
+        if (!hasAndroidBilling) {
+            el.webProRow.classList.add('hidden');
+            return;
+        }
+        el.webProRow.classList.remove('hidden');
+        if (state.isPro) {
+            if (el.webProDesc) el.webProDesc.textContent = 'VoltNav 3D Pro Active — All features unlocked ✓';
+            if (el.btnWebUpgradePro) el.btnWebUpgradePro.textContent = 'Pro Active ✓';
+        } else {
+            if (el.webProDesc) el.webProDesc.textContent = 'Unlock Tesla/EV Screen Bridge, Grok Voice AI, Multi-Stop & 3D Snow Shovel';
+            if (el.btnWebUpgradePro) el.btnWebUpgradePro.textContent = 'Upgrade Pro';
+        }
+    }
+
+    function requireProFeature(featureLabel) {
+        if (state.isPro) return true;
+        // Refresh directly from native bridge in case purchase just completed
+        if (window.VoltNavAndroidBridge?.isProUser?.()) {
+            state.isPro = true;
+            syncProUi();
+            return true;
+        }
+        if (window.VoltNavAndroidBridge?.openPaywall) {
+            window.VoltNavAndroidBridge.openPaywall(featureLabel || 'VoltNav 3D Pro');
+            return false;
+        }
+        // Standalone desktop/in-car web browser (outside Android Play Billing) remains accessible
+        return true;
+    }
+
     function addIntermediateStop(prefillPlace = null) {
+        if (state.stops.length >= 2 && !requireProFeature('Unlimited Multi-Stop EV Planner')) return;
         const newStop = prefillPlace
             ? { id: genStopId(), name: prefillPlace.name, subtitle: prefillPlace.subtitle || '', lat: prefillPlace.lat, lng: prefillPlace.lng }
             : { id: genStopId(), name: 'New Stop', subtitle: 'Type an address to search...', lat: null, lng: null };
@@ -1644,29 +1734,40 @@
         const trimmed = (query || '').trim();
         let results = [];
 
-        // Always offer quick Parked Location shortcut at top when editing
-        const parkedShortcut = {
-            name: state.parkedLocation.name,
-            subtitle: `Use Parked Location • ${state.parkedLocation.subtitle}`,
-            lat: state.parkedLocation.lat,
-            lng: state.parkedLocation.lng,
-            isParkedStart: true
-        };
+        // Offer user's real Parked Location shortcut only after a parked location has been saved
+        const parkedShortcut = state.parkedLocation
+            ? {
+                name: state.parkedLocation.name,
+                subtitle: `Use Parked Location • ${state.parkedLocation.subtitle}`,
+                lat: state.parkedLocation.lat,
+                lng: state.parkedLocation.lng,
+                isParkedStart: true
+            }
+            : null;
 
         if (trimmed.length >= 2) {
             results = await geocodeAddress(trimmed);
         } else {
-            results = [parkedShortcut, ...QUICK_PLACES.slice(0, 5)];
+            const savedList = (state.recentDestinations || []).filter((r) => {
+                if (!parkedShortcut) return true;
+                return r.name.toLowerCase() !== parkedShortcut.name.toLowerCase();
+            });
+            results = [...(parkedShortcut ? [parkedShortcut] : []), ...savedList.slice(0, 5)];
         }
 
         if (trimmed.length >= 2 && results.length === 0) {
-            // Match local quick places if offline
+            // Fall back only to user's own saved destinations if offline
             const lower = trimmed.toLowerCase();
-            results = QUICK_PLACES.filter((p) => p.name.toLowerCase().includes(lower) || p.subtitle.toLowerCase().includes(lower));
+            results = (state.recentDestinations || []).filter((p) =>
+                (p.name || '').toLowerCase().includes(lower) || (p.subtitle || '').toLowerCase().includes(lower)
+            );
         }
 
         if (results.length === 0) {
-            el.plannerAutocomplete.innerHTML = `<div class="search-result-item"><span class="search-result-sub">No matching addresses found</span></div>`;
+            const emptyMsg = trimmed.length >= 2
+                ? 'No matching addresses found'
+                : 'Type an address or place name to search';
+            el.plannerAutocomplete.innerHTML = `<div class="search-result-item"><span class="search-result-sub">${emptyMsg}</span></div>`;
         } else {
             el.plannerAutocomplete.innerHTML = results.map((r, i) => `
                 <button class="search-result-item" data-idx="${i}">
@@ -1688,6 +1789,15 @@
                             lng: picked.lng,
                             isParkedStart: Boolean(picked.isParkedStart)
                         };
+                    }
+                    if (!picked.isParkedStart) {
+                        saveRecentDestination({
+                            name: picked.name,
+                            subtitle: picked.subtitle || '',
+                            lat: picked.lat,
+                            lng: picked.lng,
+                            kind: 'input'
+                        });
                     }
                     state.editingStopId = null;
                     el.plannerAutocomplete.classList.add('hidden');
@@ -1713,6 +1823,15 @@
         state.history.unshift(entry);
         if (state.history.length > 50) state.history = state.history.slice(0, 50);
         saveJsonStorage('mtvm_nav_history', state.history);
+        stops.slice(1).forEach((s) => {
+            saveRecentDestination({
+                name: s.name,
+                subtitle: s.subtitle || '',
+                lat: s.lat,
+                lng: s.lng,
+                kind: 'driven'
+            });
+        });
     }
 
     function openHistoryModal() {
@@ -1974,18 +2093,27 @@
     }
 
     // Convenience single-destination route starting from current/parked position
-    async function loadRouteTo(destLat, destLng, destName) {
+    async function loadRouteTo(destLat, destLng, destName, destSubtitle = '') {
+        const hasParked = state.sourceMode === 'READY' && Boolean(state.parkedLocation);
         const start = {
             id: genStopId(),
-            name: state.sourceMode === 'READY' ? state.parkedLocation.name : 'Current Location',
-            subtitle: state.sourceMode === 'READY' ? state.parkedLocation.subtitle : state.currentAreaLabel,
+            name: hasParked ? state.parkedLocation.name : 'Current Location',
+            subtitle: hasParked ? state.parkedLocation.subtitle : state.currentAreaLabel,
             lat: state.pos.lat,
             lng: state.pos.lng,
-            isParkedStart: state.sourceMode === 'READY'
+            isParkedStart: hasParked
         };
+        const resolvedSub = destSubtitle || `${destLat.toFixed(4)}, ${destLng.toFixed(4)}`;
+        saveRecentDestination({
+            name: destName,
+            subtitle: resolvedSub,
+            lat: destLat,
+            lng: destLng,
+            kind: 'destination'
+        });
         state.stops = [
             start,
-            { id: genStopId(), name: destName, subtitle: `${destLat.toFixed(4)}, ${destLng.toFixed(4)}`, lat: destLat, lng: destLng }
+            { id: genStopId(), name: destName, subtitle: resolvedSub, lat: destLat, lng: destLng }
         ];
         await computeMultiStopRoute(state.stops, true);
     }
@@ -2556,7 +2684,9 @@
         let items = await geocodeAddress(trimmed, state.pos.lat, state.pos.lng);
         if (items.length === 0) {
             const lower = trimmed.toLowerCase();
-            items = QUICK_PLACES.filter((p) => p.name.toLowerCase().includes(lower) || p.subtitle.toLowerCase().includes(lower));
+            items = (state.recentDestinations || []).filter((p) =>
+                (p.name || '').toLowerCase().includes(lower) || (p.subtitle || '').toLowerCase().includes(lower)
+            );
         }
         if (items.length === 0) {
             el.searchResults.innerHTML = `<div class="search-result-item"><span class="search-result-sub">No matching places found</span></div>`;
@@ -2566,7 +2696,7 @@
                 return `
                 <button class="search-result-item" data-idx="${i}">
                     <span class="search-result-title">${escapeHtml(it.name)} <small style="color:var(--volt-cyan);font-weight:700;">• ${formatDistance(d)}</small></span>
-                    <span class="search-result-sub">${escapeHtml(it.subtitle)}</span>
+                    <span class="search-result-sub">${escapeHtml(it.subtitle || '')}</span>
                 </button>`;
             }).join('');
             el.searchResults.querySelectorAll('.search-result-item').forEach((btn) => {
@@ -2577,6 +2707,14 @@
                     el.searchClear.classList.remove('hidden');
                     el.searchInput.blur();
                     autoHideSearchOnUse();
+                    saveRecentDestination({
+                        name: picked.name,
+                        subtitle: picked.subtitle || '',
+                        lat: picked.lat,
+                        lng: picked.lng,
+                        kind: 'input',
+                        isEv: /charger|voltnav/i.test(picked.name)
+                    });
                     selectPlace({ ...picked, isEv: /charger|voltnav/i.test(picked.name) });
                     if (state.map) {
                         state.cameraLocked = false;
@@ -2912,10 +3050,17 @@
 
         if (wasUnfixed) {
             refreshCurrentAreaLabel();
+            if (state.stops.length > 0 && state.stops[0].isParkedStart && !state.parkedLocation) {
+                state.stops[0] = {
+                    ...state.stops[0],
+                    lat: data.lat,
+                    lng: data.lng
+                };
+            }
         }
 
-        // Automatic Parked Car Detection
-        if (wasUnfixed && speed < 0.8 && haversineMeters(data.lat, data.lng, state.parkedLocation.lat, state.parkedLocation.lng) > 40) {
+        // Automatic Parked Car Detection (saves real user GPS location when stationary!)
+        if (wasUnfixed && speed < 0.8 && (!state.parkedLocation || haversineMeters(data.lat, data.lng, state.parkedLocation.lat, state.parkedLocation.lng) > 40)) {
             saveParkedLocation(data.lat, data.lng, true);
         }
         if (speed > 1.8) {
@@ -2977,6 +3122,7 @@
     let browserRecognition = null;
 
     function openGrokModal(prefillQuestion = '') {
+        if (!requireProFeature('Grok Voice AI Co-Pilot')) return;
         closePopovers();
         updateGrokModeUi();
         if (prefillQuestion) {
@@ -3646,8 +3792,8 @@
 
         for (const cand of candidates) {
             const lowerQ = cand.q.toLowerCase();
-            const quickHit = QUICK_PLACES.find((p) =>
-                p.name.toLowerCase().includes(lowerQ) || lowerQ.includes(p.name.toLowerCase().split('—')[0].trim())
+            const quickHit = (state.recentDestinations || []).find((p) =>
+                (p.name || '').toLowerCase().includes(lowerQ) || lowerQ.includes((p.name || '').toLowerCase().split('—')[0].trim())
             );
             let hits = await geocodeAddress(cand.q, state.pos.lat, state.pos.lng);
             if (quickHit) hits = [quickHit, ...hits];
@@ -3848,6 +3994,10 @@
         if (cfg.styleId && cfg.styleId !== state.styleId) setMapStyle(cfg.styleId);
         if (typeof cfg.textOnlyMode === 'boolean' && cfg.textOnlyMode !== state.textOnlyMode) setTextOnlyMode(cfg.textOnlyMode, false);
         if (typeof cfg.orientationMode === 'string') window.VoltNavViewport?.setOrientationMode(cfg.orientationMode, false, false);
+        if (typeof cfg.isPro === 'boolean') {
+            state.isPro = cfg.isPro;
+            syncProUi();
+        }
     }
 
     /* ========================================================================
@@ -3889,29 +4039,41 @@
     function renderWhereRecentDestinations() {
         if (!el.whereRecentWrap || !el.whereRecentList) return;
         const recent = [];
+        const pushUnique = (dest) => {
+            if (!dest || !dest.name || typeof dest.lat !== 'number' || typeof dest.lng !== 'number') return;
+            const norm = dest.name.trim().toLowerCase();
+            if (!norm || norm === 'current location' || norm === 'parked • current location') return;
+            const dup = recent.some((r) =>
+                r.name.toLowerCase() === norm ||
+                (Math.abs(r.lat - dest.lat) < 0.00035 && Math.abs(r.lng - dest.lng) < 0.00035)
+            );
+            if (!dup) recent.push(dest);
+        };
+
+        (state.recentDestinations || []).forEach(pushUnique);
         (state.history || []).forEach((h) => {
             const dest = h.stops?.[h.stops.length - 1];
-            if (!dest || typeof dest.lat !== 'number' || typeof dest.lng !== 'number') return;
-            if (!recent.some((r) => r.name.toLowerCase() === dest.name.toLowerCase())) {
-                recent.push(dest);
-            }
+            if (dest) pushUnique(dest);
         });
-        const top = recent.slice(0, 4);
+        if (state.parkedLocation) pushUnique(state.parkedLocation);
+
+        const top = recent.slice(0, 5);
         if (top.length === 0) {
             el.whereRecentWrap.classList.add('hidden');
             el.whereRecentList.innerHTML = '';
             return;
         }
         el.whereRecentWrap.classList.remove('hidden');
-        el.whereRecentList.innerHTML = top.map((dest, idx) => `
-            <button class="where-recent-chip" data-recent-idx="${idx}" title="${escapeHtml(dest.subtitle || dest.name)}">📍 ${escapeHtml(dest.name)}</button>
-        `).join('');
+        el.whereRecentList.innerHTML = top.map((dest, idx) => {
+            const icon = /^parked\s*•/i.test(dest.name) ? '🅿️' : '📍';
+            return `<button class="where-recent-chip" data-recent-idx="${idx}" title="${escapeHtml(dest.subtitle || dest.name)}">${icon} ${escapeHtml(dest.name)}</button>`;
+        }).join('');
         el.whereRecentList.querySelectorAll('.where-recent-chip').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const target = top[Number(btn.dataset.recentIdx || 0)];
                 if (!target) return;
                 closeWhereToGoModal();
-                loadRouteTo(target.lat, target.lng, target.name);
+                loadRouteTo(target.lat, target.lng, target.name, target.subtitle || '');
             });
         });
     }
@@ -3944,7 +4106,7 @@
                 if (el.whereToGoInput) el.whereToGoInput.value = picked.name;
                 el.whereToGoResults.classList.add('hidden');
                 closeWhereToGoModal();
-                loadRouteTo(picked.lat, picked.lng, picked.name);
+                loadRouteTo(picked.lat, picked.lng, picked.name, picked.subtitle || '');
             });
         });
     }
@@ -3953,7 +4115,7 @@
         if (whereSelectedPlace) {
             const p = whereSelectedPlace;
             closeWhereToGoModal();
-            await loadRouteTo(p.lat, p.lng, p.name);
+            await loadRouteTo(p.lat, p.lng, p.name, p.subtitle || '');
             return;
         }
         const q = (el.whereToGoInput?.value || '').trim();
@@ -3966,7 +4128,7 @@
         const hits = await geocodeAddress(q, state.pos.lat, state.pos.lng);
         if (hits[0]) {
             closeWhereToGoModal();
-            await loadRouteTo(hits[0].lat, hits[0].lng, hits[0].name);
+            await loadRouteTo(hits[0].lat, hits[0].lng, hits[0].name, hits[0].subtitle || '');
         } else {
             showToast(`Could not locate "${q}" — try adding a street or city name`);
         }
@@ -3995,7 +4157,7 @@
         const hits = await geocodeAddress(stripped, state.pos.lat, state.pos.lng);
         if (hits[0]) {
             closeWhereToGoModal();
-            await loadRouteTo(hits[0].lat, hits[0].lng, hits[0].name);
+            await loadRouteTo(hits[0].lat, hits[0].lng, hits[0].name, hits[0].subtitle || '');
         } else {
             await performWhereToGoSearch(stripped);
             showToast(`Couldn't find "${stripped}" — pick a suggestion or edit the address`);
@@ -4720,9 +4882,13 @@
         el.historySearch.addEventListener('input', () => renderHistoryList(el.historySearch.value));
         el.btnClearHistory.addEventListener('click', () => {
             state.history = [];
+            state.recentDestinations = [];
             saveJsonStorage('mtvm_nav_history', []);
+            saveJsonStorage('mtvm_recent_destinations', []);
+            try { window.VoltNavAndroidBridge?.clearRecentDestinations?.(); } catch (_) {}
             renderHistoryList('');
-            showToast('Navigation history cleared');
+            renderWhereRecentDestinations();
+            showToast('Navigation history & recent destinations cleared');
         });
 
         // Dock & Trip controls
@@ -4775,7 +4941,12 @@
         el.btnClosePlace.addEventListener('click', () => el.placeCard.classList.add('hidden'));
         el.btnRoutePlace.addEventListener('click', () => {
             if (!state.selectedPlace) return;
-            loadRouteTo(state.selectedPlace.lat, state.selectedPlace.lng, state.selectedPlace.name);
+            loadRouteTo(
+                state.selectedPlace.lat,
+                state.selectedPlace.lng,
+                state.selectedPlace.name,
+                state.selectedPlace.subtitle || ''
+            );
         });
         el.btnAddPlaceStop.addEventListener('click', () => {
             if (!state.selectedPlace) return;
@@ -4786,6 +4957,11 @@
 
         // Settings Modal
         el.btnCloseSettings.addEventListener('click', () => el.settingsModal.classList.add('hidden'));
+        el.btnWebUpgradePro?.addEventListener('click', () => {
+            el.settingsModal.classList.add('hidden');
+            window.VoltNavAndroidBridge?.openPaywall?.('VoltNav 3D Pro');
+        });
+        syncProUi();
         el.settingsModal.addEventListener('click', (e) => { if (e.target === el.settingsModal) el.settingsModal.classList.add('hidden'); });
         el.unitToggle.querySelectorAll('button').forEach((btn) => btn.addEventListener('click', () => setUnits(btn.dataset.unit)));
         el.batterySlider?.addEventListener('input', () => {
@@ -6857,6 +7033,7 @@
     }
 
     function setToyShovelMode(enabled) {
+        if (enabled && !requireProFeature('3D Car Toy Snow Shovel')) return false;
         if (!state.carToySnow) return false;
         const on = state.carToySnow.setShovelMode(Boolean(enabled));
         if (on && !state.carToyOpen) openCarToy(false);

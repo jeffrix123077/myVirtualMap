@@ -10,7 +10,7 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="lib/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=251" />
+    <link rel="stylesheet" href="styles.css?v=260" />
 </head>
 <body class="theme-dark">
     <!-- Primary 3D MapLibre GL Canvas -->
@@ -80,12 +80,12 @@
                         <span id="nav-distance" class="nav-distance">0.4 mi</span>
                         <span id="nav-stop-pill" class="nav-lane-pill">3D NAV</span>
                     </div>
-                    <div id="nav-instruction" class="nav-instruction">Continue on Market St</div>
+                    <div id="nav-instruction" class="nav-instruction">Ready for navigation</div>
                 </div>
             </div>
             <!-- Dynamic Multi-Lane Guidance Strip -->
             <div id="nav-lane-strip" class="nav-lane-strip" aria-label="Lane Guidance"></div>
-            <div id="nav-next-step" class="volt-nav-then">Then: Turn left onto The Embarcadero</div>
+            <div id="nav-next-step" class="volt-nav-then">Then: Enter a destination to begin</div>
         </section>
 
         <!-- GROK LIVE-TRANSCRIBED TURN-BY-TURN NAVIGATION STEPS BANNER -->
@@ -512,7 +512,7 @@
                 <div class="trip-dest-row">
                     <div class="trip-dest-info">
                         <div class="trip-title-line">
-                            <span id="trip-dest-name" class="trip-dest-name">Ferry Building Marketplace</span>
+                            <span id="trip-dest-name" class="trip-dest-name">No active destination</span>
                             <span id="trip-stops-badge" class="trip-stops-badge hidden">2 stops</span>
                         </div>
                         <div class="trip-metrics">
@@ -665,7 +665,7 @@
                     <span class="parked-icon">P</span>
                     <div class="parked-banner-info">
                         <div class="parked-banner-title">Auto Parked Location</div>
-                        <div id="parked-banner-addr" class="parked-banner-addr">Market St, San Francisco • Saved automatically when parked</div>
+                        <div id="parked-banner-addr" class="parked-banner-addr">Auto-saves where you park once GPS connects</div>
                     </div>
                 </div>
                 <button id="btn-save-parked-now" class="pill-btn pill-btn-cyan">Park Here</button>
@@ -731,7 +731,7 @@
             <div>
                 <div id="place-badge" class="place-badge">DESTINATION</div>
                 <h3 id="place-title">Selected Location</h3>
-                <p id="place-subtitle">San Francisco, CA</p>
+                <p id="place-subtitle">Selected Location</p>
             </div>
             <button id="btn-close-place" class="icon-mini" aria-label="Close">✕</button>
         </div>
@@ -750,6 +750,14 @@
             </div>
 
             <div class="settings-body">
+                <div id="web-pro-row" class="setting-row hidden">
+                    <div>
+                        <div class="setting-label">⚡ VoltNav 3D Pro</div>
+                        <div id="web-pro-desc" class="setting-desc">Unlock Tesla/EV Screen Bridge, Grok Voice AI, Multi-Stop &amp; 3D Snow Shovel</div>
+                    </div>
+                    <button id="btn-web-upgrade-pro" class="pill-btn pill-btn-cyan">Upgrade Pro</button>
+                </div>
+
                 <div class="setting-row">
                     <div>
                         <div class="setting-label">Navigation Text-Only Mode (Auto-Scroll HUD)</div>
@@ -1720,10 +1728,10 @@
     <div id="toast" class="toast hidden" role="status"></div>
 
     <script src="lib/maplibre-gl.js"></script>
-    <script src="car3d.js?v=251"></script>
-    <script src="sfx.js?v=251"></script>
-    <script src="car-toy.js?v=251"></script>
-    <script src="seasons.js?v=251"></script>
-    <script src="app.js?v=251"></script>
+    <script src="car3d.js?v=260"></script>
+    <script src="sfx.js?v=260"></script>
+    <script src="car-toy.js?v=260"></script>
+    <script src="seasons.js?v=260"></script>
+    <script src="app.js?v=260"></script>
 </body>
 </html>
