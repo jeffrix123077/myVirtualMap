@@ -2221,8 +2221,6 @@
             state.map.getSource('route-traffic-src').setData({ type: 'FeatureCollection', features: [] });
         }
         cyberCockpitSuite?.syncHud?.();
-            state.map.getSource('route-src').setData({ type: 'FeatureCollection', features: [] });
-        }
         if (state.google3dPolyline) {
             state.google3dPolyline.remove();
             state.google3dPolyline = null;
