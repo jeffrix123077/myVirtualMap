@@ -6525,6 +6525,1381 @@ body.fold-tabletop .text-hud-footer {
     border-top: 1px solid rgba(56, 189, 248, 0.30);
 }
 
+/* ============================================================================
+ * 24. UBER & LYFT RIDESHARE PASSENGER MODE SUITE (v2.7.0)
+ * ============================================================================ */
+.poi-chip-rideshare {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.30), rgba(236, 72, 153, 0.28)) !important;
+    border-color: rgba(52, 211, 153, 0.62) !important;
+    color: #f8fafc !important;
+}
+
+.dock-btn-rideshare {
+    background: linear-gradient(145deg, rgba(16, 185, 129, 0.28), rgba(236, 72, 153, 0.24)) !important;
+    border-color: rgba(52, 211, 153, 0.55) !important;
+    color: #ecfdf5 !important;
+}
+
+.dock-btn-rideshare.active {
+    background: linear-gradient(145deg, rgba(16, 185, 129, 0.55), rgba(236, 72, 153, 0.45)) !important;
+    box-shadow: 0 0 18px rgba(16, 185, 129, 0.42);
+}
+
+/* Floating Driver Alert Banner for Passenger Requests */
+.rideshare-driver-banner {
+    position: fixed;
+    top: calc(var(--smart-top, 12px) + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 120;
+    width: min(460px, calc(100vw - 24px));
+    padding: 10px 12px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(6, 78, 59, 0.92));
+    border: 1.5px solid rgba(52, 211, 153, 0.78);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62), 0 0 24px rgba(16, 185, 129, 0.30);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: rsSlideDown 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes rsSlideDown {
+    from { opacity: 0; transform: translate(-50%, -14px) scale(0.96); }
+    to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.rs-driver-alert-icon {
+    font-size: 24px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.rs-driver-alert-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.rs-driver-alert-eyebrow {
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #6ee7b7;
+}
+
+.rs-driver-alert-text {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Main Live Passenger Lounge Floating Overlay */
+.rideshare-hud {
+    --rs-accent: #10b981;
+    --rs-accent-soft: rgba(16, 185, 129, 0.22);
+    --rs-border: rgba(52, 211, 153, 0.52);
+    --rs-badge-bg: #111827;
+    --rs-badge-color: #ffffff;
+    --rs-grad: linear-gradient(90deg, #10b981, #38bdf8);
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--smart-bottom, 12px) + 6px);
+    transform: translateX(-50%);
+    z-index: 92;
+    width: min(560px, calc(100vw - var(--smart-left, 12px) - var(--smart-right, 12px) - 8px));
+    max-height: calc(100vh - var(--smart-top, 12px) - var(--smart-bottom, 12px) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 13px 14px;
+    border-radius: 22px;
+    background: linear-gradient(165deg, rgba(10, 15, 29, 0.93), rgba(15, 23, 42, 0.91));
+    border: 1.5px solid var(--rs-border);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65), 0 0 32px var(--rs-accent-soft);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    color: #f8fafc;
+}
+
+.rideshare-hud.rs-theme-uber {
+    --rs-accent: #10b981;
+    --rs-accent-soft: rgba(16, 185, 129, 0.20);
+    --rs-border: rgba(52, 211, 153, 0.50);
+    --rs-badge-bg: #030712;
+    --rs-badge-color: #ffffff;
+    --rs-grad: linear-gradient(90deg, #10b981, #34d399, #38bdf8);
+}
+
+.rideshare-hud.rs-theme-lyft {
+    --rs-accent: #ff00bf;
+    --rs-accent-soft: rgba(255, 0, 191, 0.22);
+    --rs-border: rgba(244, 114, 182, 0.62);
+    --rs-badge-bg: linear-gradient(135deg, #ff00bf, #ec4899);
+    --rs-badge-color: #ffffff;
+    --rs-grad: linear-gradient(90deg, #ff00bf, #f472b6, #a855f7);
+}
+
+.rideshare-hud.rs-theme-vip {
+    --rs-accent: #38bdf8;
+    --rs-accent-soft: rgba(56, 189, 248, 0.22);
+    --rs-border: rgba(56, 189, 248, 0.58);
+    --rs-badge-bg: linear-gradient(135deg, #0ea5e9, #6366f1);
+    --rs-badge-color: #ffffff;
+    --rs-grad: linear-gradient(90deg, #38bdf8, #818cf8, #fbbf24);
+}
+
+.rideshare-hud.compact .rs-expandable-body {
+    display: none;
+}
+
+.rideshare-hud.compact {
+    gap: 8px;
+    padding: 10px 12px;
+}
+
+.rs-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.rs-brand-cluster {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+}
+
+.rs-platform-badge {
+    padding: 5px 10px;
+    border-radius: 10px;
+    background: var(--rs-badge-bg);
+    color: var(--rs-badge-color);
+    border: 1px solid var(--rs-border);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    flex-shrink: 0;
+}
+
+.rs-welcome-wrap {
+    min-width: 0;
+    flex: 1;
+}
+
+.rs-welcome-title {
+    font-size: 16px;
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rs-driver-meta {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rs-hdr-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.rs-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.85);
+    color: #e2e8f0;
+    font-size: 14px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.16s ease;
+}
+
+.rs-icon-btn:active {
+    transform: scale(0.92);
+    border-color: var(--rs-accent);
+}
+
+/* Live Trip Progress Card */
+.rs-trip-card {
+    padding: 10px 12px;
+    border-radius: 15px;
+    background: rgba(6, 11, 24, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.rs-trip-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.rs-trip-dest-wrap {
+    min-width: 0;
+    flex: 1;
+}
+
+.rs-trip-label {
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: var(--rs-accent);
+}
+
+.rs-trip-dest {
+    font-size: 14px;
+    font-weight: 800;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rs-trip-eta-box {
+    text-align: right;
+    flex-shrink: 0;
+}
+
+.rs-trip-eta-clock {
+    font-size: 17px;
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 1.1;
+}
+
+.rs-trip-eta-sub {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+}
+
+.rs-progress-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.20);
+    overflow: hidden;
+}
+
+.rs-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--rs-grad);
+    transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rs-trip-stats-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.rs-stat-pill {
+    font-size: 11px;
+    font-weight: 700;
+    color: #cbd5e1;
+}
+
+/* Auto-Arrival Farewell Banner */
+.rs-arrival-banner {
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.26), rgba(56, 189, 248, 0.22));
+    border: 1.5px solid rgba(52, 211, 153, 0.70);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.rs-arrival-title {
+    font-size: 13px;
+    font-weight: 900;
+    color: #ecfdf5;
+}
+
+.rs-arrival-sub {
+    font-size: 11.5px;
+    color: #d1fae5;
+}
+
+/* Expandable Passenger Controls Body */
+.rs-expandable-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.rs-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.rs-section-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.rs-section-title {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #cbd5e1;
+}
+
+.rs-req-status {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--rs-accent);
+}
+
+.rs-comfort-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+
+.rs-comfort-btn {
+    padding: 8px 4px;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: rgba(15, 23, 42, 0.86);
+    color: #e2e8f0;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.rs-comfort-btn span:first-child {
+    font-size: 17px;
+    line-height: 1;
+}
+
+.rs-comfort-btn:active {
+    transform: scale(0.94);
+}
+
+.rs-comfort-btn.active {
+    border-color: var(--rs-accent);
+    background: var(--rs-accent-soft);
+    color: #ffffff;
+    box-shadow: 0 0 0 1px var(--rs-accent);
+}
+
+/* Passenger Interactive Fun Row */
+.rs-fun-row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+}
+
+.rs-fun-row::-webkit-scrollbar {
+    display: none;
+}
+
+.rs-fun-pill {
+    padding: 7px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.88);
+    color: #e2e8f0;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.16s ease;
+}
+
+.rs-fun-pill:active {
+    transform: scale(0.95);
+}
+
+.rs-fun-accent {
+    border-color: rgba(251, 191, 36, 0.45);
+    background: rgba(251, 191, 36, 0.14);
+    color: #fef3c7;
+}
+
+.rs-fun-grok {
+    border-color: rgba(167, 139, 250, 0.55);
+    background: rgba(124, 58, 237, 0.24);
+    color: #ede9fe;
+}
+
+/* Inline Wi-Fi & 5-Star Appreciation Card */
+.rs-wifi-tip-card {
+    padding: 10px;
+    border-radius: 14px;
+    background: rgba(6, 11, 24, 0.84);
+    border: 1px solid var(--rs-border);
+}
+
+.rs-wt-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.rs-wt-box {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.rs-wt-label {
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    color: var(--rs-accent);
+}
+
+.rs-wt-val {
+    font-size: 13px;
+    font-weight: 800;
+    color: #ffffff;
+    word-break: break-word;
+}
+
+.rs-wt-sub {
+    font-size: 11px;
+    color: #94a3b8;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+/* Footer Safety & Quick Actions */
+.rs-footer-actions {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr auto;
+    gap: 7px;
+}
+
+.rs-action-btn {
+    padding: 9px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.90);
+    color: #f8fafc;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.12s ease, filter 0.16s ease;
+}
+
+.rs-action-btn:active {
+    transform: scale(0.96);
+}
+
+.rs-action-safe {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.34), rgba(16, 185, 129, 0.30));
+    border-color: rgba(56, 189, 248, 0.58);
+}
+
+.rs-action-wifi {
+    background: var(--rs-accent-soft);
+    border-color: var(--rs-border);
+}
+
+.rs-action-arrive {
+    background: rgba(251, 191, 36, 0.16);
+    border-color: rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+}
+
+/* Driver Rideshare Setup Modal */
+.rs-setup-card {
+    max-width: 560px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.rs-setup-dot {
+    background: linear-gradient(135deg, #10b981, #ec4899, #38bdf8);
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.78);
+}
+
+.rs-setup-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.rs-setup-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+}
+
+.rs-inline-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.rs-text-input {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 11px;
+    border: 1px solid rgba(148, 163, 184, 0.30);
+    background: rgba(8, 13, 25, 0.88);
+    color: #f8fafc;
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+}
+
+.rs-text-input:focus {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+}
+
+.rs-platform-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 4px;
+    border-radius: 13px;
+    background: rgba(8, 13, 25, 0.80);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.rs-plat-tab {
+    padding: 8px 6px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.rs-plat-tab.active[data-rs-platform="uber"] {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(15, 23, 42, 0.90));
+    border-color: rgba(52, 211, 153, 0.72);
+    color: #ffffff;
+}
+
+.rs-plat-tab.active[data-rs-platform="lyft"] {
+    background: linear-gradient(135deg, rgba(255, 0, 191, 0.36), rgba(168, 85, 247, 0.32));
+    border-color: rgba(244, 114, 182, 0.75);
+    color: #ffffff;
+}
+
+.rs-plat-tab.active[data-rs-platform="vip"] {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.36), rgba(99, 102, 241, 0.32));
+    border-color: rgba(56, 189, 248, 0.72);
+    color: #ffffff;
+}
+
+.rs-toggle-row {
+    margin-top: 2px;
+}
+
+.rs-setup-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.rs-launch-btn {
+    flex: 1;
+    min-width: 190px;
+}
+
+@media (max-width: 540px) {
+    .rs-comfort-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 5px;
+    }
+    .rs-comfort-btn {
+        font-size: 10px;
+        min-height: 48px;
+    }
+    .rs-setup-grid-2,
+    .rs-wt-grid {
+        grid-template-columns: 1fr;
+    }
+    .rs-footer-actions {
+        grid-template-columns: 1fr 1fr;
+    }
+    .rs-action-arrive {
+        grid-column: 1 / -1;
+    }
+}
+
+/* ============================================================================
+ * 25. CYBER-NEON 3D COCKPIT, FLOATING WAZE-STYLE ALERTS & BOTTOM APP DOCK
+ * ============================================================================ */
+
+/* Hide Cyber Cockpit elements when turned off, in pure full map, or text-only HUD */
+body:not(.cyber-cockpit-on) .cyber-top-bar,
+body:not(.cyber-cockpit-on) .cyber-alert-callouts,
+body:not(.cyber-cockpit-on) .cyber-eta-capsule,
+body:not(.cyber-cockpit-on) .cyber-app-dock,
+body.text-only-mode .cyber-top-bar,
+body.text-only-mode .cyber-alert-callouts,
+body.text-only-mode .cyber-eta-capsule,
+body.text-only-mode .cyber-app-dock,
+body.all-clear-pure .cyber-top-bar,
+body.all-clear-pure .cyber-alert-callouts,
+body.all-clear-pure .cyber-eta-capsule,
+body.all-clear-pure .cyber-app-dock {
+    display: none !important;
+}
+
+/* When Cyber Cockpit is ON, replace duplicate old speed/status bars cleanly */
+body.cyber-cockpit-on .volt-speed-wrap,
+body.cyber-cockpit-on .status-cluster,
+body.cyber-cockpit-on .edge-handle-bottom {
+    display: none !important;
+}
+
+body.cyber-cockpit-on .hud-top {
+    top: calc(var(--smart-top, 12px) + 56px);
+}
+
+body.cyber-cockpit-on .volt-nav-card {
+    background: linear-gradient(145deg, rgba(6, 18, 42, 0.90), rgba(10, 28, 64, 0.86));
+    border: 1.5px solid rgba(56, 189, 248, 0.78);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.62), 0 0 26px rgba(14, 165, 233, 0.34);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
+
+body.cyber-cockpit-on .rideshare-hud {
+    bottom: calc(var(--smart-bottom, 12px) + 78px);
+}
+
+body.cyber-cockpit-on .bottom-swipe-tray {
+    bottom: calc(var(--smart-bottom, 12px) + 74px);
+}
+
+/* TOP CYBER TELEMETRY STRIP (SPEED + P R N D | 5G + LIVE TEMP + CLOCK + RADAR) */
+.cyber-top-bar {
+    position: fixed;
+    top: calc(var(--smart-top, 10px) + 2px);
+    left: calc(var(--smart-left, 12px) + 2px);
+    right: calc(var(--smart-right, 12px) + 2px);
+    z-index: 64;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.cyber-speed-cluster {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 13px 6px 11px;
+    border-radius: 16px;
+    background: linear-gradient(145deg, rgba(6, 14, 34, 0.86), rgba(12, 24, 52, 0.78));
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), 0 0 18px rgba(14, 165, 233, 0.22);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    color: #f8fafc;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.2s ease;
+}
+
+.cyber-speed-cluster:active {
+    transform: scale(0.96);
+}
+
+.cyber-speed-cluster.overspeed {
+    border-color: rgba(251, 113, 133, 0.90);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 24px rgba(244, 63, 94, 0.55);
+}
+
+.cyber-ev-crest {
+    font-size: 18px;
+    line-height: 1;
+    color: #38e8ff;
+    filter: drop-shadow(0 0 8px rgba(56, 232, 255, 0.8));
+}
+
+.cyber-speed-stack {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1;
+}
+
+.cyber-speed-val {
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+}
+
+.cyber-speed-unit {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #7dd3fc;
+    margin-top: 1px;
+}
+
+.cyber-gear-strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-left: 8px;
+    border-left: 1px solid rgba(148, 163, 184, 0.26);
+    font-size: 12px;
+    font-weight: 800;
+    color: rgba(148, 163, 184, 0.48);
+}
+
+.cyber-gear-strip span.active {
+    color: #38e8ff;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(14, 165, 233, 0.28);
+    border: 1px solid rgba(56, 232, 255, 0.65);
+    text-shadow: 0 0 10px rgba(56, 232, 255, 0.9);
+}
+
+.cyber-limit-pill {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2.5px solid #ef4444;
+    color: #0f172a;
+    font-size: 11px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.cyber-right-cluster {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cyber-sys-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 14px;
+    background: rgba(6, 14, 34, 0.84);
+    border: 1px solid rgba(56, 189, 248, 0.36);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    color: #e2e8f0;
+    font-size: 11.5px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.cyber-sig-bars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 1.5px;
+    height: 11px;
+}
+
+.cyber-sig-bars i {
+    display: block;
+    width: 2.5px;
+    border-radius: 2px;
+    background: #38e8ff;
+}
+.cyber-sig-bars i:nth-child(1) { height: 4px; }
+.cyber-sig-bars i:nth-child(2) { height: 6px; }
+.cyber-sig-bars i:nth-child(3) { height: 8.5px; }
+.cyber-sig-bars i:nth-child(4) { height: 11px; }
+
+.cyber-net-tag {
+    color: #7dd3fc;
+    font-weight: 900;
+}
+
+.cyber-dot-div {
+    color: rgba(148, 163, 184, 0.45);
+}
+
+.cyber-weather-temp {
+    color: #fef08a;
+}
+
+.cyber-clock-val {
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+}
+
+.cyber-radar-btn {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    border: 1.5px solid rgba(56, 232, 255, 0.85);
+    background: linear-gradient(145deg, #22d3ee, #0284c7);
+    box-shadow: 0 6px 20px rgba(14, 165, 233, 0.55), 0 0 18px rgba(56, 232, 255, 0.45);
+    color: #031120;
+    font-size: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.14s ease, filter 0.16s ease;
+}
+
+.cyber-radar-btn:active {
+    transform: scale(0.92);
+}
+
+.cyber-radar-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #ef4444;
+    border: 1.5px solid #060d1f;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cyber-radar-badge.zero {
+    display: none;
+}
+
+/* FLOATING WAZE-STYLE NEON ROAD ALERT CALLOUTS (POLICE / TRAFFIC / HAZARD) */
+.cyber-alert-callouts {
+    position: fixed;
+    inset: 0;
+    z-index: 54;
+    pointer-events: none;
+}
+
+.cyber-callout {
+    position: absolute;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 13px 9px 10px;
+    border-radius: 17px;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    color: #ffffff;
+    cursor: pointer;
+    max-width: min(232px, 46vw);
+    transition: transform 0.16s ease, opacity 0.2s ease;
+    animation: cyberCalloutIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cyber-callout:active {
+    transform: scale(0.95);
+}
+
+@keyframes cyberCalloutIn {
+    from { opacity: 0; transform: translateY(-8px) scale(0.94); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Positioning matching the iconic cyber-cockpit composition */
+.cyber-callout.slot-0 {
+    top: calc(var(--smart-top, 12px) + 64px);
+    left: calc(var(--smart-left, 12px) + 4px);
+}
+.cyber-callout.slot-1 {
+    top: calc(var(--smart-top, 12px) + 140px);
+    left: calc(var(--smart-left, 12px) + 4px);
+}
+.cyber-callout.slot-2 {
+    bottom: calc(var(--smart-bottom, 12px) + 126px);
+    right: calc(var(--smart-right, 12px) + 4px);
+}
+
+/* Glowing Theme Variants */
+.cyber-callout.ctype-police,
+.cyber-callout.ctype-camera {
+    background: linear-gradient(135deg, rgba(8, 35, 86, 0.88), rgba(14, 72, 148, 0.78));
+    border: 1.6px solid rgba(56, 232, 255, 0.88);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56), 0 0 24px rgba(14, 165, 233, 0.48);
+}
+
+.cyber-callout.ctype-traffic,
+.cyber-callout.ctype-accident {
+    background: linear-gradient(135deg, rgba(78, 12, 28, 0.90), rgba(136, 19, 55, 0.80));
+    border: 1.6px solid rgba(251, 113, 133, 0.90);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), 0 0 24px rgba(244, 63, 94, 0.50);
+}
+
+.cyber-callout.ctype-hazard,
+.cyber-callout.ctype-construction {
+    background: linear-gradient(135deg, rgba(78, 44, 6, 0.90), rgba(133, 77, 14, 0.82));
+    border: 1.6px solid rgba(250, 204, 21, 0.92);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), 0 0 26px rgba(245, 158, 11, 0.52);
+}
+
+.cyber-callout-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.14);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.cyber-callout-body {
+    min-width: 0;
+    flex: 1;
+}
+
+.cyber-callout-title {
+    font-size: 13px;
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cyber-callout-sub {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: rgba(241, 245, 249, 0.92);
+    margin-top: 2px;
+}
+
+.cyber-callout-close {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0, 0, 0, 0.34);
+    color: #e2e8f0;
+    font-size: 11px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+/* GLOWING 3D ROAD ALERT PINS DIRECTLY ON THE MAPLIBRE CANVAS */
+.cyber-map-pin {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border-radius: 50% 50% 50% 4px;
+    transform: rotate(-45deg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #ffffff;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
+}
+
+.cyber-map-pin span {
+    transform: rotate(45deg);
+    font-size: 17px;
+    line-height: 1;
+}
+
+.cyber-map-pin.ptype-police,
+.cyber-map-pin.ptype-camera {
+    background: radial-gradient(circle at 35% 30%, #38e8ff, #0284c7);
+    box-shadow: 0 0 22px rgba(56, 232, 255, 0.90), 0 6px 16px rgba(0, 0, 0, 0.65);
+}
+
+.cyber-map-pin.ptype-traffic,
+.cyber-map-pin.ptype-accident {
+    background: radial-gradient(circle at 35% 30%, #fb7185, #e11d48);
+    box-shadow: 0 0 22px rgba(244, 63, 94, 0.92), 0 6px 16px rgba(0, 0, 0, 0.65);
+}
+
+.cyber-map-pin.ptype-hazard,
+.cyber-map-pin.ptype-construction {
+    background: radial-gradient(circle at 35% 30%, #fde047, #d97706);
+    box-shadow: 0 0 22px rgba(250, 204, 21, 0.92), 0 6px 16px rgba(0, 0, 0, 0.65);
+}
+
+/* CENTERED GLOWING BOTTOM ETA CAPSULE (12 min • 4.8 mi • 10:36 PM) */
+.cyber-eta-capsule {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--smart-bottom, 8px) + 68px);
+    transform: translateX(-50%);
+    z-index: 62;
+    padding: 7px 18px;
+    border-radius: 999px;
+    background: linear-gradient(145deg, rgba(5, 16, 40, 0.90), rgba(10, 28, 66, 0.86));
+    border: 1.5px solid rgba(56, 189, 248, 0.72);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.60), 0 0 22px rgba(14, 165, 233, 0.36);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    color: #f0f9ff;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    max-width: calc(100vw - 32px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.2s ease;
+}
+
+.cyber-eta-capsule:active {
+    transform: translateX(-50%) scale(0.96);
+}
+
+/* BOTTOM GLOSSY CARPLAY / EV COCKPIT QUICK APP LAUNCHER DOCK */
+.cyber-app-dock {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--smart-bottom, 6px) + 2px);
+    transform: translateX(-50%);
+    z-index: 66;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 6px 11px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(8, 16, 36, 0.88), rgba(4, 9, 22, 0.95));
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), 0 0 26px rgba(14, 165, 233, 0.24);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    max-width: calc(100vw - 14px);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.cyber-app-dock::-webkit-scrollbar {
+    display: none;
+}
+
+.cyber-app-icon {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    color: #ffffff;
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+    transition: transform 0.14s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.cyber-app-icon:active {
+    transform: scale(0.90);
+}
+
+.cyber-app-icon.active {
+    border-color: #7dd3fc;
+    box-shadow: 0 0 22px rgba(56, 232, 255, 0.78), inset 0 1px 2px rgba(255, 255, 255, 0.55);
+}
+
+.cyber-app-glyph {
+    font-size: 20px;
+    line-height: 1;
+}
+
+.cyber-app-lbl {
+    font-size: 8.5px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    opacity: 0.94;
+}
+
+.cyber-app-icon.tile-red {
+    background: linear-gradient(145deg, #f43f5e, #be123c);
+}
+.cyber-app-icon.tile-emerald {
+    background: linear-gradient(145deg, #10b981, #047857);
+}
+.cyber-app-icon.tile-violet {
+    background: linear-gradient(145deg, #8b5cf6, #4f46e5);
+}
+.cyber-app-icon.tile-cyan {
+    background: linear-gradient(145deg, #38e8ff, #0284c7);
+}
+.cyber-app-icon.tile-amber {
+    background: linear-gradient(145deg, #f59e0b, #dc2626);
+}
+.cyber-app-icon.tile-sky {
+    background: linear-gradient(145deg, #0ea5e9, #1d4ed8);
+}
+.cyber-app-icon.tile-slate {
+    background: linear-gradient(145deg, #475569, #1e293b);
+}
+
+/* WAZE-STYLE ROAD ALERT REPORTING MODAL */
+.report-modal-card {
+    max-width: 540px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+.report-dot {
+    background: linear-gradient(135deg, #38e8ff, #f43f5e, #facc15);
+    box-shadow: 0 0 14px rgba(56, 232, 255, 0.85);
+}
+
+.report-dist-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.report-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.report-tile {
+    padding: 12px 8px;
+    border-radius: 15px;
+    border: 1.5px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.88);
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 3px;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.report-tile:active {
+    transform: scale(0.94);
+}
+
+.report-tile-ico {
+    font-size: 26px;
+    line-height: 1;
+}
+
+.report-tile-title {
+    font-size: 12.5px;
+    font-weight: 900;
+}
+
+.report-tile-sub {
+    font-size: 10px;
+    color: #94a3b8;
+}
+
+.report-tile.report-police {
+    border-color: rgba(56, 232, 255, 0.62);
+    background: linear-gradient(145deg, rgba(14, 165, 233, 0.24), rgba(15, 23, 42, 0.90));
+}
+.report-tile.report-traffic {
+    border-color: rgba(251, 113, 133, 0.65);
+    background: linear-gradient(145deg, rgba(225, 29, 72, 0.26), rgba(15, 23, 42, 0.90));
+}
+.report-tile.report-hazard,
+.report-tile.report-construction {
+    border-color: rgba(250, 204, 21, 0.65);
+    background: linear-gradient(145deg, rgba(217, 119, 6, 0.25), rgba(15, 23, 42, 0.90));
+}
+.report-tile.report-accident {
+    border-color: rgba(248, 113, 113, 0.65);
+    background: linear-gradient(145deg, rgba(185, 28, 28, 0.28), rgba(15, 23, 42, 0.90));
+}
+.report-tile.report-camera {
+    border-color: rgba(167, 139, 250, 0.62);
+    background: linear-gradient(145deg, rgba(124, 58, 237, 0.25), rgba(15, 23, 42, 0.90));
+}
+
+.report-active-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.report-active-list {
+    max-height: 155px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.report-active-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(8, 13, 26, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.report-active-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.report-active-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #f8fafc;
+}
+
+.report-active-sub {
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.report-footer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+@media (max-width: 520px) {
+    .cyber-speed-val {
+        font-size: 21px;
+    }
+    .cyber-speed-cluster {
+        gap: 7px;
+        padding: 5px 9px;
+    }
+    .cyber-sys-pill {
+        padding: 6px 8px;
+        font-size: 10.5px;
+        gap: 4px;
+    }
+    .cyber-radar-btn {
+        width: 36px;
+        height: 36px;
+    }
+    .cyber-callout {
+        padding: 7px 10px 7px 8px;
+        gap: 7px;
+        max-width: 47vw;
+    }
+    .cyber-callout-ico {
+        width: 28px;
+        height: 28px;
+        font-size: 16px;
+    }
+    .cyber-callout-title {
+        font-size: 11.5px;
+    }
+    .cyber-callout-sub {
+        font-size: 10.5px;
+    }
+    .cyber-app-dock {
+        gap: 5px;
+        padding: 5px 8px;
+    }
+    .cyber-app-icon {
+        width: 43px;
+        height: 43px;
+        border-radius: 12px;
+    }
+    .cyber-app-glyph {
+        font-size: 18px;
+    }
+    .report-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+
+
 
 
 

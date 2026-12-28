@@ -62,7 +62,7 @@
     const state = {
         styleId: localStorage.getItem('mtvm_style') || 'volt-dark',
         units: localStorage.getItem('mtvm_units') || 'imperial',
-        pitch: Number(localStorage.getItem('mtvm_pitch') || 70),
+        pitch: Number(localStorage.getItem('mtvm_pitch') || 74),
         carColor: localStorage.getItem('mtvm_car_color') || 'pearl-white',
         carCustomHex: localStorage.getItem('mtvm_car_custom_hex') || '#38bdf8',
         carScale: Math.min(2.5, Math.max(0.5, Number(localStorage.getItem('mtvm_car_scale') || 1.0))),
@@ -162,7 +162,6 @@
         grokNavRawTranscript: '',
         activeListenMode: null, // 'grok_reply' | 'grok_question' | 'driver_cmd' | 'where_to_go'
         nativeVoiceAvailable: Boolean(window.VoltNavAndroidBridge?.hasNativeVoice?.()),
-        isPro: Boolean(window.VoltNavAndroidBridge?.isProUser?.()),
         companionConnected: false,
 
         // Map & Markers
@@ -522,9 +521,6 @@
         // Settings & Text-Only Auto-Scrolling Timeline HUD
         settingsModal: document.getElementById('settings-modal'),
         btnCloseSettings: document.getElementById('btn-close-settings'),
-        webProRow: document.getElementById('web-pro-row'),
-        webProDesc: document.getElementById('web-pro-desc'),
-        btnWebUpgradePro: document.getElementById('btn-web-upgrade-pro'),
         unitToggle: document.getElementById('unit-toggle'),
         batterySlider: document.getElementById('battery-slider'),
         batteryVal: document.getElementById('battery-val'),
@@ -745,24 +741,24 @@
         const isDark = mode !== 'volt-day';
         return isDark
             ? {
-                bg: '#131926',
-                water: '#0c2744',
-                waterEdge: '#33ccff',
-                park: '#12342c',
-                roadMinor: '#263147',
-                roadMajor: '#354463',
-                roadPrimary: '#455a85',
-                roadMotorway: '#33ccff',
-                roadMotorwayCasing: '#134e6f',
-                labelColor: '#e2e8f0',
-                labelHalo: '#111622',
-                bldgLow: '#1d273c',
-                bldgMid: '#283858',
-                bldgTall: '#374e7a',
-                bldgSkyscraper: '#5072b0',
-                bldgOpacity: 0.90,
-                skyColor: '#0b101d',
-                horizonColor: '#1d2d4e'
+                bg: '#070d1f',
+                water: '#051c38',
+                waterEdge: '#38e8ff',
+                park: '#0c2a2a',
+                roadMinor: '#152342',
+                roadMajor: '#1e3562',
+                roadPrimary: '#284a85',
+                roadMotorway: '#0ea5e9',
+                roadMotorwayCasing: '#075985',
+                labelColor: '#e0f2fe',
+                labelHalo: '#060c1a',
+                bldgLow: '#101d3b',
+                bldgMid: '#1a3466',
+                bldgTall: '#2856a1',
+                bldgSkyscraper: '#38bdf8',
+                bldgOpacity: 0.92,
+                skyColor: '#030816',
+                horizonColor: '#0e2d66'
             }
             : {
                 bg: '#f2f4f8',
@@ -956,12 +952,12 @@
             container: 'map',
             style: buildVectorStyle(initialStyle),
             center: [state.pos.lng, state.pos.lat],
-            zoom: 17.1,
+            zoom: 17.4,
             pitch: state.pitch,
             bearing: state.pos.heading,
             antialias: true,
             preserveDrawingBuffer: true,
-            maxPitch: 78,
+            maxPitch: 79,
             attributionControl: true
         });
 
@@ -985,6 +981,7 @@
 
             // Start clean without any demo route — user picks destination in "Where to Go?"
             syncTextOnlyHud({ hasRoute: false });
+            cyberCockpitSuite?.onMapReady?.();
         });
 
         state.map.on('style.load', () => {
@@ -1038,13 +1035,16 @@
         initCarPinchGestures();
     }
 
-    // VoltNav Electric Purple Route with Luminous White Casing!
+    // Cyber-Neon Electric Blue Glowing 3D Route Ribbon + Live Red Traffic Congestion Overlay
     function ensureRouteLayers() {
         const m = state.map;
         if (!m) return;
 
         if (!m.getSource('route-src')) {
             m.addSource('route-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        }
+        if (!m.getSource('route-traffic-src')) {
+            m.addSource('route-traffic-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
         }
 
         const beforeId = m.getLayer('building-3d')
@@ -1056,10 +1056,10 @@
                 id: 'route-glow', type: 'line', source: 'route-src',
                 layout: { 'line-cap': 'round', 'line-join': 'round' },
                 paint: {
-                    'line-color': '#9c4dff',
-                    'line-width': ['interpolate', ['linear'], ['zoom'], 11, 14, 16, 28, 19, 42],
-                    'line-opacity': 0.34,
-                    'line-blur': 12
+                    'line-color': '#00a6ff',
+                    'line-width': ['interpolate', ['linear'], ['zoom'], 11, 18, 16, 36, 19, 56],
+                    'line-opacity': 0.56,
+                    'line-blur': 16
                 }
             }, beforeId);
         }
@@ -1069,9 +1069,9 @@
                 id: 'route-casing', type: 'line', source: 'route-src',
                 layout: { 'line-cap': 'round', 'line-join': 'round' },
                 paint: {
-                    'line-color': '#ffffff',
-                    'line-width': ['interpolate', ['linear'], ['zoom'], 11, 8, 16, 16, 19, 25],
-                    'line-opacity': 0.9
+                    'line-color': '#22e6ff',
+                    'line-width': ['interpolate', ['linear'], ['zoom'], 11, 9, 16, 18, 19, 28],
+                    'line-opacity': 0.96
                 }
             }, beforeId);
         }
@@ -1081,8 +1081,34 @@
                 id: 'route-core', type: 'line', source: 'route-src',
                 layout: { 'line-cap': 'round', 'line-join': 'round' },
                 paint: {
-                    'line-color': '#9c4dff',
-                    'line-width': ['interpolate', ['linear'], ['zoom'], 11, 5, 16, 11, 19, 18]
+                    'line-color': '#e8fdff',
+                    'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 8.5, 19, 14],
+                    'line-opacity': 0.95
+                }
+            }, beforeId);
+        }
+
+        if (!m.getLayer('route-traffic-glow')) {
+            m.addLayer({
+                id: 'route-traffic-glow', type: 'line', source: 'route-traffic-src',
+                layout: { 'line-cap': 'round', 'line-join': 'round' },
+                paint: {
+                    'line-color': '#ff2244',
+                    'line-width': ['interpolate', ['linear'], ['zoom'], 11, 16, 16, 30, 19, 44],
+                    'line-opacity': 0.55,
+                    'line-blur': 12
+                }
+            }, beforeId);
+        }
+
+        if (!m.getLayer('route-traffic-core')) {
+            m.addLayer({
+                id: 'route-traffic-core', type: 'line', source: 'route-traffic-src',
+                layout: { 'line-cap': 'round', 'line-join': 'round' },
+                paint: {
+                    'line-color': '#ff4d6d',
+                    'line-width': ['interpolate', ['linear'], ['zoom'], 11, 6, 16, 12, 19, 19],
+                    'line-opacity': 0.95
                 }
             }, beforeId);
         }
@@ -1658,41 +1684,7 @@
         if (!silentRender) renderStopsList();
     }
 
-    function syncProUi() {
-        const hasAndroidBilling = Boolean(window.VoltNavAndroidBridge?.openPaywall);
-        if (!el.webProRow) return;
-        if (!hasAndroidBilling) {
-            el.webProRow.classList.add('hidden');
-            return;
-        }
-        el.webProRow.classList.remove('hidden');
-        if (state.isPro) {
-            if (el.webProDesc) el.webProDesc.textContent = 'VoltNav 3D Pro Active — All features unlocked ✓';
-            if (el.btnWebUpgradePro) el.btnWebUpgradePro.textContent = 'Pro Active ✓';
-        } else {
-            if (el.webProDesc) el.webProDesc.textContent = 'Unlock Tesla/EV Screen Bridge, Grok Voice AI, Multi-Stop & 3D Snow Shovel';
-            if (el.btnWebUpgradePro) el.btnWebUpgradePro.textContent = 'Upgrade Pro';
-        }
-    }
-
-    function requireProFeature(featureLabel) {
-        if (state.isPro) return true;
-        // Refresh directly from native Android Google Play Billing bridge in case purchase just completed
-        if (window.VoltNavAndroidBridge?.isProUser?.()) {
-            state.isPro = true;
-            syncProUi();
-            return true;
-        }
-        if (window.VoltNavAndroidBridge?.openPaywall) {
-            window.VoltNavAndroidBridge.openPaywall(featureLabel || 'VoltNav 3D Pro');
-            return false;
-        }
-        // Standalone web browser remains open without a web paywall
-        return true;
-    }
-
     function addIntermediateStop(prefillPlace = null) {
-        if (state.stops.length >= 2 && !requireProFeature('Unlimited Multi-Stop EV Planner')) return;
         const newStop = prefillPlace
             ? { id: genStopId(), name: prefillPlace.name, subtitle: prefillPlace.subtitle || '', lat: prefillPlace.lat, lng: prefillPlace.lng }
             : { id: genStopId(), name: 'New Stop', subtitle: 'Type an address to search...', lat: null, lng: null };
@@ -2208,6 +2200,7 @@
             const m = new maplibregl.Marker({ element: node }).setLngLat([s.lng, s.lat]).addTo(state.map);
             state.stopMarkers.push(m);
         });
+        cyberCockpitSuite?.onRouteUpdated?.();
     }
 
     function clearRoute() {
@@ -2222,6 +2215,12 @@
         state.stopMarkers.forEach((m) => m.remove());
         state.stopMarkers = [];
         if (state.map && state.map.getSource('route-src')) {
+            state.map.getSource('route-src').setData({ type: 'FeatureCollection', features: [] });
+        }
+        if (state.map && state.map.getSource('route-traffic-src')) {
+            state.map.getSource('route-traffic-src').setData({ type: 'FeatureCollection', features: [] });
+        }
+        cyberCockpitSuite?.syncHud?.();
             state.map.getSource('route-src').setData({ type: 'FeatureCollection', features: [] });
         }
         if (state.google3dPolyline) {
@@ -2574,11 +2573,13 @@
         el.compassDir.textContent = dirs[Math.round(h / 45) % 8];
         el.compassDeg.textContent = `${h}°`;
         setGear(speedVal > 1 ? 'D' : 'P');
+        cyberCockpitSuite?.syncTelemetry?.(speedVal, limitVal, isOverspeed);
     }
 
     function setGear(gear) {
         state.gear = gear;
         el.gearStrip.querySelectorAll('span').forEach((s) => s.classList.toggle('active', s.dataset.gear === gear));
+        cyberCockpitSuite?.syncGear?.(gear);
     }
 
     function updateSourceBadge() {
@@ -3092,6 +3093,7 @@
                 updateNavHud(state.route.totalDist);
                 speak(`You have arrived at ${state.route.destName}`);
                 showToast(`Arrived at ${state.route.destName}`);
+                rideshareSuite?.onRouteArrived?.();
             } else if (
                 (proj.offRouteMeters > 58 || (speed > 3.5 && proj.offRouteMeters > 24 && headingErr > 115)) &&
                 Date.now() - lastRerouteTs > 9500
@@ -3122,7 +3124,6 @@
     let browserRecognition = null;
 
     function openGrokModal(prefillQuestion = '') {
-        if (!requireProFeature('Grok Voice AI Co-Pilot')) return;
         closePopovers();
         updateGrokModeUi();
         if (prefillQuestion) {
@@ -3994,10 +3995,6 @@
         if (cfg.styleId && cfg.styleId !== state.styleId) setMapStyle(cfg.styleId);
         if (typeof cfg.textOnlyMode === 'boolean' && cfg.textOnlyMode !== state.textOnlyMode) setTextOnlyMode(cfg.textOnlyMode, false);
         if (typeof cfg.orientationMode === 'string') window.VoltNavViewport?.setOrientationMode(cfg.orientationMode, false, false);
-        if (typeof cfg.isPro === 'boolean') {
-            state.isPro = cfg.isPro;
-            syncProUi();
-        }
     }
 
     /* ========================================================================
@@ -4957,11 +4954,6 @@
 
         // Settings Modal
         el.btnCloseSettings.addEventListener('click', () => el.settingsModal.classList.add('hidden'));
-        el.btnWebUpgradePro?.addEventListener('click', () => {
-            el.settingsModal.classList.add('hidden');
-            window.VoltNavAndroidBridge?.openPaywall?.('VoltNav 3D Pro');
-        });
-        syncProUi();
         el.settingsModal.addEventListener('click', (e) => { if (e.target === el.settingsModal) el.settingsModal.classList.add('hidden'); });
         el.unitToggle.querySelectorAll('button').forEach((btn) => btn.addEventListener('click', () => setUnits(btn.dataset.unit)));
         el.batterySlider?.addEventListener('input', () => {
@@ -7033,7 +7025,6 @@
     }
 
     function setToyShovelMode(enabled) {
-        if (enabled && !requireProFeature('3D Car Toy Snow Shovel')) return false;
         if (!state.carToySnow) return false;
         const on = state.carToySnow.setShovelMode(Boolean(enabled));
         if (on && !state.carToyOpen) openCarToy(false);
@@ -8322,6 +8313,1064 @@
         return api;
     })();
 
+    /* ========================================================================
+     * 16. UBER & LYFT RIDESHARE PASSENGER MODE SUITE (v2.7.0)
+     *     Turns any phone, tablet, foldable, or in-car browser into a 5-star
+     *     passenger lounge with live 3D trip progress, cabin comfort controls,
+     *     interactive 3D screen fun, safety trip sharing, Wi-Fi & arrival check.
+     * ======================================================================== */
+    const rideshareSuite = (() => {
+        const STORAGE_KEY = 'mtvm_rideshare_cfg_v1';
+        const DEFAULT_CFG = {
+            platform: 'uber', // 'uber' | 'lyft' | 'vip'
+            passengerName: '',
+            driverName: '',
+            vehicleInfo: '',
+            wifiSsid: '',
+            wifiPass: '',
+            tipNote: '',
+            tipHandle: '',
+            voiceAlert: true
+        };
+
+        let cfg = { ...DEFAULT_CFG };
+        let isOpen = false;
+        let isCompact = false;
+        let arrivedShown = false;
+        let activeRequests = new Set();
+        let driverAlertTimer = null;
+        let ui = {};
+
+        function loadConfig() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        cfg = { ...DEFAULT_CFG, ...parsed };
+                    }
+                }
+            } catch (_) {}
+        }
+
+        function saveConfig() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+            } catch (_) {}
+        }
+
+        function platformLabel(p) {
+            if (p === 'lyft') return 'LYFT';
+            if (p === 'vip') return 'VIP';
+            return 'UBER';
+        }
+
+        function formatClockTime(dateObj) {
+            return dateObj.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        }
+
+        function copyTextSafe(text, toastMsg) {
+            if (!text) return;
+            if (navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(text).then(() => showToast(toastMsg)).catch(() => {
+                    showToast(toastMsg);
+                });
+            } else {
+                showToast(toastMsg);
+            }
+        }
+
+        function applyProfileToHud() {
+            if (!ui.hud) return;
+            ui.hud.classList.remove('rs-theme-uber', 'rs-theme-lyft', 'rs-theme-vip');
+            const plat = (cfg.platform === 'lyft' || cfg.platform === 'vip') ? cfg.platform : 'uber';
+            ui.hud.classList.add(`rs-theme-${plat}`);
+            if (ui.platformBadge) ui.platformBadge.textContent = platformLabel(plat);
+
+            const pName = (cfg.passengerName || '').trim();
+            if (ui.welcomeTitle) {
+                ui.welcomeTitle.textContent = pName ? `Welcome, ${pName}!` : 'Welcome Aboard!';
+            }
+
+            const dName = (cfg.driverName || '').trim();
+            const veh = (cfg.vehicleInfo || '').trim();
+            const metaParts = [];
+            if (dName) metaParts.push(`Driver: ${dName}`);
+            if (veh) metaParts.push(veh);
+            if (!metaParts.length) metaParts.push('Live 3D Passenger Display • Tap ⚙️ to personalize');
+            if (ui.driverMeta) ui.driverMeta.textContent = metaParts.join(' • ');
+
+            // Wi-Fi & 5-Star Appreciation Card
+            const ssid = (cfg.wifiSsid || '').trim();
+            const pass = (cfg.wifiPass || '').trim();
+            if (ui.wifiSsidDisplay) ui.wifiSsidDisplay.textContent = ssid || 'Ask your driver for Wi-Fi';
+            if (ui.wifiPassDisplay) {
+                ui.wifiPassDisplay.textContent = ssid
+                    ? (pass ? `Password: ${pass}` : 'Open Network (No Password)')
+                    : 'Configure Wi-Fi in Driver Setup ⚙️';
+            }
+            if (ui.btnCopyWifi) ui.btnCopyWifi.classList.toggle('hidden', !pass);
+
+            const tipNote = (cfg.tipNote || '').trim();
+            const tipHandle = (cfg.tipHandle || '').trim();
+            if (ui.tipNoteDisplay) {
+                ui.tipNoteDisplay.textContent = tipNote || 'Enjoying the 3D ride?';
+            }
+            if (ui.tipHandleDisplay) {
+                ui.tipHandleDisplay.textContent = tipHandle
+                    ? `Tip handle: ${tipHandle}`
+                    : `5⭐ reviews & tips in the ${platformLabel(plat)} app are always appreciated!`;
+            }
+            if (ui.btnCopyTip) ui.btnCopyTip.classList.toggle('hidden', !tipHandle);
+
+            if (ui.arrivalSub) {
+                ui.arrivalSub.textContent = tipNote || `Thank you for riding! 5⭐ ratings & tips in the ${platformLabel(plat)} app mean the world.`;
+            }
+        }
+
+        function syncLiveTrip() {
+            if (!isOpen || !ui.hud) return;
+            const now = new Date();
+            if (ui.statClock) ui.statClock.textContent = `🕒 ${formatClockTime(now)}`;
+
+            const speedMps = Number(state.pos?.speedMps) || 0;
+            const isMetric = state.units === 'metric';
+            const speedVal = Math.round(speedMps * (isMetric ? 3.6 : 2.23694));
+            if (ui.statSpeed) ui.statSpeed.textContent = `${speedVal} ${isMetric ? 'km/h' : 'mph'}`;
+
+            if (state.route && state.route.totalDist > 0) {
+                const totalM = state.route.totalDist;
+                const traveledM = Math.max(0, Math.min(totalM, state.gpsProgressMeters || 0));
+                const remM = Math.max(0, totalM - traveledM);
+                const pct = Math.max(4, Math.min(100, Math.round((traveledM / totalM) * 100)));
+                const fracRem = remM / totalM;
+                const remSec = Math.max(0, Math.round((state.route.totalDuration || 0) * fracRem));
+                const etaDate = new Date(now.getTime() + remSec * 1000);
+                const remMin = Math.max(1, Math.round(remSec / 60));
+
+                if (ui.tripDest) ui.tripDest.textContent = state.route.destName || 'Your Destination';
+                if (ui.tripEtaClock) ui.tripEtaClock.textContent = remM < 40 ? 'ARRIVED' : formatClockTime(etaDate);
+                if (ui.tripEtaSub) ui.tripEtaSub.textContent = remM < 40 ? 'DROP-OFF READY' : `ETA • ${remMin} MIN`;
+                if (ui.progressFill) ui.progressFill.style.width = `${pct}%`;
+                if (ui.statRemaining) {
+                    ui.statRemaining.textContent = remM < 40
+                        ? '🏁 Arrived at destination'
+                        : `📍 ${formatDistance(remM)} left (${pct}%)`;
+                }
+            } else {
+                if (ui.tripDest) ui.tripDest.textContent = 'Live 3D Scenic Cruise';
+                if (ui.tripEtaClock) ui.tripEtaClock.textContent = formatClockTime(now);
+                if (ui.tripEtaSub) ui.tripEtaSub.textContent = speedVal > 2 ? 'IN MOTION' : 'READY FOR TRIP';
+                if (ui.progressFill) ui.progressFill.style.width = speedVal > 2 ? '38%' : '10%';
+                if (ui.statRemaining) ui.statRemaining.textContent = '🗺️ Enter a route for live ETA';
+            }
+        }
+
+        function setCompact(compact) {
+            isCompact = Boolean(compact);
+            if (ui.hud) ui.hud.classList.toggle('compact', isCompact);
+            if (ui.btnCompact) {
+                ui.btnCompact.textContent = isCompact ? '⤡' : '⤢';
+                ui.btnCompact.title = isCompact ? 'Expand Passenger Lounge' : 'Minimize to Compact Trip Bar';
+            }
+        }
+
+        function showDriverRequestBanner(icon, label) {
+            if (!ui.driverBanner) return;
+            if (ui.driverAlertIcon) ui.driverAlertIcon.textContent = icon || '🚖';
+            if (ui.driverAlertText) ui.driverAlertText.textContent = label;
+            ui.driverBanner.classList.remove('hidden');
+            clearTimeout(driverAlertTimer);
+            driverAlertTimer = setTimeout(() => {
+                ui.driverBanner?.classList.add('hidden');
+            }, 12000);
+        }
+
+        function syncComfortButtons() {
+            if (!ui.comfortGrid) return;
+            const labels = [];
+            ui.comfortGrid.querySelectorAll('.rs-comfort-btn').forEach((btn) => {
+                const key = btn.dataset.rsReq;
+                const on = activeRequests.has(key);
+                btn.classList.toggle('active', on);
+                if (on) labels.push(btn.dataset.rsIcon || '');
+            });
+            if (ui.activeReqBadge) {
+                ui.activeReqBadge.textContent = labels.length
+                    ? `Active: ${labels.join(' ')}`
+                    : 'Tap to notify driver';
+            }
+        }
+
+        function handleComfortTap(btn) {
+            const key = btn.dataset.rsReq;
+            const icon = btn.dataset.rsIcon || '🚖';
+            const label = btn.dataset.rsLabel || key;
+            if (!key) return;
+
+            // Keep mutually exclusive comfort pairs clean
+            if (key === 'cooler') activeRequests.delete('warmer');
+            if (key === 'warmer') activeRequests.delete('cooler');
+            if (key === 'quiet') activeRequests.delete('chat');
+            if (key === 'chat') activeRequests.delete('quiet');
+
+            if (activeRequests.has(key)) {
+                activeRequests.delete(key);
+                syncComfortButtons();
+                showToast(`Cleared: ${label}`);
+                return;
+            }
+
+            activeRequests.add(key);
+            syncComfortButtons();
+            window.VoltNavSfx?.playCustomizePop(1.08);
+            showDriverRequestBanner(icon, label);
+            if (cfg.voiceAlert) {
+                speak(`Passenger requested ${label}`);
+            }
+        }
+
+        function setArrivalReminder(show) {
+            arrivedShown = Boolean(show);
+            if (ui.arrivalBanner) ui.arrivalBanner.classList.toggle('hidden', !arrivedShown);
+            if (arrivedShown && ui.wifiTipCard) {
+                ui.wifiTipCard.classList.remove('hidden');
+                setCompact(false);
+                window.VoltNavSfx?.playCustomizePop(1.2);
+            }
+        }
+
+        function onRouteArrived() {
+            if (!isOpen) return;
+            setArrivalReminder(true);
+            syncLiveTrip();
+        }
+
+        function shareLiveTripSafety() {
+            const lat = Number(state.pos?.lat || 0).toFixed(5);
+            const lng = Number(state.pos?.lng || 0).toFixed(5);
+            const plat = platformLabel(cfg.platform);
+            const driver = (cfg.driverName || '').trim() || 'my driver';
+            const veh = (cfg.vehicleInfo || '').trim();
+            const dest = state.route?.destName ? `Heading to: ${state.route.destName}` : 'Live ride in progress';
+            const etaTxt = ui.tripEtaClock?.textContent ? ` (ETA ${ui.tripEtaClock.textContent})` : '';
+            const mapLink = `https://maps.google.com/?q=${lat},${lng}`;
+            const text = [
+                `🚖 Live ${plat} Trip Safety Share`,
+                `Driver: ${driver}${veh ? ` (${veh})` : ''}`,
+                `${dest}${etaTxt}`,
+                `Current GPS Location: ${mapLink}`
+            ].join('\n');
+
+            if (window.VoltNavAndroidBridge?.shareText) {
+                window.VoltNavAndroidBridge.shareText(`Live ${plat} Trip Share`, text);
+                return;
+            }
+            if (navigator.share) {
+                navigator.share({ title: `Live ${plat} Trip Share`, text }).catch(() => {
+                    copyTextSafe(text, '📍 Live trip safety link copied to clipboard!');
+                });
+                return;
+            }
+            copyTextSafe(text, '📍 Live trip safety link copied to clipboard!');
+        }
+
+        function syncSetupFormFromConfig() {
+            ui.platformTabs?.querySelectorAll('.rs-plat-tab').forEach((tab) => {
+                tab.classList.toggle('active', tab.dataset.rsPlatform === cfg.platform);
+            });
+            if (ui.inputPassenger) ui.inputPassenger.value = cfg.passengerName || '';
+            if (ui.inputDriver) ui.inputDriver.value = cfg.driverName || '';
+            if (ui.inputVehicle) ui.inputVehicle.value = cfg.vehicleInfo || '';
+            if (ui.inputWifiSsid) ui.inputWifiSsid.value = cfg.wifiSsid || '';
+            if (ui.inputWifiPass) ui.inputWifiPass.value = cfg.wifiPass || '';
+            if (ui.inputTipNote) ui.inputTipNote.value = cfg.tipNote || '';
+            if (ui.inputTipHandle) ui.inputTipHandle.value = cfg.tipHandle || '';
+            if (ui.toggleVoiceAlert) ui.toggleVoiceAlert.checked = cfg.voiceAlert !== false;
+        }
+
+        function readSetupFormToConfig() {
+            cfg.passengerName = (ui.inputPassenger?.value || '').trim();
+            cfg.driverName = (ui.inputDriver?.value || '').trim();
+            cfg.vehicleInfo = (ui.inputVehicle?.value || '').trim();
+            cfg.wifiSsid = (ui.inputWifiSsid?.value || '').trim();
+            cfg.wifiPass = (ui.inputWifiPass?.value || '').trim();
+            cfg.tipNote = (ui.inputTipNote?.value || '').trim();
+            cfg.tipHandle = (ui.inputTipHandle?.value || '').trim();
+            cfg.voiceAlert = Boolean(ui.toggleVoiceAlert?.checked);
+            saveConfig();
+            applyProfileToHud();
+        }
+
+        function openPassengerDisplay() {
+            closePopovers();
+            ui.setupModal?.classList.add('hidden');
+            isOpen = true;
+            setCompact(false);
+            applyProfileToHud();
+            syncComfortButtons();
+            syncLiveTrip();
+            ui.hud?.classList.remove('hidden');
+            ui.btnDock?.classList.add('active');
+            ui.chipTop?.classList.add('active');
+        }
+
+        function closePassengerDisplay() {
+            isOpen = false;
+            ui.hud?.classList.add('hidden');
+            ui.driverBanner?.classList.add('hidden');
+            ui.btnDock?.classList.remove('active');
+            ui.chipTop?.classList.remove('active');
+        }
+
+        function openSetupModal() {
+            closePopovers();
+            syncSetupFormFromConfig();
+            ui.setupModal?.classList.remove('hidden');
+        }
+
+        function resetForNextRider() {
+            cfg.passengerName = '';
+            saveConfig();
+            activeRequests.clear();
+            setArrivalReminder(false);
+            ui.driverBanner?.classList.add('hidden');
+            ui.wifiTipCard?.classList.add('hidden');
+            syncSetupFormFromConfig();
+            applyProfileToHud();
+            syncComfortButtons();
+            showToast('🔄 Ready for next passenger! Driver profile & Wi-Fi kept.');
+        }
+
+        function init() {
+            loadConfig();
+            ui = {
+                chipTop: document.getElementById('chip-rideshare'),
+                btnDock: document.getElementById('btn-rideshare-mode'),
+                hud: document.getElementById('rideshare-hud'),
+                platformBadge: document.getElementById('rs-platform-badge'),
+                welcomeTitle: document.getElementById('rs-welcome-title'),
+                driverMeta: document.getElementById('rs-driver-meta'),
+                btnCompact: document.getElementById('btn-rs-compact'),
+                btnOpenSetup: document.getElementById('btn-rs-open-setup'),
+                btnClose: document.getElementById('btn-rs-close'),
+                tripDest: document.getElementById('rs-trip-dest'),
+                tripEtaClock: document.getElementById('rs-trip-eta-clock'),
+                tripEtaSub: document.getElementById('rs-trip-eta-sub'),
+                progressFill: document.getElementById('rs-progress-fill'),
+                statRemaining: document.getElementById('rs-stat-remaining'),
+                statSpeed: document.getElementById('rs-stat-speed'),
+                statClock: document.getElementById('rs-stat-clock'),
+                arrivalBanner: document.getElementById('rs-arrival-banner'),
+                arrivalSub: document.getElementById('rs-arrival-sub'),
+                comfortGrid: document.getElementById('rs-comfort-grid'),
+                activeReqBadge: document.getElementById('rs-active-req-badge'),
+                btnCarToy: document.getElementById('btn-rs-car-toy'),
+                btnLocalFood: document.getElementById('btn-rs-local-food'),
+                btnLocalCoffee: document.getElementById('btn-rs-local-coffee'),
+                btnAskGuide: document.getElementById('btn-rs-ask-guide'),
+                wifiTipCard: document.getElementById('rs-wifi-tip-card'),
+                wifiSsidDisplay: document.getElementById('rs-wifi-ssid-display'),
+                wifiPassDisplay: document.getElementById('rs-wifi-pass-display'),
+                btnCopyWifi: document.getElementById('btn-rs-copy-wifi'),
+                tipNoteDisplay: document.getElementById('rs-tip-note-display'),
+                tipHandleDisplay: document.getElementById('rs-tip-handle-display'),
+                btnCopyTip: document.getElementById('btn-rs-copy-tip'),
+                btnShareTrip: document.getElementById('btn-rs-share-trip'),
+                btnToggleWifi: document.getElementById('btn-rs-toggle-wifi'),
+                btnArrivedQuick: document.getElementById('btn-rs-arrived-quick'),
+                driverBanner: document.getElementById('rideshare-driver-banner'),
+                driverAlertIcon: document.getElementById('rs-driver-alert-icon'),
+                driverAlertText: document.getElementById('rs-driver-alert-text'),
+                btnDriverAck: document.getElementById('btn-rs-driver-ack'),
+                setupModal: document.getElementById('rideshare-setup-modal'),
+                btnCloseSetup: document.getElementById('btn-close-rs-setup'),
+                platformTabs: document.getElementById('rs-platform-tabs'),
+                inputPassenger: document.getElementById('rs-input-passenger'),
+                btnNextRider: document.getElementById('btn-rs-next-rider'),
+                inputDriver: document.getElementById('rs-input-driver'),
+                inputVehicle: document.getElementById('rs-input-vehicle'),
+                inputWifiSsid: document.getElementById('rs-input-wifi-ssid'),
+                inputWifiPass: document.getElementById('rs-input-wifi-pass'),
+                inputTipNote: document.getElementById('rs-input-tip-note'),
+                inputTipHandle: document.getElementById('rs-input-tip-handle'),
+                toggleVoiceAlert: document.getElementById('rs-toggle-voice-alert'),
+                btnLaunchDisplay: document.getElementById('btn-rs-launch-display'),
+                btnTriggerArrival: document.getElementById('btn-rs-trigger-arrival')
+            };
+
+            const launchOrToggle = () => {
+                if (isOpen) {
+                    openSetupModal();
+                } else {
+                    openPassengerDisplay();
+                }
+            };
+
+            ui.chipTop?.addEventListener('click', launchOrToggle);
+            ui.btnDock?.addEventListener('click', launchOrToggle);
+            ui.btnCompact?.addEventListener('click', () => setCompact(!isCompact));
+            ui.btnOpenSetup?.addEventListener('click', openSetupModal);
+            ui.btnClose?.addEventListener('click', closePassengerDisplay);
+            ui.btnDriverAck?.addEventListener('click', () => ui.driverBanner?.classList.add('hidden'));
+
+            ui.comfortGrid?.querySelectorAll('.rs-comfort-btn').forEach((btn) => {
+                btn.addEventListener('click', () => handleComfortTap(btn));
+            });
+
+            ui.btnCarToy?.addEventListener('click', () => {
+                setCompact(true);
+                openCarToy(false);
+            });
+
+            ui.hud?.querySelectorAll('[data-rs-fx]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    applySeasonMode(btn.dataset.rsFx, true);
+                });
+            });
+
+            ui.btnLocalFood?.addEventListener('click', () => {
+                setCompact(true);
+                if (el.searchInput) el.searchInput.value = 'restaurant';
+                el.searchClear?.classList.remove('hidden');
+                performTopSearch('restaurant');
+            });
+
+            ui.btnLocalCoffee?.addEventListener('click', () => {
+                setCompact(true);
+                if (el.searchInput) el.searchInput.value = 'coffee';
+                el.searchClear?.classList.remove('hidden');
+                performTopSearch('coffee');
+            });
+
+            ui.btnAskGuide?.addEventListener('click', () => {
+                const area = state.route?.destName || 'my current location';
+                openGrokModal(`What are the top rated local restaurants, cafes, and fun spots near ${area}?`);
+            });
+
+            ui.btnShareTrip?.addEventListener('click', shareLiveTripSafety);
+            ui.btnToggleWifi?.addEventListener('click', () => {
+                ui.wifiTipCard?.classList.toggle('hidden');
+            });
+            ui.btnCopyWifi?.addEventListener('click', () => {
+                copyTextSafe(cfg.wifiPass, '📶 Wi-Fi password copied!');
+            });
+            ui.btnCopyTip?.addEventListener('click', () => {
+                copyTextSafe(cfg.tipHandle, '⭐ Tip handle copied!');
+            });
+            ui.btnArrivedQuick?.addEventListener('click', () => {
+                setArrivalReminder(!arrivedShown);
+            });
+
+            // Setup Modal Events
+            ui.btnCloseSetup?.addEventListener('click', () => {
+                readSetupFormToConfig();
+                ui.setupModal?.classList.add('hidden');
+            });
+            ui.setupModal?.addEventListener('click', (e) => {
+                if (e.target === ui.setupModal) {
+                    readSetupFormToConfig();
+                    ui.setupModal.classList.add('hidden');
+                }
+            });
+            ui.platformTabs?.querySelectorAll('.rs-plat-tab').forEach((tab) => {
+                tab.addEventListener('click', () => {
+                    cfg.platform = tab.dataset.rsPlatform || 'uber';
+                    saveConfig();
+                    syncSetupFormFromConfig();
+                    applyProfileToHud();
+                });
+            });
+            ui.btnNextRider?.addEventListener('click', resetForNextRider);
+            ui.btnLaunchDisplay?.addEventListener('click', () => {
+                readSetupFormToConfig();
+                openPassengerDisplay();
+                showToast(`🚖 ${platformLabel(cfg.platform)} Passenger Mode live!`);
+            });
+            ui.btnTriggerArrival?.addEventListener('click', () => {
+                readSetupFormToConfig();
+                openPassengerDisplay();
+                setArrivalReminder(true);
+            });
+        }
+
+        return {
+            init,
+            openPassengerDisplay,
+            openSetupModal,
+            syncLiveTrip,
+            onRouteArrived
+        };
+    })();
+
+    /* ========================================================================
+     * 17. CYBER-NEON 3D COCKPIT, LIVE WAZE-STYLE ROAD ALERTS, WEATHER & DOCK
+     *     Powers the glowing Police/Traffic/Hazard callouts & 3D pins, red
+     *     traffic segment overlay, real Open-Meteo local temperature, live ETA
+     *     capsule, and glossy CarPlay/EV bottom launcher dock.
+     * ======================================================================== */
+    const cyberCockpitSuite = (() => {
+        const STORAGE_ALERTS = 'mtvm_road_alerts_v1';
+        const STORAGE_ENABLED = 'mtvm_cyber_cockpit_v1';
+        const STORAGE_SEEDED = 'mtvm_road_alerts_seeded_v1';
+
+        const ALERT_META = {
+            police:       { title: 'Police Ahead',   icon: '👮', delayMin: 0,  voice: 'Police reported ahead' },
+            traffic:      { title: 'Traffic',        icon: '🚗', delayMin: 12, voice: 'Heavy traffic delay ahead' },
+            hazard:       { title: 'Road Hazard',    icon: '⚠️', delayMin: 0,  voice: 'Road hazard ahead' },
+            construction: { title: 'Construction',   icon: '🚧', delayMin: 4,  voice: 'Road construction ahead' },
+            accident:     { title: 'Crash Ahead',    icon: '💥', delayMin: 9,  voice: 'Crash reported ahead' },
+            camera:       { title: 'Speed Camera',   icon: '📸', delayMin: 0,  voice: 'Speed camera ahead' }
+        };
+
+        let enabled = localStorage.getItem(STORAGE_ENABLED) !== 'false';
+        let alerts = [];
+        let mapMarkers = new Map();
+        let reportOffsetMeters = 805; // default +0.5 mi
+        let tempF = null;
+        let lastWeatherLat = null;
+        let lastWeatherLng = null;
+        let lastWeatherFetchTs = 0;
+        let ui = {};
+
+        function loadAlerts() {
+            try {
+                const raw = localStorage.getItem(STORAGE_ALERTS);
+                if (raw) {
+                    const arr = JSON.parse(raw);
+                    if (Array.isArray(arr)) {
+                        const cutoff = Date.now() - 45 * 60 * 1000;
+                        alerts = arr.filter((a) => a && Number.isFinite(a.lat) && Number.isFinite(a.lng) && (a.createdAt || 0) > cutoff);
+                        return;
+                    }
+                }
+            } catch (_) {}
+            alerts = [];
+        }
+
+        function saveAlerts() {
+            try {
+                localStorage.setItem(STORAGE_ALERTS, JSON.stringify(alerts));
+            } catch (_) {}
+        }
+
+        function offsetLatLng(lat, lng, distMeters, bearingDeg) {
+            const R = 6371000;
+            const brng = (bearingDeg * Math.PI) / 180;
+            const lat1 = (lat * Math.PI) / 180;
+            const lng1 = (lng * Math.PI) / 180;
+            const dr = distMeters / R;
+            const lat2 = Math.asin(Math.sin(lat1) * Math.cos(dr) + Math.cos(lat1) * Math.sin(dr) * Math.cos(brng));
+            const lng2 = lng1 + Math.atan2(
+                Math.sin(brng) * Math.sin(dr) * Math.cos(lat1),
+                Math.cos(dr) - Math.sin(lat1) * Math.sin(lat2)
+            );
+            return { lat: (lat2 * 180) / Math.PI, lng: (lng2 * 180) / Math.PI };
+        }
+
+        function pointAlongRoute(metersAhead) {
+            if (!state.route?.coords || state.route.coords.length < 2) return null;
+            const coords = state.route.coords;
+            const target = Math.min(state.route.totalDist * 0.88, (state.gpsProgressMeters || 0) + metersAhead);
+            let acc = 0;
+            for (let i = 1; i < coords.length; i++) {
+                const [lng1, lat1] = coords[i - 1];
+                const [lng2, lat2] = coords[i];
+                const seg = haversineMeters(lat1, lng1, lat2, lng2);
+                if (acc + seg >= target && seg > 0.1) {
+                    const t = Math.max(0, Math.min(1, (target - acc) / seg));
+                    return { lat: lat1 + (lat2 - lat1) * t, lng: lng1 + (lng2 - lng1) * t };
+                }
+                acc += seg;
+            }
+            const mid = coords[Math.floor(coords.length * 0.5)];
+            return { lat: mid[1], lng: mid[0] };
+        }
+
+        function seedCyberPreviewAlerts(force = false) {
+            if (!force && alerts.length > 0) return;
+            const baseLat = state.pos?.lat || 37.7895;
+            const baseLng = state.pos?.lng || -122.4018;
+            const hdg = Number.isFinite(state.pos?.heading) ? state.pos.heading : 46;
+
+            const pPolice = pointAlongRoute(1287) || offsetLatLng(baseLat, baseLng, 1287, hdg - 6);
+            const pTraffic = pointAlongRoute(560) || offsetLatLng(baseLat, baseLng, 560, hdg + 4);
+            const pHazard = pointAlongRoute(805) || offsetLatLng(baseLat, baseLng, 805, hdg + 14);
+
+            const now = Date.now();
+            alerts = [
+                { id: `al_pol_${now}`, type: 'police', lat: pPolice.lat, lng: pPolice.lng, delayMin: 0, confirmations: 3, preview: true, spoken: false, createdAt: now },
+                { id: `al_trf_${now + 1}`, type: 'traffic', lat: pTraffic.lat, lng: pTraffic.lng, delayMin: 12, confirmations: 7, preview: true, spoken: false, createdAt: now },
+                { id: `al_haz_${now + 2}`, type: 'hazard', lat: pHazard.lat, lng: pHazard.lng, delayMin: 0, confirmations: 2, preview: true, spoken: false, createdAt: now }
+            ];
+            localStorage.setItem(STORAGE_SEEDED, '1');
+            saveAlerts();
+            renderAll();
+        }
+
+        function addRoadAlert(type) {
+            const meta = ALERT_META[type] || ALERT_META.hazard;
+            const baseLat = state.pos?.lat || 37.7895;
+            const baseLng = state.pos?.lng || -122.4018;
+            const hdg = Number.isFinite(state.pos?.heading) ? state.pos.heading : 46;
+
+            const pt = reportOffsetMeters > 0
+                ? (pointAlongRoute(reportOffsetMeters) || offsetLatLng(baseLat, baseLng, reportOffsetMeters, hdg))
+                : { lat: baseLat, lng: baseLng };
+
+            const item = {
+                id: `al_${type}_${Date.now()}`,
+                type,
+                lat: pt.lat,
+                lng: pt.lng,
+                delayMin: meta.delayMin || 0,
+                confirmations: 1,
+                preview: false,
+                spoken: false,
+                createdAt: Date.now()
+            };
+            alerts.unshift(item);
+            if (alerts.length > 10) alerts = alerts.slice(0, 10);
+            saveAlerts();
+            renderAll();
+            window.VoltNavSfx?.playCustomizePop(1.12);
+            showToast(`${meta.icon} ${meta.title} reported on 3D map!`);
+            if (state.map && state.styleId !== 'google-earth') {
+                state.map.easeTo({ center: [pt.lng, pt.lat], duration: 550 });
+            }
+            ui.reportModal?.classList.add('hidden');
+        }
+
+        function dismissAlert(id) {
+            alerts = alerts.filter((a) => a.id !== id);
+            saveAlerts();
+            renderAll();
+            showToast('Road alert cleared');
+        }
+
+        function confirmAlert(id) {
+            const a = alerts.find((x) => x.id === id);
+            if (!a) return;
+            a.confirmations = (a.confirmations || 1) + 1;
+            a.createdAt = Date.now();
+            saveAlerts();
+            renderAll();
+            window.VoltNavSfx?.playCustomizePop(1.18);
+            showToast(`👍 Confirmed (${a.confirmations} drivers)`);
+        }
+
+        function clearAllAlerts() {
+            alerts = [];
+            saveAlerts();
+            renderAll();
+            showToast('🧹 All road alerts cleared');
+        }
+
+        function formatAlertDistance(meters) {
+            if (state.units === 'metric') {
+                if (meters < 1000) return `In ${Math.max(50, Math.round(meters / 50) * 50)} m`;
+                return `In ${(meters / 1000).toFixed(1)} km`;
+            }
+            const mi = meters / 1609.344;
+            if (mi < 0.1) return 'Right here';
+            return `In ${mi.toFixed(1)} mi`;
+        }
+
+        function updateTrafficOverlayOnMap() {
+            const m = state.map;
+            if (!m || !m.getSource('route-traffic-src')) return;
+            const trafficAlert = alerts.find((a) => a.type === 'traffic' || a.type === 'accident');
+            if (!trafficAlert) {
+                m.getSource('route-traffic-src').setData({ type: 'FeatureCollection', features: [] });
+                return;
+            }
+
+            let lineCoords = null;
+            if (state.route?.coords && state.route.coords.length >= 4) {
+                // Highlight a glowing red congested stretch along the active route around the traffic pin
+                const coords = state.route.coords;
+                let nearestIdx = 0;
+                let bestD = Infinity;
+                for (let i = 0; i < coords.length; i++) {
+                    const d = haversineMeters(trafficAlert.lat, trafficAlert.lng, coords[i][1], coords[i][0]);
+                    if (d < bestD) { bestD = d; nearestIdx = i; }
+                }
+                const startIdx = Math.max(0, nearestIdx - 3);
+                const endIdx = Math.min(coords.length - 1, nearestIdx + 6);
+                if (endIdx > startIdx) {
+                    lineCoords = coords.slice(startIdx, endIdx + 1);
+                }
+            }
+            if (!lineCoords) {
+                // Draw a crisp red congestion strip along the road segment at the alert
+                const hdg = Number.isFinite(state.pos?.heading) ? state.pos.heading : 46;
+                const pStart = offsetLatLng(trafficAlert.lat, trafficAlert.lng, 120, (hdg + 180) % 360);
+                const pEnd = offsetLatLng(trafficAlert.lat, trafficAlert.lng, 260, hdg);
+                lineCoords = [[pStart.lng, pStart.lat], [trafficAlert.lng, trafficAlert.lat], [pEnd.lng, pEnd.lat]];
+            }
+            m.getSource('route-traffic-src').setData({
+                type: 'Feature',
+                geometry: { type: 'LineString', coordinates: lineCoords }
+            });
+        }
+
+        function syncMapPins() {
+            const m = state.map;
+            if (!m || !state.mapReady) return;
+            const keepIds = new Set(alerts.map((a) => a.id));
+            for (const [id, mk] of mapMarkers.entries()) {
+                if (!keepIds.has(id)) {
+                    mk.remove();
+                    mapMarkers.delete(id);
+                }
+            }
+            alerts.forEach((a) => {
+                const meta = ALERT_META[a.type] || ALERT_META.hazard;
+                if (mapMarkers.has(a.id)) {
+                    mapMarkers.get(a.id).setLngLat([a.lng, a.lat]);
+                    return;
+                }
+                const elPin = document.createElement('div');
+                elPin.className = `cyber-map-pin ptype-${a.type}`;
+                elPin.title = `${meta.title} — Tap to inspect`;
+                elPin.innerHTML = `<span>${meta.icon}</span>`;
+                elPin.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    confirmAlert(a.id);
+                });
+                const mk = new maplibregl.Marker({ element: elPin, anchor: 'bottom' })
+                    .setLngLat([a.lng, a.lat])
+                    .addTo(m);
+                mapMarkers.set(a.id, mk);
+            });
+            updateTrafficOverlayOnMap();
+        }
+
+        function renderCalloutsAndList() {
+            const curLat = state.pos?.lat || 37.7895;
+            const curLng = state.pos?.lng || -122.4018;
+            const enriched = alerts.map((a) => ({
+                ...a,
+                distM: haversineMeters(curLat, curLng, a.lat, a.lng)
+            })).sort((a, b) => a.distM - b.distM);
+
+            // Update radar badge
+            if (ui.radarCount) {
+                ui.radarCount.textContent = String(enriched.length);
+                ui.radarCount.classList.toggle('zero', enriched.length === 0);
+            }
+            if (ui.reportActiveCount) {
+                ui.reportActiveCount.textContent = `${enriched.length} active`;
+            }
+
+            // Proximity voice alert when actively driving within 0.5 mi of a non-preview or active alert
+            const moving = (state.pos?.speedMps || 0) > 2.2;
+            if (moving) {
+                enriched.forEach((a) => {
+                    if (!a.spoken && a.distM < 820 && a.distM > 60) {
+                        const raw = alerts.find((x) => x.id === a.id);
+                        if (raw) {
+                            raw.spoken = true;
+                            const meta = ALERT_META[a.type] || ALERT_META.hazard;
+                            speak(`${meta.voice}, ${formatAlertDistance(a.distM)}`);
+                        }
+                    }
+                });
+            }
+
+            // Render up to 3 glowing neon floating callout cards matching the iconic cyber cockpit
+            if (ui.callouts) {
+                // Prioritize distinct visual slots: police/camera -> slot 0, traffic/accident -> slot 1, hazard/construction -> slot 2
+                const slotOrder = [null, null, null];
+                const used = new Set();
+                const pick = (pred, slotIdx) => {
+                    const found = enriched.find((x) => !used.has(x.id) && pred(x));
+                    if (found) { slotOrder[slotIdx] = found; used.add(found.id); }
+                };
+                pick((x) => x.type === 'police' || x.type === 'camera', 0);
+                pick((x) => x.type === 'traffic' || x.type === 'accident', 1);
+                pick((x) => x.type === 'hazard' || x.type === 'construction', 2);
+                for (let s = 0; s < 3; s++) {
+                    if (!slotOrder[s]) {
+                        const rest = enriched.find((x) => !used.has(x.id));
+                        if (rest) { slotOrder[s] = rest; used.add(rest.id); }
+                    }
+                }
+
+                ui.callouts.innerHTML = '';
+                slotOrder.forEach((a, slotIdx) => {
+                    if (!a) return;
+                    const meta = ALERT_META[a.type] || ALERT_META.hazard;
+                    const subText = (a.type === 'traffic' || a.type === 'accident') && a.delayMin > 0
+                        ? `+${a.delayMin} min`
+                        : formatAlertDistance(a.distM);
+                    const card = document.createElement('div');
+                    card.className = `cyber-callout slot-${slotIdx} ctype-${a.type}`;
+                    card.innerHTML = `
+                        <span class="cyber-callout-ico">${meta.icon}</span>
+                        <span class="cyber-callout-body">
+                            <span class="cyber-callout-title">${meta.title}</span>
+                            <span class="cyber-callout-sub">${subText}</span>
+                        </span>
+                        <button type="button" class="cyber-callout-close" aria-label="Dismiss alert">✕</button>
+                    `;
+                    card.querySelector('.cyber-callout-close')?.addEventListener('click', (ev) => {
+                        ev.stopPropagation();
+                        dismissAlert(a.id);
+                    });
+                    card.addEventListener('click', () => {
+                        if (state.map && state.styleId !== 'google-earth') {
+                            state.map.easeTo({ center: [a.lng, a.lat], zoom: Math.max(state.map.getZoom(), 16.8), duration: 600 });
+                        }
+                        showToast(`${meta.icon} ${meta.title} (${formatAlertDistance(a.distM)}) — Tap ✕ to clear`);
+                    });
+                    ui.callouts.appendChild(card);
+                });
+            }
+
+            // Render active list inside the Road Report modal
+            if (ui.reportActiveList) {
+                if (!enriched.length) {
+                    ui.reportActiveList.innerHTML = '<div class="report-active-sub" style="padding:8px 4px;">Road is clear! Tap any hazard above to report.</div>';
+                } else {
+                    ui.reportActiveList.innerHTML = '';
+                    enriched.forEach((a) => {
+                        const meta = ALERT_META[a.type] || ALERT_META.hazard;
+                        const row = document.createElement('div');
+                        row.className = 'report-active-row';
+                        const detail = (a.delayMin > 0 ? `+${a.delayMin} min • ` : '') + formatAlertDistance(a.distM) + ` • 👍 ${a.confirmations || 1}`;
+                        row.innerHTML = `
+                            <div class="report-active-info">
+                                <span style="font-size:20px;">${meta.icon}</span>
+                                <div>
+                                    <div class="report-active-title">${meta.title}</div>
+                                    <div class="report-active-sub">${detail}</div>
+                                </div>
+                            </div>
+                            <div style="display:flex;gap:5px;">
+                                <button type="button" class="pill-btn pill-btn-cyan pill-btn-mini" data-act="confirm">👍</button>
+                                <button type="button" class="pill-btn pill-btn-danger pill-btn-mini" data-act="dismiss">✕</button>
+                            </div>
+                        `;
+                        row.querySelector('[data-act="confirm"]')?.addEventListener('click', () => confirmAlert(a.id));
+                        row.querySelector('[data-act="dismiss"]')?.addEventListener('click', () => dismissAlert(a.id));
+                        ui.reportActiveList.appendChild(row);
+                    });
+                }
+            }
+        }
+
+        function renderAll() {
+            syncMapPins();
+            renderCalloutsAndList();
+        }
+
+        function syncEtaCapsule() {
+            if (!ui.etaText) return;
+            const now = new Date();
+            if (ui.clockVal) {
+                ui.clockVal.textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            }
+            if (state.route && state.route.totalDist > 0) {
+                const totalM = state.route.totalDist;
+                const remM = Math.max(0, totalM - (state.gpsProgressMeters || 0));
+                const fracRem = remM / totalM;
+                const remSec = Math.max(0, Math.round((state.route.totalDuration || 0) * fracRem));
+                const remMin = Math.max(1, Math.round(remSec / 60));
+                const etaClock = new Date(now.getTime() + remSec * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                ui.etaText.textContent = `${remMin} min  •  ${formatDistance(remM)}  •  ${etaClock}`;
+            } else {
+                ui.etaText.textContent = '📍 Tap Where to?  •  Live 3D Cyber Nav';
+            }
+        }
+
+        function syncTelemetry(speedVal, limitVal, isOverspeed) {
+            if (ui.speedVal) ui.speedVal.textContent = String(speedVal);
+            if (ui.speedUnit) ui.speedUnit.textContent = state.units === 'metric' ? 'KM/H' : 'MPH';
+            if (ui.limitPill) ui.limitPill.textContent = String(limitVal);
+            if (ui.speedCluster) ui.speedCluster.classList.toggle('overspeed', Boolean(isOverspeed));
+        }
+
+        function syncGear(gear) {
+            if (!ui.gearStrip) return;
+            ui.gearStrip.querySelectorAll('span').forEach((s) => s.classList.toggle('active', s.dataset.cgear === gear));
+        }
+
+        function renderWeatherLabel() {
+            if (!ui.weatherTemp) return;
+            const f = tempF !== null ? tempF : 72;
+            if (state.units === 'metric') {
+                const c = Math.round(((f - 32) * 5) / 9);
+                ui.weatherTemp.textContent = `${c}°C`;
+            } else {
+                ui.weatherTemp.textContent = `${Math.round(f)}°F`;
+            }
+        }
+
+        async function fetchLiveWeatherIfNeeded() {
+            const lat = state.pos?.lat;
+            const lng = state.pos?.lng;
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+            const now = Date.now();
+            const movedFar = lastWeatherLat === null || haversineMeters(lat, lng, lastWeatherLat, lastWeatherLng) > 5000;
+            if (!movedFar && (now - lastWeatherFetchTs) < 15 * 60 * 1000) return;
+            lastWeatherFetchTs = now;
+            lastWeatherLat = lat;
+            lastWeatherLng = lng;
+            try {
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}&current=temperature_2m&temperature_unit=fahrenheit`;
+                const res = await fetch(url);
+                if (!res.ok) return;
+                const data = await res.json();
+                const t = data?.current?.temperature_2m;
+                if (Number.isFinite(t)) {
+                    tempF = t;
+                    renderWeatherLabel();
+                }
+            } catch (_) {}
+        }
+
+        function setCyberCockpitEnabled(on) {
+            enabled = Boolean(on);
+            localStorage.setItem(STORAGE_ENABLED, String(enabled));
+            document.body.classList.toggle('cyber-cockpit-on', enabled);
+            if (ui.toggleCyberCockpit) ui.toggleCyberCockpit.checked = enabled;
+        }
+
+        function onMapReady() {
+            if (!alerts.length && !localStorage.getItem(STORAGE_SEEDED)) {
+                seedCyberPreviewAlerts(true);
+            } else {
+                renderAll();
+            }
+            fetchLiveWeatherIfNeeded();
+        }
+
+        function onRouteUpdated() {
+            // Snap any preview alerts onto the newly calculated route so Police/Traffic/Hazard glow directly on the ribbon!
+            const hasOnlyPreview = alerts.length > 0 && alerts.every((a) => a.preview);
+            if (hasOnlyPreview) {
+                seedCyberPreviewAlerts(true);
+            } else {
+                renderAll();
+            }
+            syncEtaCapsule();
+        }
+
+        function openReportModal() {
+            closePopovers();
+            renderCalloutsAndList();
+            ui.reportModal?.classList.remove('hidden');
+        }
+
+        function tick() {
+            syncEtaCapsule();
+            renderWeatherLabel();
+            if (alerts.length > 0) renderCalloutsAndList();
+            fetchLiveWeatherIfNeeded();
+        }
+
+        function init() {
+            loadAlerts();
+            ui = {
+                speedCluster: document.getElementById('cyber-speed-cluster'),
+                speedVal: document.getElementById('cyber-speed-val'),
+                speedUnit: document.getElementById('cyber-speed-unit'),
+                gearStrip: document.getElementById('cyber-gear-strip'),
+                limitPill: document.getElementById('cyber-limit-pill'),
+                weatherTemp: document.getElementById('cyber-weather-temp'),
+                clockVal: document.getElementById('cyber-clock-val'),
+                btnRadar: document.getElementById('btn-cyber-radar'),
+                radarCount: document.getElementById('cyber-radar-count'),
+                callouts: document.getElementById('cyber-alert-callouts'),
+                etaCapsule: document.getElementById('cyber-eta-capsule'),
+                etaText: document.getElementById('cyber-eta-text'),
+                toggleCyberCockpit: document.getElementById('toggle-cyber-cockpit'),
+                dockEv: document.getElementById('dock-app-ev'),
+                dockRider: document.getElementById('dock-app-rider'),
+                dockGrok: document.getElementById('dock-app-grok'),
+                dockNav: document.getElementById('dock-app-nav'),
+                dockReport: document.getElementById('dock-app-report'),
+                dockSeasons: document.getElementById('dock-app-seasons'),
+                dockSetup: document.getElementById('dock-app-setup'),
+                reportModal: document.getElementById('road-report-modal'),
+                btnCloseReport: document.getElementById('btn-close-road-report'),
+                reportOffsetToggle: document.getElementById('report-offset-toggle'),
+                reportTypeGrid: document.getElementById('report-type-grid'),
+                reportActiveCount: document.getElementById('report-active-count'),
+                reportActiveList: document.getElementById('report-active-list'),
+                btnSeedPreview: document.getElementById('btn-report-seed-preview'),
+                btnClearAll: document.getElementById('btn-report-clear-all')
+            };
+
+            setCyberCockpitEnabled(enabled);
+            syncEtaCapsule();
+            renderWeatherLabel();
+
+            ui.toggleCyberCockpit?.addEventListener('change', () => {
+                setCyberCockpitEnabled(ui.toggleCyberCockpit.checked);
+            });
+
+            ui.speedCluster?.addEventListener('click', () => {
+                setUnits(state.units === 'metric' ? 'imperial' : 'metric');
+                renderWeatherLabel();
+                if (alerts.length > 0) renderCalloutsAndList();
+            });
+
+            ui.btnRadar?.addEventListener('click', openReportModal);
+            ui.etaCapsule?.addEventListener('click', () => {
+                if (state.route) openPlannerModal();
+                else openWhereToGoModal();
+            });
+
+            // Glossy Bottom CarPlay/EV App Dock bindings
+            ui.dockEv?.addEventListener('click', () => openCarToy(false));
+            ui.dockRider?.addEventListener('click', () => rideshareSuite.openPassengerDisplay());
+            ui.dockGrok?.addEventListener('click', () => openGrokModal());
+            ui.dockNav?.addEventListener('click', () => {
+                if (state.route) openPlannerModal();
+                else openWhereToGoModal();
+            });
+            ui.dockReport?.addEventListener('click', openReportModal);
+            ui.dockSeasons?.addEventListener('click', () => openSeasonsModal());
+            ui.dockSetup?.addEventListener('click', () => {
+                closePopovers();
+                el.settingsModal?.classList.remove('hidden');
+            });
+
+            // Road Alert Reporting Modal bindings
+            ui.btnCloseReport?.addEventListener('click', () => ui.reportModal?.classList.add('hidden'));
+            ui.reportModal?.addEventListener('click', (e) => {
+                if (e.target === ui.reportModal) ui.reportModal.classList.add('hidden');
+            });
+            ui.reportOffsetToggle?.querySelectorAll('button').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    reportOffsetMeters = Number(btn.dataset.offsetM || 0);
+                    ui.reportOffsetToggle.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+                });
+            });
+            ui.reportTypeGrid?.querySelectorAll('.report-tile').forEach((tile) => {
+                tile.addEventListener('click', () => addRoadAlert(tile.dataset.rtype));
+            });
+            ui.btnSeedPreview?.addEventListener('click', () => {
+                seedCyberPreviewAlerts(true);
+                showToast('✨ Police, Traffic & Road Hazard alerts loaded on 3D map!');
+            });
+            ui.btnClearAll?.addEventListener('click', clearAllAlerts);
+        }
+
+        return {
+            init,
+            onMapReady,
+            onRouteUpdated,
+            syncTelemetry,
+            syncGear,
+            syncHud: syncEtaCapsule,
+            tick,
+            openReportModal
+        };
+    })();
+
     function boot() {
         adaptiveViewport.init();
         updateClock();
@@ -8343,6 +9392,8 @@
             if (el.hikeModal && !el.hikeModal.classList.contains('hidden')) {
                 renderHikeModalStats();
             }
+            rideshareSuite.syncLiveTrip();
+            cyberCockpitSuite.tick();
         }, 1000);
         setInterval(() => applyAutoDayNightTheme(false), 300000);
         updateVoiceButton();
@@ -8353,6 +9404,8 @@
         updateLiveCoordinatesHud();
         updateBottomEdgeHandleLabel();
         bindEvents();
+        rideshareSuite.init();
+        cyberCockpitSuite.init();
         initCarToyAndSeasons();
         setGestureHud(state.gestureHud, true);
         initEdgeSwipeGestures();

@@ -10,9 +10,9 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="lib/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=261" />
+    <link rel="stylesheet" href="styles.css?v=280" />
 </head>
-<body class="theme-dark">
+<body class="theme-dark cyber-cockpit-on">
     <!-- Primary 3D MapLibre GL Canvas -->
     <div id="map" class="map-stage" aria-label="3D Virtual Map"></div>
 
@@ -68,6 +68,42 @@
         <span class="curve-warn-icon" aria-hidden="true">↪️</span>
         <span id="curve-warning-text">SHARP CURVE AHEAD — SLOW DOWN</span>
     </div>
+
+    <!-- CYBER-NEON TOP COCKPIT STRIP: SPEED + P R N D (LEFT) & 5G / LIVE WEATHER / CLOCK / RADAR (RIGHT) -->
+    <div id="cyber-top-bar" class="cyber-top-bar" aria-label="Cyber Cockpit Telemetry Bar">
+        <button id="cyber-speed-cluster" class="cyber-speed-cluster" title="Tap to switch MPH / KM/H">
+            <span class="cyber-ev-crest" aria-hidden="true">⚡</span>
+            <span class="cyber-speed-stack">
+                <span id="cyber-speed-val" class="cyber-speed-val">0</span>
+                <span id="cyber-speed-unit" class="cyber-speed-unit">MPH</span>
+            </span>
+            <span class="cyber-gear-strip" id="cyber-gear-strip" aria-label="Drive Gear">
+                <span data-cgear="P" class="active">P</span>
+                <span data-cgear="R">R</span>
+                <span data-cgear="N">N</span>
+                <span data-cgear="D">D</span>
+            </span>
+            <span id="cyber-limit-pill" class="cyber-limit-pill" title="Speed Limit">35</span>
+        </button>
+
+        <div class="cyber-right-cluster">
+            <div class="cyber-sys-pill" aria-label="Connectivity, Weather and Time">
+                <span class="cyber-sig-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <span class="cyber-net-tag">5G</span>
+                <span class="cyber-dot-div">•</span>
+                <span id="cyber-weather-temp" class="cyber-weather-temp">72°F</span>
+                <span class="cyber-dot-div">•</span>
+                <span id="cyber-clock-val" class="cyber-clock-val">--:--</span>
+            </div>
+            <button id="btn-cyber-radar" class="cyber-radar-btn" title="Live Road Alerts &amp; Report Police / Traffic / Hazard">
+                <span class="cyber-radar-ico" aria-hidden="true">📡</span>
+                <span id="cyber-radar-count" class="cyber-radar-badge">3</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- FLOATING WAZE-STYLE NEON ROAD ALERT CALLOUT CARDS (POLICE / TRAFFIC / HAZARD) -->
+    <div id="cyber-alert-callouts" class="cyber-alert-callouts" aria-live="polite" aria-label="Live Road Alerts Ahead"></div>
 
     <!-- TOP HUD: Turn Banner + Quick Search Bar + Status -->
     <header class="hud-top">
@@ -154,6 +190,7 @@
 
             <!-- Quick Power-Nav Chips -->
             <div id="quick-chips" class="quick-chips">
+                <button id="chip-rideshare" class="poi-chip poi-chip-rideshare" title="Uber &amp; Lyft Passenger Mode — Welcome Board, Live ETA, Cabin Comfort, Wi-Fi &amp; Trip Safety">🚖 Uber / Lyft</button>
                 <button id="chip-tutorial" class="poi-chip poi-chip-tutorial" title="Interactive Visual Guide — How VoltNav 3D Works on Tesla &amp; Other Vehicles">📖 Guide</button>
                 <button id="chip-car-toy" class="poi-chip poi-chip-toy" title="3D Car Toy Spinner — 360° All-Axis Orbit, Pinch Zoom, Customize &amp; Live Drive">🎡 3D Car Toy</button>
                 <button id="chip-seasons" class="poi-chip poi-chip-season" title="Seasonal &amp; Weather Effects — Snow, Rain, Storm, Fall, Christmas, Halloween &amp; Spring">❄️ Seasons FX</button>
@@ -242,6 +279,16 @@
                 <circle cx="16.5" cy="5.5" r="1.5" />
             </svg>
             <span>Hike</span>
+        </button>
+
+        <button id="btn-rideshare-mode" class="dock-btn dock-btn-rideshare" title="Uber &amp; Lyft Passenger Mode — Welcome Display, Cabin Comfort, Live ETA, Wi-Fi &amp; Safety">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 17h14v-5l-2-5H7l-2 5v5z" />
+                <circle cx="7.5" cy="17.5" r="1.5" />
+                <circle cx="16.5" cy="17.5" r="1.5" />
+                <path d="M9 4h6" />
+            </svg>
+            <span>Rider</span>
         </button>
 
         <button id="btn-text-hud-quick" class="dock-btn" title="Switch to Large Auto-Scrolling Text-Only Navigation HUD">
@@ -750,12 +797,15 @@
             </div>
 
             <div class="settings-body">
-                <div id="web-pro-row" class="setting-row hidden">
+                <div class="setting-row">
                     <div>
-                        <div class="setting-label">⚡ VoltNav 3D Pro</div>
-                        <div id="web-pro-desc" class="setting-desc">Unlock Tesla/EV Screen Bridge, Grok Voice AI, Multi-Stop &amp; 3D Snow Shovel</div>
+                        <div class="setting-label">⚡ Cyber-Neon Cockpit &amp; Bottom App Dock</div>
+                        <div class="setting-desc">Sleek EV speed bar, glowing Police/Traffic/Hazard callouts, ETA capsule &amp; bottom launcher dock</div>
                     </div>
-                    <button id="btn-web-upgrade-pro" class="pill-btn pill-btn-cyan">Upgrade Pro</button>
+                    <label class="switch">
+                        <input id="toggle-cyber-cockpit" type="checkbox" checked />
+                        <span class="slider"></span>
+                    </label>
                 </div>
 
                 <div class="setting-row">
@@ -1724,14 +1774,335 @@
         </div>
     </section>
 
+    <!-- UBER & LYFT PASSENGER REQUEST ALERT BANNER (FOR DRIVER) -->
+    <div id="rideshare-driver-banner" class="rideshare-driver-banner hidden" role="status" aria-live="polite">
+        <span id="rs-driver-alert-icon" class="rs-driver-alert-icon" aria-hidden="true">🚖</span>
+        <div class="rs-driver-alert-body">
+            <div class="rs-driver-alert-eyebrow">PASSENGER REQUEST</div>
+            <div id="rs-driver-alert-text" class="rs-driver-alert-text">Cabin Cooler Requested</div>
+        </div>
+        <button id="btn-rs-driver-ack" class="pill-btn pill-btn-cyan pill-btn-mini">✓ Got it</button>
+    </div>
+
+    <!-- LIVE UBER & LYFT RIDESHARE PASSENGER LOUNGE OVERLAY -->
+    <section id="rideshare-hud" class="rideshare-hud rs-theme-uber hidden" role="region" aria-label="Uber and Lyft Passenger Display">
+        <!-- Header Bar -->
+        <div class="rs-header">
+            <div class="rs-brand-cluster">
+                <span id="rs-platform-badge" class="rs-platform-badge">UBER</span>
+                <div class="rs-welcome-wrap">
+                    <div id="rs-welcome-title" class="rs-welcome-title">Welcome Aboard!</div>
+                    <div id="rs-driver-meta" class="rs-driver-meta">Driver • Live 3D Trip Display</div>
+                </div>
+            </div>
+            <div class="rs-hdr-actions">
+                <button id="btn-rs-compact" class="rs-icon-btn" title="Minimize to Compact Trip Bar">⤢</button>
+                <button id="btn-rs-open-setup" class="rs-icon-btn" title="Driver Setup &amp; Next Rider">⚙️</button>
+                <button id="btn-rs-close" class="rs-icon-btn" title="Exit Passenger Mode" aria-label="Exit Passenger Mode">✕</button>
+            </div>
+        </div>
+
+        <!-- Live Trip Progress & ETA Strip (Always visible in both Full & Compact mode) -->
+        <div class="rs-trip-card">
+            <div class="rs-trip-top">
+                <div class="rs-trip-dest-wrap">
+                    <span class="rs-trip-label">HEADING TO</span>
+                    <div id="rs-trip-dest" class="rs-trip-dest">Ready for your destination</div>
+                </div>
+                <div class="rs-trip-eta-box">
+                    <div id="rs-trip-eta-clock" class="rs-trip-eta-clock">--:--</div>
+                    <div id="rs-trip-eta-sub" class="rs-trip-eta-sub">LIVE 3D MAP</div>
+                </div>
+            </div>
+            <div class="rs-progress-track">
+                <div id="rs-progress-fill" class="rs-progress-fill" style="width: 8%;"></div>
+            </div>
+            <div class="rs-trip-stats-row">
+                <span id="rs-stat-remaining" class="rs-stat-pill">📍 Waiting for route</span>
+                <span id="rs-stat-speed" class="rs-stat-pill">0 mph</span>
+                <span id="rs-stat-clock" class="rs-stat-pill">🕒 --:--</span>
+            </div>
+        </div>
+
+        <!-- Auto-Arrival Farewell Reminder -->
+        <div id="rs-arrival-banner" class="rs-arrival-banner hidden" role="status">
+            <div class="rs-arrival-title">🎉 You&rsquo;ve Arrived! Don&rsquo;t forget your phone, wallet &amp; keys.</div>
+            <div id="rs-arrival-sub" class="rs-arrival-sub">Thank you for riding! 5⭐ ratings &amp; tips in the app mean the world.</div>
+        </div>
+
+        <!-- Expandable Passenger Body (hidden in Compact Bar mode so 3D map fills screen) -->
+        <div id="rs-expandable-body" class="rs-expandable-body">
+            <!-- Cabin Comfort & Ride Vibe Controls -->
+            <div class="rs-section">
+                <div class="rs-section-hdr">
+                    <span class="rs-section-title">🌡️ Cabin Comfort &amp; Ride Vibe</span>
+                    <span id="rs-active-req-badge" class="rs-req-status">Tap to notify driver</span>
+                </div>
+                <div class="rs-comfort-grid" id="rs-comfort-grid">
+                    <button class="rs-comfort-btn" data-rs-req="cooler" data-rs-icon="❄️" data-rs-label="Cooler Cabin"><span>❄️</span><span>Cooler</span></button>
+                    <button class="rs-comfort-btn" data-rs-req="warmer" data-rs-icon="🔥" data-rs-label="Warmer Cabin"><span>🔥</span><span>Warmer</span></button>
+                    <button class="rs-comfort-btn" data-rs-req="quiet" data-rs-icon="🤫" data-rs-label="Quiet Ride Preferred"><span>🤫</span><span>Quiet Ride</span></button>
+                    <button class="rs-comfort-btn" data-rs-req="chat" data-rs-icon="💬" data-rs-label="Happy to Chat"><span>💬</span><span>Chatty</span></button>
+                    <button class="rs-comfort-btn" data-rs-req="music" data-rs-icon="🎵" data-rs-label="Music / Volume Up"><span>🎵</span><span>Music Vibe</span></button>
+                    <button class="rs-comfort-btn" data-rs-req="charger" data-rs-icon="🔌" data-rs-label="Phone Charger Needed"><span>🔌</span><span>Charger</span></button>
+                    <button class="rs-comfort-btn" data-rs-req="water" data-rs-icon="💧" data-rs-label="Bottled Water Please"><span>💧</span><span>Water</span></button>
+                    <button class="rs-comfort-btn" data-rs-req="pitstop" data-rs-icon="🛑" data-rs-label="Quick Pit Stop Requested"><span>🛑</span><span>Quick Stop</span></button>
+                </div>
+            </div>
+
+            <!-- Interactive 3D Screen Fun & Local Explorer -->
+            <div class="rs-section">
+                <div class="rs-section-hdr">
+                    <span class="rs-section-title">✨ Interactive 3D Screen &amp; Local Gems</span>
+                </div>
+                <div class="rs-fun-row">
+                    <button id="btn-rs-car-toy" class="rs-fun-pill">🎡 3D Car Toy</button>
+                    <button class="rs-fun-pill" data-rs-fx="snow">❄️ Snow FX</button>
+                    <button class="rs-fun-pill" data-rs-fx="spring">🌸 Blossoms</button>
+                    <button class="rs-fun-pill" data-rs-fx="fall">🍂 Fall Leaves</button>
+                    <button class="rs-fun-pill" data-rs-fx="off">☀️ Clear FX</button>
+                    <button id="btn-rs-local-food" class="rs-fun-pill rs-fun-accent">🍽️ Local Eats</button>
+                    <button id="btn-rs-local-coffee" class="rs-fun-pill">☕ Coffee</button>
+                    <button id="btn-rs-ask-guide" class="rs-fun-pill rs-fun-grok">🤖 Local Guide</button>
+                </div>
+            </div>
+
+            <!-- Inline Wi-Fi & 5-Star Appreciation Card (Toggleable) -->
+            <div id="rs-wifi-tip-card" class="rs-wifi-tip-card hidden">
+                <div class="rs-wt-grid">
+                    <div class="rs-wt-box">
+                        <div class="rs-wt-label">📶 FREE IN-CAR WI-FI</div>
+                        <div id="rs-wifi-ssid-display" class="rs-wt-val">Ask driver for Wi-Fi</div>
+                        <div id="rs-wifi-pass-display" class="rs-wt-sub">Set Wi-Fi details in Driver Setup ⚙️</div>
+                        <button id="btn-rs-copy-wifi" class="pill-btn pill-btn-mini hidden">📋 Copy Password</button>
+                    </div>
+                    <div class="rs-wt-box">
+                        <div class="rs-wt-label">⭐ 5-STAR RIDE &amp; TIPS</div>
+                        <div id="rs-tip-note-display" class="rs-wt-val">Enjoying the ride?</div>
+                        <div id="rs-tip-handle-display" class="rs-wt-sub">Tips &amp; 5⭐ reviews in Uber / Lyft are always appreciated!</div>
+                        <button id="btn-rs-copy-tip" class="pill-btn pill-btn-cyan pill-btn-mini hidden">📋 Copy Tip Handle</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Safety & Appreciation Footer Actions -->
+            <div class="rs-footer-actions">
+                <button id="btn-rs-share-trip" class="rs-action-btn rs-action-safe">📍 Share Live Trip (Safety)</button>
+                <button id="btn-rs-toggle-wifi" class="rs-action-btn rs-action-wifi">📶 Wi-Fi &amp; 5⭐ Tip</button>
+                <button id="btn-rs-arrived-quick" class="rs-action-btn rs-action-arrive">🏁 Arrived</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- DRIVER RIDESHARE SETUP MODAL (UBER / LYFT / VIP CONFIG) -->
+    <section id="rideshare-setup-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Uber and Lyft Driver Setup">
+        <div class="glass-card planner-card rs-setup-card">
+            <div class="drawer-header">
+                <div class="planner-title-group">
+                    <span class="volt-badge-dot rs-setup-dot"></span>
+                    <div>
+                        <h3>🚖 Uber &amp; Lyft Passenger Mode</h3>
+                        <p class="planner-subtitle">Turn your screen into a 5-star welcome, live ETA, comfort &amp; safety lounge</p>
+                    </div>
+                </div>
+                <button id="btn-close-rs-setup" class="icon-mini" aria-label="Close">✕</button>
+            </div>
+
+            <!-- Platform Theme Switcher -->
+            <div class="rs-setup-group">
+                <span class="season-int-label">Ride Platform Theme</span>
+                <div class="rs-platform-tabs" id="rs-platform-tabs">
+                    <button type="button" class="rs-plat-tab active" data-rs-platform="uber">⬛ Uber</button>
+                    <button type="button" class="rs-plat-tab" data-rs-platform="lyft">🩷 Lyft</button>
+                    <button type="button" class="rs-plat-tab" data-rs-platform="vip">⚡ VIP / Private</button>
+                </div>
+            </div>
+
+            <!-- Quick Per-Rider Name -->
+            <div class="rs-setup-group">
+                <label class="season-int-label" for="rs-input-passenger">Passenger Name (optional — personalized welcome)</label>
+                <div class="rs-inline-row">
+                    <input id="rs-input-passenger" class="rs-text-input" type="text" maxlength="32" placeholder="e.g. Alex (leave blank for Welcome Aboard!)" />
+                    <button id="btn-rs-next-rider" type="button" class="pill-btn pill-btn-mini" title="Clear passenger name &amp; requests for next trip">🔄 Next Rider</button>
+                </div>
+            </div>
+
+            <!-- Saved Driver Profile -->
+            <div class="rs-setup-grid-2">
+                <div class="rs-setup-group">
+                    <label class="season-int-label" for="rs-input-driver">Your Driver Name</label>
+                    <input id="rs-input-driver" class="rs-text-input" type="text" maxlength="32" placeholder="e.g. Jordan" />
+                </div>
+                <div class="rs-setup-group">
+                    <label class="season-int-label" for="rs-input-vehicle">Vehicle &amp; License Plate</label>
+                    <input id="rs-input-vehicle" class="rs-text-input" type="text" maxlength="44" placeholder="e.g. White Model Y • 8ABC123" />
+                </div>
+            </div>
+
+            <!-- Saved Free Wi-Fi -->
+            <div class="rs-setup-grid-2">
+                <div class="rs-setup-group">
+                    <label class="season-int-label" for="rs-input-wifi-ssid">Free Wi-Fi Name (optional)</label>
+                    <input id="rs-input-wifi-ssid" class="rs-text-input" type="text" maxlength="40" placeholder="e.g. TeslaGuestWiFi" />
+                </div>
+                <div class="rs-setup-group">
+                    <label class="season-int-label" for="rs-input-wifi-pass">Wi-Fi Password (optional)</label>
+                    <input id="rs-input-wifi-pass" class="rs-text-input" type="text" maxlength="40" placeholder="e.g. EnjoyTheRide" />
+                </div>
+            </div>
+
+            <!-- Saved Tip & Review Message -->
+            <div class="rs-setup-grid-2">
+                <div class="rs-setup-group">
+                    <label class="season-int-label" for="rs-input-tip-note">Farewell / Tip Note</label>
+                    <input id="rs-input-tip-note" class="rs-text-input" type="text" maxlength="80" placeholder="Thanks for riding! 5⭐ reviews mean a lot." />
+                </div>
+                <div class="rs-setup-group">
+                    <label class="season-int-label" for="rs-input-tip-handle">Optional Venmo / CashApp / Tip Link</label>
+                    <input id="rs-input-tip-handle" class="rs-text-input" type="text" maxlength="64" placeholder="e.g. @JordanDrives or blank" />
+                </div>
+            </div>
+
+            <!-- Voice Alert Toggle -->
+            <div class="setting-row rs-toggle-row">
+                <div>
+                    <div class="setting-label">🔊 Speak Passenger Comfort Requests</div>
+                    <div class="setting-desc">Gently announce requests (e.g. &ldquo;Passenger requested cooler cabin&rdquo;) so you keep eyes on the road</div>
+                </div>
+                <label class="switch">
+                    <input id="rs-toggle-voice-alert" type="checkbox" checked />
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <!-- Setup Modal Footer -->
+            <div class="rs-setup-footer">
+                <button id="btn-rs-launch-display" type="button" class="volt-go-btn rs-launch-btn">🚖 Launch Passenger Display</button>
+                <button id="btn-rs-trigger-arrival" type="button" class="pill-btn">🏁 Show Arrival Reminder</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- CENTERED GLOWING BOTTOM ETA CAPSULE (ABOVE CYBER APP DOCK) -->
+    <button id="cyber-eta-capsule" class="cyber-eta-capsule" title="Tap to set destination or view route stops">
+        <span id="cyber-eta-text">Tap Where to? • Live 3D Cyber Nav</span>
+    </button>
+
+    <!-- BOTTOM GLOSSY CARPLAY / EV COCKPIT QUICK APP LAUNCHER DOCK -->
+    <nav id="cyber-app-dock" class="cyber-app-dock" aria-label="Cyber Cockpit Quick App Dock">
+        <button id="dock-app-ev" class="cyber-app-icon tile-red" title="3D EV Car Toy &amp; Paint Studio">
+            <span class="cyber-app-glyph">⚡</span>
+            <span class="cyber-app-lbl">3D EV</span>
+        </button>
+        <button id="dock-app-rider" class="cyber-app-icon tile-emerald" title="Uber &amp; Lyft Passenger Lounge">
+            <span class="cyber-app-glyph">🚖</span>
+            <span class="cyber-app-lbl">Rider</span>
+        </button>
+        <button id="dock-app-grok" class="cyber-app-icon tile-violet" title="Grok AI Voice Co-Pilot">
+            <span class="cyber-app-glyph">🤖</span>
+            <span class="cyber-app-lbl">Grok</span>
+        </button>
+        <button id="dock-app-nav" class="cyber-app-icon tile-cyan active" title="Where to Go? &amp; Multi-Stop 3D Nav">
+            <span class="cyber-app-glyph">🧭</span>
+            <span class="cyber-app-lbl">Nav</span>
+        </button>
+        <button id="dock-app-report" class="cyber-app-icon tile-amber" title="Report Police, Traffic, or Road Hazard">
+            <span class="cyber-app-glyph">🚨</span>
+            <span class="cyber-app-lbl">Report</span>
+        </button>
+        <button id="dock-app-seasons" class="cyber-app-icon tile-sky" title="Seasons &amp; Live Weather FX">
+            <span class="cyber-app-glyph">❄️</span>
+            <span class="cyber-app-lbl">FX</span>
+        </button>
+        <button id="dock-app-setup" class="cyber-app-icon tile-slate" title="Map Styles &amp; Cockpit Setup">
+            <span class="cyber-app-glyph">⚙️</span>
+            <span class="cyber-app-lbl">Setup</span>
+        </button>
+    </nav>
+
+    <!-- WAZE-STYLE LIVE ROAD ALERT REPORTING & RADAR MODAL -->
+    <section id="road-report-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Report Road Alert">
+        <div class="glass-card planner-card report-modal-card">
+            <div class="drawer-header">
+                <div class="planner-title-group">
+                    <span class="volt-badge-dot report-dot"></span>
+                    <div>
+                        <h3>🚨 Live Road Alerts &amp; Reporting</h3>
+                        <p class="planner-subtitle">Tap to drop a glowing 3D pin &amp; voice warning for drivers ahead</p>
+                    </div>
+                </div>
+                <button id="btn-close-road-report" class="icon-mini" aria-label="Close">✕</button>
+            </div>
+
+            <!-- Placement Distance Selector -->
+            <div class="report-dist-bar">
+                <span class="season-int-label">Drop Alert Position</span>
+                <div class="segmented" id="report-offset-toggle">
+                    <button type="button" data-offset-m="0">Here</button>
+                    <button type="button" data-offset-m="805" class="active">+0.5 mi</button>
+                    <button type="button" data-offset-m="1287">+0.8 mi</button>
+                </div>
+            </div>
+
+            <!-- Big One-Tap Hazard Tiles -->
+            <div class="report-grid" id="report-type-grid">
+                <button type="button" class="report-tile report-police" data-rtype="police">
+                    <span class="report-tile-ico">👮</span>
+                    <span class="report-tile-title">Police Ahead</span>
+                    <span class="report-tile-sub">Speed trap / patrol</span>
+                </button>
+                <button type="button" class="report-tile report-traffic" data-rtype="traffic">
+                    <span class="report-tile-ico">🚗</span>
+                    <span class="report-tile-title">Heavy Traffic</span>
+                    <span class="report-tile-sub">Slowdown +delay</span>
+                </button>
+                <button type="button" class="report-tile report-hazard" data-rtype="hazard">
+                    <span class="report-tile-ico">⚠️</span>
+                    <span class="report-tile-title">Road Hazard</span>
+                    <span class="report-tile-sub">Debris / stopped car</span>
+                </button>
+                <button type="button" class="report-tile report-construction" data-rtype="construction">
+                    <span class="report-tile-ico">🚧</span>
+                    <span class="report-tile-title">Construction</span>
+                    <span class="report-tile-sub">Cones / lane closed</span>
+                </button>
+                <button type="button" class="report-tile report-accident" data-rtype="accident">
+                    <span class="report-tile-ico">💥</span>
+                    <span class="report-tile-title">Crash / Wreck</span>
+                    <span class="report-tile-sub">Emergency ahead</span>
+                </button>
+                <button type="button" class="report-tile report-camera" data-rtype="camera">
+                    <span class="report-tile-ico">📸</span>
+                    <span class="report-tile-title">Speed Camera</span>
+                    <span class="report-tile-sub">Red light / radar</span>
+                </button>
+            </div>
+
+            <!-- Active Alerts Radar List -->
+            <div class="report-active-wrap">
+                <div class="rs-section-hdr">
+                    <span class="season-int-label">📡 Active Road Alerts on Map</span>
+                    <span id="report-active-count" class="rs-req-status">0 active</span>
+                </div>
+                <div id="report-active-list" class="report-active-list"></div>
+            </div>
+
+            <!-- Footer Controls -->
+            <div class="report-footer-row">
+                <button id="btn-report-seed-preview" type="button" class="pill-btn pill-btn-cyan">✨ Load Cyber Alerts Preview</button>
+                <button id="btn-report-clear-all" type="button" class="pill-btn pill-btn-danger">🧹 Clear All</button>
+            </div>
+        </div>
+    </section>
+
     <!-- TOAST NOTIFICATION -->
     <div id="toast" class="toast hidden" role="status"></div>
 
     <script src="lib/maplibre-gl.js"></script>
-    <script src="car3d.js?v=261"></script>
-    <script src="sfx.js?v=261"></script>
-    <script src="car-toy.js?v=261"></script>
-    <script src="seasons.js?v=261"></script>
-    <script src="app.js?v=261"></script>
+    <script src="car3d.js?v=280"></script>
+    <script src="sfx.js?v=280"></script>
+    <script src="car-toy.js?v=280"></script>
+    <script src="seasons.js?v=280"></script>
+    <script src="app.js?v=280"></script>
 </body>
 </html>

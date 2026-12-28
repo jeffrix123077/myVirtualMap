@@ -298,6 +298,28 @@
             shadowBuilder.addTri(a, c, d, 8, 0.34, [0,0,1], [0,0,1], [0,0,1]);
         }
 
+        // Cyber-Neon Autopilot Lane-Keep Side Laser Rails & Underbody Halo (matId = 9)
+        shadowBuilder.addSoftEllipse(0.0, 0.10, 0.024, 1.55, 3.05, 9, 0.24, 0.0, 28);
+        for (const side of [-1, 1]) {
+            const lx = side * 1.44;
+            // Outer soft electric-cyan bloom strip
+            shadowBuilder.addQuad(
+                [lx - 0.26,  3.2, 0.032],
+                [lx + 0.26,  3.2, 0.032],
+                [lx + 0.30, -10.8, 0.032],
+                [lx - 0.30, -10.8, 0.032],
+                9, 0.36, [0,0,1], [0,0,1], [0,0,1], [0,0,1]
+            );
+            // Crisp glowing electric-blue core laser rail
+            shadowBuilder.addQuad(
+                [lx - 0.075,  3.1, 0.040],
+                [lx + 0.075,  3.1, 0.040],
+                [lx + 0.085, -10.5, 0.040],
+                [lx - 0.085, -10.5, 0.040],
+                9, 0.96, [0,0,1], [0,0,1], [0,0,1], [0,0,1]
+            );
+        }
+
         // 2. SCULPTED LOWER & UPPER EV BODY SHELL (Lofted 17 stations from front nose to rear)
         // Each station: { y, wBot, wMid, wShoulder, wRoof, zBot, zMid, zShoulder, zRoof }
         const stations = [
@@ -483,6 +505,18 @@
                 float nightBoost = mix(0.16, 1.0, u_isNight);
                 float alpha = v_aux * fadeDist * fadeDist * nightBoost;
                 gl_FragColor = vec4(0.76, 0.92, 1.0, alpha);
+                return;
+            }
+
+            // 9: Cyber-Neon Autopilot Lane-Keep Side Laser Rails & Underglow
+            if (mat == 9) {
+                float fwdFade = clamp(1.0 - max(0.0, (-v_localPos.y - 1.5)) / 10.2, 0.0, 1.0);
+                float rearFade = clamp(1.0 - max(0.0, (v_localPos.y - 1.8)) / 1.8, 0.0, 1.0);
+                float envFade = fwdFade * rearFade;
+                float nightBoost = mix(0.45, 1.0, u_isNight);
+                vec3 railCol = mix(vec3(0.06, 0.68, 1.0), vec3(0.72, 0.96, 1.0), smoothstep(0.55, 0.96, v_aux));
+                float alpha = clamp(v_aux * envFade * nightBoost, 0.0, 0.94);
+                gl_FragColor = vec4(railCol, alpha);
                 return;
             }
 
