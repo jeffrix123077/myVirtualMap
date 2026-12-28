@@ -1677,7 +1677,7 @@
 
     function requireProFeature(featureLabel) {
         if (state.isPro) return true;
-        // Refresh directly from native bridge in case purchase just completed
+        // Refresh directly from native Android Google Play Billing bridge in case purchase just completed
         if (window.VoltNavAndroidBridge?.isProUser?.()) {
             state.isPro = true;
             syncProUi();
@@ -1687,7 +1687,7 @@
             window.VoltNavAndroidBridge.openPaywall(featureLabel || 'VoltNav 3D Pro');
             return false;
         }
-        // Standalone desktop/in-car web browser (outside Android Play Billing) remains accessible
+        // Standalone web browser remains open without a web paywall
         return true;
     }
 
