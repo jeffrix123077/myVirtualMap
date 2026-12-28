@@ -1,17 +1,29 @@
 {
-  "name": "VoltNav 3D",
+  "name": "VoltNav 3D — Cyber-Neon EV Cockpit",
   "short_name": "VoltNav 3D",
-  "description": "AI-Powered 3D EV & Outdoor Hiking Navigation Map with Automatic Portrait & Landscape Mode and All-Device Smart Borders (Auto-fits Phones, Foldables, Tablets & In-Car Screens), Procedural Sound Effects & Seasonal Weather Audio, 360° Interactive 3D Car Toy Spinner (Auto-Steering Wheels, Live Drive Sync, Pinch Zoom, Custom Rims/Underglow/Wing/Toppers), Seasonal & Weather FX, Ultra-Clean 4-Edge Swipe Cockpit, Live GPS Coordinates (DD/DMS/UTM), Breadcrumb Trails & Grok AI Voice Bridge.",
+  "description": "100% Free Cyber-Neon 3D EV Virtual Navigation Map with Live Police/Traffic/Hazard Road Alerts, Uber & Lyft Rideshare Passenger Lounge, Glossy Bottom App Launcher Dock, Auto-Scrolling 3-Tier Text HUD, 360° 3D Car Toy Studio & Snow Shovel, Seasonal Weather FX, Multi-Stop EV Route Planner & Grok AI Voice Bridge.",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#080c14",
-  "theme_color": "#080c14",
+  "background_color": "#040a1c",
+  "theme_color": "#040a1c",
   "icons": [
     {
       "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]
