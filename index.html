@@ -20,7 +20,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
     <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
     <link rel="stylesheet" href="lib/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=281" />
+    <link rel="stylesheet" href="styles.css?v=2100" />
 </head>
 <body class="theme-dark cyber-cockpit-on">
     <!-- Primary 3D MapLibre GL Canvas -->
@@ -995,15 +995,51 @@
                 </div>
 
                 <div class="setting-block car-box">
-                    <div class="setting-label">In-Car Browser Fullscreen, Tutorial &amp; Safety Notice</div>
+                    <div class="setting-label">🧭 Help, Interactive Walkthrough &amp; In-Car Display</div>
                     <div class="setting-desc">
-                        Tap below inside your in-car browser to open fullscreen while parked, replay the visual guide, or review the Safety Disclaimer.
+                        Launch the live HUD spotlight walkthrough, browse the full Help Guide, or open fullscreen inside your vehicle browser.
                     </div>
                     <div class="car-btn-row">
-                        <button id="btn-open-tutorial-settings" class="secondary-btn">📖 Interactive Tutorial</button>
+                        <button id="btn-start-spotlight-tour" class="primary-btn btn-compact">🎯 Live HUD Tour</button>
+                        <button id="btn-open-help-center" class="secondary-btn">❓ Help &amp; Guide</button>
+                        <button id="btn-open-tutorial-settings" class="secondary-btn">📖 Visual Slides</button>
                         <button id="btn-car-theater" class="secondary-btn">Launch Car Theater Fullscreen</button>
                         <button id="btn-browser-fs" class="secondary-btn">Browser Fullscreen</button>
                         <button id="btn-view-disclaimer" class="secondary-btn">⚠️ Safety Disclaimer</button>
+                    </div>
+                </div>
+
+                <div class="setting-block growth-box">
+                    <div class="setting-label">🚀 Share, Rate &amp; Feedback — VoltNav 3D Community</div>
+                    <div class="setting-desc">
+                        Love VoltNav 3D? Share it with fellow EV &amp; rideshare drivers, leave a Google Play rating, or send feature suggestions directly to our team.
+                    </div>
+                    <div class="growth-action-grid">
+                        <button id="btn-settings-share-app" class="growth-action-btn growth-share">
+                            <span class="growth-ico">📤</span>
+                            <span>
+                                <strong>Share App</strong>
+                                <small>Invite friends &amp; drivers</small>
+                            </span>
+                        </button>
+                        <button id="btn-settings-rate-app" class="growth-action-btn growth-rate">
+                            <span class="growth-ico">⭐</span>
+                            <span>
+                                <strong>Rate Your App</strong>
+                                <small>Review on Google Play</small>
+                            </span>
+                        </button>
+                        <button id="btn-settings-feedback" class="growth-action-btn growth-feedback">
+                            <span class="growth-ico">💬</span>
+                            <span>
+                                <strong>Send Feedback</strong>
+                                <small>Ideas, bugs &amp; vehicles</small>
+                            </span>
+                        </button>
+                    </div>
+                    <div class="growth-meta-row">
+                        <span id="settings-version-badge" class="growth-version-pill">⚡ VoltNav 3D v2.10.0 • All Devices</span>
+                        <button id="btn-reset-contextual-tips" class="pill-btn pill-btn-mini">💡 Reset Contextual Tips</button>
                     </div>
                 </div>
             </div>
@@ -2108,11 +2144,197 @@
     <!-- TOAST NOTIFICATION -->
     <div id="toast" class="toast hidden" role="status"></div>
 
+    <!-- DYNAMIC LIVE-HUD SPOTLIGHT ONBOARDING WALKTHROUGH (v2.10.0) -->
+    <div id="spotlight-tour" class="spotlight-overlay hidden" role="dialog" aria-modal="true" aria-label="Interactive Onboarding Walkthrough">
+        <div id="spotlight-ring" class="spotlight-ring"></div>
+        <div id="spotlight-card" class="glass-card spotlight-card">
+            <div class="spotlight-top-row">
+                <span id="spotlight-step-badge" class="spotlight-step-badge">STEP 1 OF 6</span>
+                <button id="btn-spotlight-skip" class="icon-mini" aria-label="Skip Tour" title="Skip Tour">✕</button>
+            </div>
+            <div class="spotlight-title-row">
+                <span id="spotlight-icon" class="spotlight-icon">⚡</span>
+                <h3 id="spotlight-title">Live Cyber-Neon Telemetry</h3>
+            </div>
+            <p id="spotlight-desc" class="spotlight-desc">
+                Your live GPS speed, P R N D gear strip, and speed limit badge stay pinned at top-left. Tap anytime to toggle MPH and KM/H.
+            </p>
+            <div id="spotlight-dots" class="spotlight-dots"></div>
+            <div class="spotlight-actions">
+                <button id="btn-spotlight-prev" class="secondary-btn btn-compact">◀ Back</button>
+                <button id="btn-spotlight-try" class="pill-btn pill-btn-cyan pill-btn-mini">✨ Try Now</button>
+                <button id="btn-spotlight-next" class="volt-go-btn spotlight-next-btn">Next ▶</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONTEXTUAL FEATURE TIP POPUP BANNER (FIRST-TIME TIPS) -->
+    <div id="ctx-tip-banner" class="ctx-tip-banner hidden" role="status" aria-live="polite">
+        <span id="ctx-tip-ico" class="ctx-tip-ico">💡</span>
+        <div class="ctx-tip-body">
+            <div id="ctx-tip-title" class="ctx-tip-title">Pro Tip</div>
+            <div id="ctx-tip-text" class="ctx-tip-text">Tap any alert tile to pin a live road hazard ahead on your 3D route.</div>
+        </div>
+        <button id="btn-ctx-tip-ok" class="pill-btn pill-btn-cyan pill-btn-mini">Got it</button>
+    </div>
+
+    <!-- DEDICATED HELP & INTERACTIVE GUIDE MODAL -->
+    <section id="help-guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Help and Interactive Guide">
+        <div class="glass-card planner-card help-guide-card">
+            <div class="drawer-header">
+                <div class="planner-title-group">
+                    <span class="volt-badge-dot"></span>
+                    <div>
+                        <h3>❓ VoltNav 3D Help &amp; Interactive Guide</h3>
+                        <p class="planner-subtitle">Quick-start tours, feature tips &amp; multi-vehicle compatibility</p>
+                    </div>
+                </div>
+                <button id="btn-close-help-guide" class="icon-mini" aria-label="Close">✕</button>
+            </div>
+
+            <div class="help-quick-launches">
+                <button id="btn-help-launch-tour" class="volt-go-btn help-tour-cta">🎯 Start Interactive HUD Walkthrough</button>
+                <button id="btn-help-launch-slides" class="secondary-btn">📖 Visual Vehicle Slides</button>
+            </div>
+
+            <div class="help-accordion-list">
+                <details class="help-item" open>
+                    <summary>🧭 3D EV Navigation &amp; Multi-Stop Route Planner</summary>
+                    <p>Tap <strong>Nav</strong> on the bottom dock or the centered ETA capsule to search destinations, build multi-stop EV trips, reorder waypoints, and preview arrival battery % with automatic 250kW fast-charger suggestions.</p>
+                </details>
+                <details class="help-item">
+                    <summary>🚨 Live Police, Traffic &amp; Road Hazard Alerts</summary>
+                    <p>Tap the glowing cyan <strong>Radar</strong> button (top-right) or <strong>Report</strong> (bottom dock) to view floating Waze-style callouts and drop live 3D pins for Police, Traffic delays, Construction, Accidents, or Speed Cameras.</p>
+                </details>
+                <details class="help-item">
+                    <summary>🚖 Uber &amp; Lyft Rideshare Passenger Lounge</summary>
+                    <p>Tap <strong>Rider</strong> on the dock to display a welcome banner, live trip ETA progress bar, one-tap cabin comfort requests (AC, Quiet Ride, Music, Charger), Passenger Wi-Fi QR code, and 5-star tip prompt.</p>
+                </details>
+                <details class="help-item">
+                    <summary>🤖 Grok AI Voice Co-Pilot &amp; 3D Car Toy Studio</summary>
+                    <p>Tap <strong>Grok</strong> for hands-free voice search and instant route redirection, or tap <strong>3D EV</strong> to spin your 3D car 360°, pick custom metallic paint &amp; neon underglow, and clear live windshield snow.</p>
+                </details>
+                <details class="help-item">
+                    <summary>📱 Phones, Foldables, Tablets &amp; In-Car Browsers</summary>
+                    <p>VoltNav 3D adapts automatically to portrait phones, landscape phones, foldables (book &amp; tabletop hinge), 7"–13" tablets, Chromebooks, and in-car touchscreen browsers (Tesla, Rivian, Android Automotive, etc.).</p>
+                </details>
+            </div>
+
+            <div class="help-footer-actions">
+                <button id="btn-help-open-share" class="secondary-btn">📤 Share App</button>
+                <button id="btn-help-open-rate" class="secondary-btn">⭐ Rate App</button>
+                <button id="btn-help-open-feedback" class="secondary-btn">💬 Send Feedback</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- SHARE VOLTNAV 3D APP MODAL (PROMOTIONAL TEMPLATES + NATIVE SHARE) -->
+    <section id="share-app-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Share VoltNav 3D App">
+        <div class="glass-card planner-card share-app-card">
+            <div class="drawer-header">
+                <div class="planner-title-group">
+                    <span class="volt-badge-dot"></span>
+                    <div>
+                        <h3>📤 Share VoltNav 3D</h3>
+                        <p class="planner-subtitle">Pick a message template or personalize it before sharing</p>
+                    </div>
+                </div>
+                <button id="btn-close-share-app" class="icon-mini" aria-label="Close">✕</button>
+            </div>
+
+            <div class="share-template-chips" id="share-template-chips">
+                <button type="button" class="pill-btn pill-btn-cyan pill-btn-mini active" data-share-tpl="ev">⚡ EV Driver</button>
+                <button type="button" class="pill-btn pill-btn-mini" data-share-tpl="rideshare">🚖 Uber / Lyft</button>
+                <button type="button" class="pill-btn pill-btn-mini" data-share-tpl="roadtrip">🗺️ 3D Road Trip</button>
+            </div>
+
+            <label class="setting-label" for="share-app-message">Personalize Your Message</label>
+            <textarea id="share-app-message" class="growth-textarea" rows="4"></textarea>
+
+            <div class="share-links-preview">
+                <span>Google Play: <code>play.google.com/store/apps/details?id=com.jgytec.voltnav3d</code></span>
+            </div>
+
+            <div class="growth-modal-actions">
+                <button id="btn-share-app-copy" type="button" class="secondary-btn">📋 Copy Message</button>
+                <button id="btn-share-app-send" type="button" class="volt-go-btn">📤 Share Now</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- IN-APP FEEDBACK & SUGGESTIONS MODAL -->
+    <section id="feedback-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Send Feedback">
+        <div class="glass-card planner-card feedback-card">
+            <div class="drawer-header">
+                <div class="planner-title-group">
+                    <span class="volt-badge-dot"></span>
+                    <div>
+                        <h3>💬 Send Feedback &amp; Ideas</h3>
+                        <p class="planner-subtitle">Help shape upcoming VoltNav 3D updates &amp; vehicle support</p>
+                    </div>
+                </div>
+                <button id="btn-close-feedback" class="icon-mini" aria-label="Close">✕</button>
+            </div>
+
+            <div class="feedback-cats" id="feedback-cat-group">
+                <button type="button" class="pill-btn pill-btn-cyan pill-btn-mini active" data-fb-cat="Feature Idea">💡 Feature Idea</button>
+                <button type="button" class="pill-btn pill-btn-mini" data-fb-cat="Bug Report">🐛 Bug Report</button>
+                <button type="button" class="pill-btn pill-btn-mini" data-fb-cat="Vehicle Compatibility">🚘 Vehicle Support</button>
+                <button type="button" class="pill-btn pill-btn-mini" data-fb-cat="UI & Usability">🎨 UI / UX</button>
+                <button type="button" class="pill-btn pill-btn-mini" data-fb-cat="Praise">❤️ Love It</button>
+            </div>
+
+            <div class="feedback-stars-row">
+                <span class="setting-label">Your Experience:</span>
+                <div id="feedback-stars" class="star-picker" role="radiogroup" aria-label="Star rating">
+                    <button type="button" class="star-btn active" data-star="1" aria-label="1 star">★</button>
+                    <button type="button" class="star-btn active" data-star="2" aria-label="2 stars">★</button>
+                    <button type="button" class="star-btn active" data-star="3" aria-label="3 stars">★</button>
+                    <button type="button" class="star-btn active" data-star="4" aria-label="4 stars">★</button>
+                    <button type="button" class="star-btn active" data-star="5" aria-label="5 stars">★</button>
+                </div>
+            </div>
+
+            <textarea id="feedback-message" class="growth-textarea" rows="4" placeholder="Tell us what you'd love to see next, your vehicle display, or any issue you spotted..."></textarea>
+
+            <div class="growth-modal-actions">
+                <button id="btn-feedback-cancel" type="button" class="secondary-btn">Cancel</button>
+                <button id="btn-feedback-submit" type="button" class="volt-go-btn">📨 Submit Feedback</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- SMART TIMELY "RATE VOLTNAV 3D" PROMPT MODAL -->
+    <section id="rate-prompt-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Rate VoltNav 3D">
+        <div class="glass-card planner-card rate-prompt-card">
+            <div class="rate-prompt-hero">
+                <div class="rate-prompt-badge">⭐</div>
+                <h3>Enjoying VoltNav 3D?</h3>
+                <p class="planner-subtitle">Your quick rating helps other EV &amp; rideshare drivers discover VoltNav 3D on Google Play — 100% free, zero ads.</p>
+            </div>
+            <div id="rate-prompt-stars" class="star-picker star-picker-lg" role="radiogroup" aria-label="Rate VoltNav 3D">
+                <button type="button" class="star-btn active" data-rstar="1" aria-label="1 star">★</button>
+                <button type="button" class="star-btn active" data-rstar="2" aria-label="2 stars">★</button>
+                <button type="button" class="star-btn active" data-rstar="3" aria-label="3 stars">★</button>
+                <button type="button" class="star-btn active" data-rstar="4" aria-label="4 stars">★</button>
+                <button type="button" class="star-btn active" data-rstar="5" aria-label="5 stars">★</button>
+            </div>
+            <div class="rate-prompt-actions">
+                <button id="btn-rate-prompt-now" type="button" class="volt-go-btn">⭐ Rate on Google Play</button>
+                <div class="rate-prompt-sub-row">
+                    <button id="btn-rate-prompt-later" type="button" class="secondary-btn btn-compact">Remind Me Later</button>
+                    <button id="btn-rate-prompt-never" type="button" class="pill-btn pill-btn-mini">No Thanks</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <script src="lib/maplibre-gl.js"></script>
     <script src="car3d.js?v=280"></script>
     <script src="sfx.js?v=280"></script>
     <script src="car-toy.js?v=280"></script>
     <script src="seasons.js?v=280"></script>
-    <script src="app.js?v=281"></script>
+    <script src="app.js?v=2100"></script>
+    <script src="onboarding-growth.js?v=2100"></script>
 </body>
 </html>

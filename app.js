@@ -3092,6 +3092,7 @@
                 speak(`You have arrived at ${state.route.destName}`);
                 showToast(`Arrived at ${state.route.destName}`);
                 rideshareSuite?.onRouteArrived?.();
+                setTimeout(() => window.VoltNavGrowth?.triggerMilestonePrompt?.(), 2600);
             } else if (
                 (proj.offRouteMeters > 58 || (speed > 3.5 && proj.offRouteMeters > 24 && headingErr > 115)) &&
                 Date.now() - lastRerouteTs > 9500
@@ -9413,6 +9414,44 @@
         connectCompanionStream();
         startBrowserGeolocation();
         initSafetyDisclaimer();
+
+        // Native Android Back gesture/button integration (v2.9.0)
+        window.VoltNavNativeBack = function handleNativeBack() {
+            // 1. 3D Car Toy Spinner modal
+            if (state.carToyOpen) {
+                if (state.carToyMaximized) {
+                    setCarToyMaximized(false);
+                } else {
+                    closeCarToy();
+                }
+                return true;
+            }
+            // 2. Any open modal or full-screen drawer backdrop
+            const openModal = document.querySelector(
+                '.modal-backdrop:not(.hidden), .drawer-backdrop:not(.hidden), #planner-drawer:not(.hidden), #history-drawer:not(.hidden), #steps-drawer:not(.hidden)'
+            );
+            if (openModal) {
+                const closeBtn = openModal.querySelector('[id^="btn-close-"], .modal-close, .icon-close');
+                if (closeBtn) closeBtn.click();
+                else openModal.classList.add('hidden');
+                return true;
+            }
+            // 3. Any open floating popover (Car Studio, Map Style, Rideshare panel)
+            const openPopover = document.querySelector(
+                '#car-studio-popover:not(.hidden), #style-popover:not(.hidden), #rideshare-panel:not(.hidden)'
+            );
+            if (openPopover) {
+                openPopover.classList.add('hidden');
+                closePopovers();
+                return true;
+            }
+            // 4. Any open gesture edge drawer
+            if (hasAnyOpenEdgeDrawer()) {
+                closeAllEdgeDrawers();
+                return true;
+            }
+            return false;
+        };
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

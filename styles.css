@@ -7898,18 +7898,841 @@ body.cyber-cockpit-on .bottom-swipe-tray {
     }
 }
 
+/* ============================================================================
+ * 26. NATIVE WEB-APP SHELL & ALL-DEVICE RESPONSIVE MATRIX (v2.9.0)
+ * Adapts cleanly across compact phones, standard phones, landscape phones,
+ * foldables (cover/unfolded/book/tabletop), 7"-13" tablets, and desktops.
+ * ============================================================================ */
+:root {
+    --voltnav-responsive-v: 290;
+    --native-inset-top: 0px;
+    --native-inset-right: 0px;
+    --native-inset-bottom: 0px;
+    --native-inset-left: 0px;
+    --safe-top: max(env(safe-area-inset-top, 0px), var(--android-safe-top), var(--native-inset-top));
+    --safe-right: max(env(safe-area-inset-right, 0px), var(--android-safe-right), var(--native-inset-right));
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom), var(--native-inset-bottom));
+    --safe-left: max(env(safe-area-inset-left, 0px), var(--android-safe-left), var(--native-inset-left));
+}
 
+html,
+body.native-android-shell {
+    overscroll-behavior: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    background: #040a1c;
+}
 
+body.native-android-shell input,
+body.native-android-shell textarea {
+    -webkit-user-select: text;
+    user-select: text;
+}
 
+/* Guarantee all modals, cards, and drawers never overflow any screen or notch */
+.modal-backdrop,
+.drawer-backdrop {
+    padding:
+        max(12px, var(--smart-top))
+        max(12px, var(--smart-right))
+        max(12px, var(--smart-bottom))
+        max(12px, var(--smart-left));
+}
 
+.modal-card,
+.planner-card,
+.tutorial-card,
+.report-modal-card {
+    max-width: min(560px, calc(var(--app-vw, 100vw) - var(--smart-left) - var(--smart-right) - 8px));
+    max-height: calc(var(--app-vh, 100dvh) - var(--smart-top) - var(--smart-bottom) - 12px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
 
+/* 1. Compact Portrait Phones & Foldable Cover Screens (<= 390px wide) */
+@media (max-width: 390px) {
+    .cyber-top-bar {
+        gap: 5px;
+    }
+    .cyber-speed-cluster {
+        gap: 6px;
+        padding: 5px 8px;
+        border-radius: 13px;
+    }
+    .cyber-speed-val {
+        font-size: 19px;
+    }
+    .cyber-gear-strip {
+        display: none;
+    }
+    .cyber-limit-pill {
+        width: 24px;
+        height: 24px;
+        font-size: 10px;
+    }
+    .cyber-sys-pill {
+        padding: 5px 7px;
+        font-size: 10px;
+        gap: 3px;
+        border-radius: 11px;
+    }
+    .cyber-sig-bars {
+        display: none;
+    }
+    .cyber-radar-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 11px;
+        font-size: 16px;
+    }
+    .cyber-callout {
+        padding: 6px 8px;
+        gap: 6px;
+        max-width: 48vw;
+        border-radius: 13px;
+    }
+    .cyber-callout-ico {
+        width: 25px;
+        height: 25px;
+        font-size: 14px;
+    }
+    .cyber-callout-title {
+        font-size: 11px;
+    }
+    .cyber-callout-sub {
+        font-size: 10px;
+    }
+    .cyber-eta-capsule {
+        bottom: calc(var(--smart-bottom, 8px) + 56px);
+        padding: 5px 13px;
+        font-size: 11.5px;
+    }
+    .cyber-app-dock {
+        gap: 4px;
+        padding: 4px 6px;
+        border-radius: 16px;
+    }
+    .cyber-app-icon {
+        width: 39px;
+        height: 39px;
+        border-radius: 11px;
+    }
+    .cyber-app-glyph {
+        font-size: 16px;
+    }
+    .cyber-app-lbl {
+        font-size: 7.5px;
+    }
+}
 
+/* 2. Landscape Phones & Short Widescreen Viewports (<= 520px tall) */
+@media (orientation: landscape) and (max-height: 520px) {
+    .cyber-top-bar {
+        top: calc(var(--smart-top, 6px) + 0px);
+    }
+    .cyber-speed-cluster {
+        padding: 4px 9px;
+        gap: 7px;
+        border-radius: 13px;
+    }
+    .cyber-ev-crest {
+        font-size: 15px;
+    }
+    .cyber-speed-val {
+        font-size: 19px;
+    }
+    .cyber-gear-strip {
+        font-size: 10.5px;
+        gap: 4px;
+    }
+    .cyber-limit-pill {
+        width: 24px;
+        height: 24px;
+        font-size: 10px;
+    }
+    .cyber-sys-pill {
+        padding: 5px 9px;
+        font-size: 10.5px;
+    }
+    .cyber-radar-btn {
+        width: 34px;
+        height: 34px;
+        font-size: 16px;
+    }
+    body.cyber-cockpit-on .hud-top {
+        top: calc(var(--smart-top, 6px) + 44px);
+    }
+    .cyber-callout {
+        padding: 5px 9px 5px 7px;
+        gap: 6px;
+        border-radius: 13px;
+        max-width: min(198px, 34vw);
+    }
+    .cyber-callout-ico {
+        width: 24px;
+        height: 24px;
+        font-size: 14px;
+        border-radius: 8px;
+    }
+    .cyber-callout-title {
+        font-size: 11px;
+    }
+    .cyber-callout-sub {
+        font-size: 10px;
+    }
+    .cyber-callout.slot-0 {
+        top: calc(var(--smart-top, 6px) + 46px);
+    }
+    .cyber-callout.slot-1 {
+        top: calc(var(--smart-top, 6px) + 98px);
+    }
+    .cyber-callout.slot-2 {
+        bottom: calc(var(--smart-bottom, 6px) + 56px);
+    }
+    .cyber-eta-capsule {
+        bottom: calc(var(--smart-bottom, 6px) + 48px);
+        padding: 4px 13px;
+        font-size: 11.5px;
+    }
+    .cyber-app-dock {
+        padding: 4px 9px;
+        gap: 6px;
+        border-radius: 16px;
+    }
+    .cyber-app-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+    }
+    .cyber-app-glyph {
+        font-size: 16px;
+    }
+    .cyber-app-lbl {
+        font-size: 7.5px;
+    }
+    body.cyber-cockpit-on .rideshare-hud {
+        bottom: calc(var(--smart-bottom, 6px) + 54px);
+    }
+}
 
+/* 3. Foldable Hinge-Aware Cyber Cockpit Layouts (Book & Tabletop) */
+body.fold-book .cyber-callout.slot-0,
+body.fold-book .cyber-callout.slot-1 {
+    max-width: min(240px, calc(var(--fold-hinge-left, 46vw) - var(--smart-left) - 18px));
+}
 
+body.fold-book .cyber-callout.slot-2 {
+    max-width: min(240px, calc(100vw - var(--fold-hinge-right, 54vw) - var(--smart-right) - 18px));
+}
 
+body.fold-tabletop .cyber-callout.slot-0 {
+    top: calc(var(--smart-top, 10px) + 56px);
+}
 
+body.fold-tabletop .cyber-callout.slot-1 {
+    top: calc(var(--smart-top, 10px) + 122px);
+}
 
+body.fold-tabletop .cyber-callout.slot-2 {
+    bottom: auto;
+    top: calc(var(--smart-top, 10px) + 56px);
+    right: calc(var(--smart-right, 12px) + 4px);
+}
 
+/* 4. Tablets & Unfolded Foldables (7" - 11" Screens: >= 768px x >= 600px) */
+@media (min-width: 768px) and (min-height: 600px) {
+    .cyber-top-bar {
+        left: calc(var(--smart-left, 16px) + 6px);
+        right: calc(var(--smart-right, 16px) + 6px);
+    }
+    .cyber-speed-cluster {
+        padding: 8px 16px 8px 14px;
+        gap: 12px;
+        border-radius: 18px;
+    }
+    .cyber-speed-val {
+        font-size: 30px;
+    }
+    .cyber-sys-pill {
+        padding: 8px 14px;
+        font-size: 12.5px;
+        gap: 7px;
+    }
+    .cyber-radar-btn {
+        width: 44px;
+        height: 44px;
+        font-size: 20px;
+    }
+    .cyber-callout {
+        max-width: 268px;
+        padding: 10px 15px 10px 12px;
+        gap: 11px;
+        border-radius: 19px;
+    }
+    .cyber-callout-ico {
+        width: 38px;
+        height: 38px;
+        font-size: 22px;
+    }
+    .cyber-callout-title {
+        font-size: 14px;
+    }
+    .cyber-callout-sub {
+        font-size: 12px;
+    }
+    .cyber-callout.slot-0 {
+        top: calc(var(--smart-top, 14px) + 74px);
+        left: calc(var(--smart-left, 16px) + 8px);
+    }
+    .cyber-callout.slot-1 {
+        top: calc(var(--smart-top, 14px) + 158px);
+        left: calc(var(--smart-left, 16px) + 8px);
+    }
+    .cyber-callout.slot-2 {
+        bottom: calc(var(--smart-bottom, 14px) + 144px);
+        right: calc(var(--smart-right, 16px) + 8px);
+    }
+    .cyber-eta-capsule {
+        bottom: calc(var(--smart-bottom, 12px) + 78px);
+        padding: 8px 22px;
+        font-size: 14px;
+    }
+    .cyber-app-dock {
+        gap: 10px;
+        padding: 7px 14px;
+        border-radius: 22px;
+    }
+    .cyber-app-icon {
+        width: 54px;
+        height: 54px;
+        border-radius: 15px;
+    }
+    .cyber-app-glyph {
+        font-size: 22px;
+    }
+    .cyber-app-lbl {
+        font-size: 9px;
+    }
+}
 
+/* 5. Large Tablets, Chromebooks, Desktop & Car Display Screens (>= 1180px) */
+@media (min-width: 1180px) and (min-height: 640px) {
+    .cyber-top-bar {
+        left: calc(var(--smart-left, 20px) + 12px);
+        right: calc(var(--smart-right, 20px) + 12px);
+    }
+    .cyber-speed-val {
+        font-size: 34px;
+    }
+    .cyber-sys-pill {
+        padding: 9px 16px;
+        font-size: 13px;
+    }
+    .cyber-radar-btn {
+        width: 48px;
+        height: 48px;
+        font-size: 22px;
+    }
+    .cyber-callout {
+        max-width: 296px;
+        padding: 12px 16px 12px 13px;
+    }
+    .cyber-callout-title {
+        font-size: 15px;
+    }
+    .cyber-callout-sub {
+        font-size: 12.5px;
+    }
+    .cyber-eta-capsule {
+        bottom: calc(var(--smart-bottom, 14px) + 86px);
+        padding: 9px 26px;
+        font-size: 15px;
+    }
+    .cyber-app-dock {
+        gap: 12px;
+        padding: 8px 16px;
+        border-radius: 24px;
+    }
+    .cyber-app-icon {
+        width: 58px;
+        height: 58px;
+        border-radius: 16px;
+    }
+    .cyber-app-glyph {
+        font-size: 24px;
+    }
+    .cyber-app-lbl {
+        font-size: 9.5px;
+    }
+}
 
+/* ============================================================================
+ * 27. DYNAMIC SPOTLIGHT WALKTHROUGH, CONTEXTUAL TIPS, SHARE, RATE & FEEDBACK
+ * ============================================================================ */
+
+/* Settings Growth Hub (Share App, Rate App, Send Feedback) */
+.growth-box {
+    background: linear-gradient(145deg, rgba(8, 22, 52, 0.88), rgba(14, 28, 60, 0.82));
+    border: 1px solid rgba(56, 232, 255, 0.34);
+    border-radius: 18px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.growth-action-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.growth-action-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 6px;
+    padding: 12px 8px;
+    border-radius: 15px;
+    border: 1.5px solid rgba(148, 163, 184, 0.25);
+    background: rgba(15, 23, 42, 0.88);
+    color: #f8fafc;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.growth-action-btn:active {
+    transform: scale(0.95);
+}
+
+.growth-action-btn .growth-ico {
+    font-size: 22px;
+    line-height: 1;
+}
+
+.growth-action-btn strong {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 800;
+}
+
+.growth-action-btn small {
+    display: block;
+    font-size: 10px;
+    color: #94a3b8;
+    margin-top: 2px;
+}
+
+.growth-action-btn.growth-share {
+    border-color: rgba(56, 232, 255, 0.55);
+    background: linear-gradient(145deg, rgba(14, 165, 233, 0.22), rgba(15, 23, 42, 0.92));
+}
+
+.growth-action-btn.growth-rate {
+    border-color: rgba(250, 204, 21, 0.58);
+    background: linear-gradient(145deg, rgba(234, 179, 8, 0.22), rgba(15, 23, 42, 0.92));
+}
+
+.growth-action-btn.growth-feedback {
+    border-color: rgba(167, 139, 250, 0.58);
+    background: linear-gradient(145deg, rgba(139, 92, 246, 0.22), rgba(15, 23, 42, 0.92));
+}
+
+.growth-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.growth-version-pill {
+    font-size: 11px;
+    font-weight: 700;
+    color: #7dd3fc;
+}
+
+/* Dynamic Live-HUD Spotlight Walkthrough */
+.spotlight-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 260;
+    pointer-events: auto;
+    background: transparent;
+}
+
+.spotlight-ring {
+    position: fixed;
+    border-radius: 18px;
+    border: 2.5px solid #38e8ff;
+    box-shadow:
+        0 0 0 9999px rgba(3, 8, 22, 0.76),
+        0 0 28px rgba(56, 232, 255, 0.85),
+        inset 0 0 18px rgba(56, 232, 255, 0.35);
+    pointer-events: none;
+    transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: spotlightPulse 1.9s ease-in-out infinite;
+}
+
+@keyframes spotlightPulse {
+    0%, 100% { border-color: #38e8ff; }
+    50% { border-color: #a5f3fc; }
+}
+
+.spotlight-card {
+    position: fixed;
+    z-index: 265;
+    padding: 15px 16px;
+    border-radius: 20px;
+    background: linear-gradient(155deg, rgba(7, 19, 44, 0.96), rgba(10, 26, 58, 0.94));
+    border: 1.5px solid rgba(56, 232, 255, 0.75);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72), 0 0 26px rgba(14, 165, 233, 0.38);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: calc(100vw - 24px);
+}
+
+.spotlight-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.spotlight-step-badge {
+    font-size: 10.5px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    color: #38e8ff;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(14, 165, 233, 0.20);
+    border: 1px solid rgba(56, 232, 255, 0.45);
+}
+
+.spotlight-title-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.spotlight-icon {
+    font-size: 22px;
+    line-height: 1;
+}
+
+.spotlight-title-row h3 {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 900;
+    color: #ffffff;
+}
+
+.spotlight-desc {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #cbd5e1;
+}
+
+.spotlight-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.spotlight-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    border: none;
+    padding: 0;
+    background: rgba(148, 163, 184, 0.38);
+    cursor: pointer;
+    transition: width 0.2s ease, background 0.2s ease;
+}
+
+.spotlight-dot.active {
+    width: 22px;
+    background: #38e8ff;
+    box-shadow: 0 0 10px rgba(56, 232, 255, 0.85);
+}
+
+.spotlight-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.spotlight-next-btn {
+    padding: 9px 16px;
+    font-size: 12.5px;
+}
+
+/* Floating Contextual Tip Banner */
+.ctx-tip-banner {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--smart-bottom, 12px) + 112px);
+    transform: translateX(-50%);
+    z-index: 230;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(460px, calc(100vw - 24px));
+    padding: 10px 12px;
+    border-radius: 16px;
+    background: linear-gradient(145deg, rgba(6, 20, 48, 0.95), rgba(11, 32, 70, 0.92));
+    border: 1.5px solid rgba(56, 232, 255, 0.78);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 22px rgba(14, 165, 233, 0.38);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    animation: cyberCalloutIn 0.25s ease;
+}
+
+.ctx-tip-ico {
+    font-size: 22px;
+    flex-shrink: 0;
+}
+
+.ctx-tip-body {
+    min-width: 0;
+    flex: 1;
+}
+
+.ctx-tip-title {
+    font-size: 12px;
+    font-weight: 900;
+    color: #38e8ff;
+}
+
+.ctx-tip-text {
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: #e2e8f0;
+    margin-top: 2px;
+}
+
+/* Help Center, Share App, Feedback & Rate Prompt Modals */
+.help-guide-card,
+.share-app-card,
+.feedback-card,
+.rate-prompt-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 540px;
+}
+
+.help-quick-launches {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 8px;
+}
+
+.help-tour-cta {
+    padding: 11px 14px;
+    font-size: 13px;
+}
+
+.help-accordion-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.help-item {
+    border-radius: 13px;
+    background: rgba(8, 15, 32, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    padding: 10px 12px;
+}
+
+.help-item summary {
+    font-size: 13px;
+    font-weight: 800;
+    color: #f8fafc;
+    cursor: pointer;
+    list-style: none;
+}
+
+.help-item p {
+    margin: 7px 0 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #cbd5e1;
+}
+
+.help-footer-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.share-template-chips,
+.feedback-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.growth-textarea {
+    width: 100%;
+    border-radius: 14px;
+    border: 1.5px solid rgba(56, 189, 248, 0.35);
+    background: rgba(7, 13, 28, 0.90);
+    color: #f8fafc;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.45;
+    padding: 11px 12px;
+    resize: vertical;
+    min-height: 92px;
+}
+
+.growth-textarea:focus {
+    outline: none;
+    border-color: #38e8ff;
+    box-shadow: 0 0 0 3px rgba(56, 232, 255, 0.20);
+}
+
+.share-links-preview {
+    font-size: 11px;
+    color: #94a3b8;
+    word-break: break-all;
+}
+
+.share-links-preview code {
+    color: #7dd3fc;
+}
+
+.growth-modal-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 8px;
+}
+
+.feedback-stars-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.star-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.star-btn {
+    background: transparent;
+    border: none;
+    font-size: 24px;
+    line-height: 1;
+    color: rgba(148, 163, 184, 0.38);
+    cursor: pointer;
+    padding: 2px 3px;
+    transition: transform 0.12s ease, color 0.14s ease;
+}
+
+.star-btn.active {
+    color: #facc15;
+    text-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
+}
+
+.star-btn:active {
+    transform: scale(1.18);
+}
+
+.star-picker-lg {
+    justify-content: center;
+    gap: 8px;
+}
+
+.star-picker-lg .star-btn {
+    font-size: 34px;
+}
+
+.rate-prompt-card {
+    max-width: 410px;
+    text-align: center;
+}
+
+.rate-prompt-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.rate-prompt-badge {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, rgba(250, 204, 21, 0.24), rgba(14, 165, 233, 0.24));
+    border: 2px solid rgba(250, 204, 21, 0.72);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+}
+
+.rate-prompt-hero h3 {
+    margin: 4px 0 0;
+    font-size: 18px;
+    font-weight: 900;
+}
+
+.rate-prompt-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rate-prompt-sub-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+@media (max-width: 440px) {
+    .growth-action-grid {
+        grid-template-columns: 1fr;
+    }
+    .growth-action-btn {
+        flex-direction: row;
+        justify-content: flex-start;
+        text-align: left;
+        padding: 10px 12px;
+        gap: 12px;
+    }
+    .help-quick-launches,
+    .help-footer-actions {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+    .ctx-tip-banner {
+        bottom: calc(var(--smart-bottom, 6px) + 56px);
+        padding: 7px 10px;
+    }
+    .spotlight-card {
+        padding: 11px 13px;
+        gap: 7px;
+    }
+}
 
